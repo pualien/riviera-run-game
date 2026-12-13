@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto"
 import {advanceService,blocks,cafes,lap,promenade,serviceDistance,servicePose} from '../src/calata'
+import {walks,passage,portWalk} from '../src/landmarkStops'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
@@ -98,4 +99,31 @@ test('Legacy profiles retain Imperia position, route and account history after d
   assert.equal(saved.imperia!.car.x,910)
   assert.deepEqual(saved.imperia!.goal,sights[3])
   assert.equal(db.profile.balance,45)
+})
+
+
+test('Landmark walking arrivals leave room for the character and the camera',()=>{
+  for(const [name,[x,z,heading]] of Object.entries(walks)){
+    const pin=city.places.find(p=>p.name===name)
+    assert.ok(pin,name)
+    const car=city.street(pin,true)
+    assert.ok(Math.hypot(car.x-x,car.z-z)>3,name)
+    assert.ok(inside(city.data.boundary,x,z),name)
+    for(let d=0;d<=4;d+=.2)
+      assert.ok(!city.blocked(x-d*Math.sin(heading),z+d*Math.cos(heading)),name+' at '+d)
+  }
+})
+
+test('Santa Chiara gallery and San Giovanni to Calata Cuneo have continuous walking clearance',()=>{
+  for(const path of [passage,portWalk]){
+    for(let i=1;i<path.length;i++){
+      const [x,z]=path[i-1],[u,v]=path[i]
+      for(let k=0;k<=100;k++){
+        const a=x+(u-x)*k/100,b=z+(v-z)*k/100
+        assert.ok(!city.blocked(a,b),a+', '+b)
+        if(path===passage)assert.equal(city.height(a,b),49)
+      }
+    }
+  }
+  assert.ok(city.blocked(340,2981))
 })

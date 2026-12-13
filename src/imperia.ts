@@ -1,3 +1,4 @@
+import {walks,galleryDistance} from './landmarkStops'
 import {attachStreets,streetMap} from './streetSurvey'
 import {seawall} from './colomboRoad'
 import {prepareSurvey} from './imperiaSurvey'
@@ -35,7 +36,12 @@ export const sights:Stop[]=[
   {name:'MACI · Villa Faravelli',x:1274,z:1745},
   {name:"Museo dell’Olivo Carlo Carli",x:2252,z:749},
   {name:'Collegiata di San Giovanni Battista',x:2653,z:1269},
-  {name:'Convento di Santa Chiara',x:356,z:2978}
+  {name:'Convento di Santa Chiara',x:356,z:2978},
+  {name:'Piazza San Giovanni',x:2609,z:1272},{name:'Via San Giovanni',x:2605,z:1300},
+  {name:'Piazza Duomo',x:390,z:2730},{name:'Via Parasio',x:390,z:2901},
+  {name:'Logge di Santa Chiara',x:332,z:2980.65},{name:'Oratorio di San Pietro',x:313,z:2925},
+  {name:'Passeggiata degli Innamorati',x:315,z:3088.5},{name:'Spianata Borgo Peri',x:2852,z:1365.5},
+  {name:'Porto Turistico',x:1040,z:2440}
 ]
 export function inside(path:number[],x:number,z:number){
   let yes=false
@@ -131,6 +137,11 @@ export class Imperia{
     const q=this.data.dem,u=clamp((x+5376)/16,0,671.99),v=clamp((z+5376)/16,0,671.99)
     const i=Math.floor(u)+673*Math.floor(v),a=u%1,b=v%1
     const elevation=((q[i]*(1-a)+q[i+1]*a)*(1-b)+(q[i+673]*(1-a)+q[i+674]*a)*b)*.1
+    // Keep the walk level under the convent and ease the DEM into its retaining walls.
+    if(x>312&&x<410&&z>2963&&z<3018){
+      const blend=clamp((14-galleryDistance(x,z))/7,0,1)
+      return elevation+(49-elevation)*blend*blend*(3-2*blend)
+    }
     // Remove roof elevation bleed across the level paved port apron.
     if(x>2440&&x<2796&&z>1310&&z<1420){
       const blend=clamp(Math.min(x-2440,2796-x,z-lip(x)+59,1420-z)/20,0,1)
@@ -143,6 +154,7 @@ export class Imperia{
   blocked(x:number,z:number){
     if(seawall(x,z)||fixtures(x,z)||this.fixtures.get(tileKey(x,z))?.some(p=>(p.x-x)**2+(p.z-z)**2<p.r*p.r))return true
     if((x-2371)**2+(z-1148)**2<100)return true
+    if(x>323&&x<398&&z>2974&&z<3007&&galleryDistance(x,z)<1.45)return false
     const t=this.tiles.get(tileKey(x,z))
     return t?.buildings.some(b=>inside(b[2],x,z))??false
   }
@@ -216,12 +228,20 @@ export function loadImperia(){
     attachStreets(imperia,layer)
   })().catch(e=>{loading=undefined;throw e})
 }
-export function travel(v:Visit,stop:XY){
+export function travel(v:Visit,stop:XY & {name?:string}){
   const {x,z,heading}=imperia.street(stop,true)
   // Face the cathedral on arrival at the west side of the piazza.
   const facing=distance(stop,sights[2])<1&&heading<0?heading+Math.PI:heading
   if(local({x,z})&&serviceDistance({x,z},v.delivery??122)<4){v.delivery=x>2620?60:205;v.deliverySpeed=0}
   v.car={x,z,heading:facing,speed:0};v.driving=true;v.steer=0;v.goal=undefined
+  const walk=stop.name&&walks[stop.name]
+  if(walk){
+    const [x,z,heading]=walk
+    if(!imperia.blocked(x,z)&&inside(imperia.data.boundary,x,z)){
+      v.foot={x,z,heading,speed:0}
+      v.driving=false
+    }
+  }
 }
 export function visitAction(v:Visit){
   return v.driving?Math.abs(v.car.speed)<.35?'Exit Lampo':'':distance(v.foot,v.car)<3.4?'Drive Lampo':''

@@ -1,6 +1,16 @@
 # Imperia landmark survey
 
-Start at **Map → Museo Navale e Planetario → Travel here**. Via Scarincio now has a dedicated museum exterior. The next priority for new photography is Villa Grock. For improvements using the current cache, begin along the waterfront at Calata Cuneo and Borgo Marina.
+Use **Map → Travel here** for the views below. The car stays on a nearby road at the 15 walking viewpoints. **Route here** still follows the road graph.
+
+| Area | Places to inspect |
+|---|---|
+| Oneglia | Start in Piazza San Giovanni facing the [basilica](https://www.comune.imperia.it/index.php/it/vivere/763031). Follow the paving south along Via San Giovanni to the opening in Calata Cuneo. Travel to Piazza Dante for the arcades. |
+| Porto Maurizio | See the balcony and lettering at Teatro Cavour, then approach San Maurizio from Piazza Duomo. Search Borgo Parasio, Via Parasio, the [Logge di Santa Chiara](https://www.comune.imperia.it/index.php/it/vivere/763029) and the [Oratorio di San Pietro](https://comune.imperia.it/it/vivere/763032). The covered route follows Via del Monastero. |
+| Villas and waterfront | Visit Villa Grock for the lookout and garden pavilion, MACI for Villa Faravelli and Via Garessio for the olive museum. The [Passeggiata degli Innamorati](https://www.comune.imperia.it/it/vivere/761553) follows Via Domenico Moriani. Search Spianata Borgo Peri for palms and Porto Turistico for the berths. |
+
+These are exterior interpretations of mapped footprints and paths. Heights, decorative details, planting and paving are estimates. The garden bridge, steps and street furniture are visual details with simplified collision. The terrain is levelled locally under the gallery. The camera widens at some entrances until you move or look around. The city still uses procedural buildings between landmarks.
+
+Run `node tests/landmarks.mjs` with the production preview on port 4173 to capture the arrival views. The original survey below describes the source coverage before the new models were added.
 
 ## What the camera coverage supports
 
@@ -28,7 +38,7 @@ The [Museo Navale](https://navale.imperiamusei.it/) and [Planetario](https://pla
 
 The [museum model](../src/navale.ts) replaces residential windows, shops and balconies with instanced architectural details. Wall height, window spacing and the unseen sides are estimates. The model covers the exterior only. Verify the roof and the planetarium approach with additional oblique views before detailing them.
 
-## Next work in priority order
+## Original survey priorities for reference photography
 
 1. **Villa Grock**. The game now targets the [villa](https://www.openstreetmap.org/node/441530541) instead of the garden area. The approach currently looks like a residential street. Capture a continuous sequence from Via Fanny Roncati Carli through the entrance where permitted. Obtain separate views of the tower, terraces, pond, bridge and island pavilion. Use the [Ministry of Culture’s architectural record](https://atlantearchitetturacontemporanea.cultura.gov.it/villa-grock/) to check the relative heights and sightlines. Model the silhouette first, then the garden walls and vegetation.
 2. **Teatro Cavour and the Duomo**. Use overlapping front and corner views from the piazza and pedestrian approaches. Prioritize theatre doors, lettering, window reveals and the pavement transition. Keep the existing cathedral mesh and check its scale from the theatre end. The Duomo pin is a road viewpoint. The counts above exclude dedicated cathedral imagery acquired separately.

@@ -13,6 +13,7 @@ export function waterfront(scene:T.Scene){
   // Hand-placed runs along the inner edges of the two ports.
   for(const [x,z,u,v,count] of [
     [780,2570,822,2575,6],[828,2573,889,2545,9],[942,2558,1120,2620,18],
+    [994,2320,1032,2480,14],
     [1112,2267,1289,2459,20],[1045,2321,1224,2504,20],
     [2492,1415,2708,1401,14],[2748,1470,2733,1600,12]
   ]){

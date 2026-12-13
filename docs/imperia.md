@@ -1,6 +1,6 @@
 # Imperia free roam
 
-Choose **Explore Imperia** to start at Borgo Marina. Imperia is the only playable map. Press **M** or tap **Map** to search streets, [landmarks](imperia-landmarks.md) and villages. Drag to pan, tap a road, or choose a destination. **Route here** draws a line to the nearest suitable road. **Travel here** moves you and the Lampo there. Distances are straight-line estimates.
+Choose **Explore Imperia** to start at Borgo Marina. Imperia is the only playable map. Press **M** or tap **Map** to search streets, [landmarks](imperia-landmarks.md) and villages. Drag to pan, tap a road, or choose a destination. **Route here** draws a line to the nearest suitable road. **Travel here** moves the Lampo there. At stops marked **On foot**, you start at a walking viewpoint nearby. Use **Pause → Back to road** to resume driving. Distances are straight-line estimates.
 
 Drive with WASD, brake with Space and stop to exit with E. Touch controls also work. Use **Pause → Back to road** if stuck. Pause to save, then use Continue on the same origin. Existing profiles resume their saved Imperia visit when available.
 
@@ -14,7 +14,7 @@ The terrain uses [Poly Haven](https://polyhaven.com/license) material scans for 
 
 ## Coverage
 
-The district uses the boundary of the [municipality of Imperia](https://www.openstreetmap.org/relation/42708). The local projection gives 45.79 km². The bundled snapshot contains 17,222 building outlines, about 467 km of roads including tracks and service lanes, 113 km of pedestrian and other minor links, 26 km of waterways and 20 km of rail geometry. The search index combines 12 featured stops with named places and streets, deduplicated by name.
+The district uses the boundary of the [municipality of Imperia](https://www.openstreetmap.org/relation/42708). The local projection gives 45.79 km². The bundled snapshot contains 17,222 building outlines, about 467 km of roads including tracks and service lanes, 113 km of pedestrian and other minor links, 26 km of waterways and 20 km of rail geometry. The search index combines featured stops with named places and streets, deduplicated by name.
 
 Four local photographs supply architectural textures. The game samples the windows and arcades of Calata Cuneo and Piazza Dante and the central relief and clock towers of San Maurizio. These motifs repeat on other buildings. See [photographer credits and reuse terms](../public/imperia-credits.txt). The photographs load on entry to Imperia and are included in offline downloads.
 

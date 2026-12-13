@@ -15,6 +15,10 @@ export function beach(scene:T.Scene,tex:Awaited<ReturnType<typeof surfaces>>){
     return {group,fly:seabirds(group),x,z}
   })
   for(let i=0;i<rows.length;i+=6)palms(rows.slice(i,i+6))
+  for(let k=0;k<2;k++)palms(Array.from({length:5},(_,i)=>{
+    const n=k*5+i
+    return [2841+n*13,1368.35+n*.3,6.6+Math.sin(n*2)]
+  }))
   const pole=new T.CylinderGeometry(.026,.039,2.38,7)
   const canvas=new T.ConeGeometry(1.34,.57,10,1,true)
   const cloth=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.86})

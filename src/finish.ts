@@ -55,7 +55,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
     time:{value:0},day:{value:1},
     colorTex:{value:target.texture},zTex:{value:target.depthTexture},
     size:{value:new T.Vector2()},proj:{value:camera.projectionMatrix},
-    wetness:{value:0}
+    ultra:{value:false},wetness:{value:0}
   }
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     uniforms,depthTest:false,depthWrite:false,
@@ -68,6 +68,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
     uniform mat4 worldView;
     uniform mat4 proj;
     uniform vec2 size;
+    uniform bool ultra;
     uniform float wetness;
     ${wavesGLSL}
     float zAt(vec2 uv){
@@ -77,25 +78,34 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
       float z=zAt(uv);
       return vec3((1.-2.*uv)*z/vec2(proj[0][0],proj[1][1]),z);
     }
-    float visibility(vec3 p,vec3 norm){
+    // Estimate local color bleed from the same hemisphere as contact shading.
+    // Reject depth discontinuities and limit energy from specular highlights.
+    vec3 indirect(vec3 p,vec3 norm,vec3 color){
+      vec3 bounce=vec3(0.);
       float occlusion=0.;
       float angle=6.283*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       vec2 dir=vec2(cos(angle),sin(angle));
-      float range=clamp(.65*proj[1][1]*size.y/(-p.z),6.,88.);
-      for(int i=1;i<=16;i++){
-        float f=float(i)/16.;
-        vec3 delta=surface(coord+dir*(2.+range*f*f)/size)-p;
+      float range=clamp(.65*proj[1][1]*size.y/(-p.z),6.,ultra?176.:88.);
+      int taps=ultra?40:16;
+      for(int i=1;i<=taps;i++){
+        float f=float(i)/float(taps);
+        vec2 uv=coord+dir*(2.+range*f*f)/size;
+        vec3 delta=surface(uv)-p;
         float len=length(delta);
-        occlusion+=max(0.,dot(norm,delta)/(len+.0008)-.066)*(1.-smoothstep(.0,1.3,len));
+        float weight=max(0.,dot(norm,delta)/(len+.0008)-.066)*(1.-smoothstep(.0,1.3,len));
+        occlusion+=weight;
+        if(ultra&&weight>0.)bounce+=min(textureLod(colorTex,uv,0.).rgb,vec3(1.6))*weight;
         dir=mat2(-.737,.675,-.675,-.737)*dir;
       }
-      return 1.-min(.63,occlusion*.126)*(1.-smoothstep(20.,57.,-p.z));
+      float fade=1.-smoothstep(20.,57.,-p.z);
+      float visibility=1.-min(.63,occlusion*2.016/float(taps))*fade;
+      return color*pow(visibility,1.27)+min(color,vec3(.8))*bounce*(.78*fade/float(taps));
     }
     vec3 reflection(vec3 p,vec3 n,vec3 fallback){
       vec3 direction=reflect(normalize(p),n);
       vec3 q=p;
-      float stride=.165;
-      for(int i=0;i<24;i++){
+      float stride=ultra?.085:.165;
+      for(int i=0;i<(ultra?48:24);i++){
         q+=direction*stride;
         vec4 ndc=proj*vec4(q,1.);
         vec2 uv=ndc.xy/ndc.w*.5+.5;
@@ -104,7 +114,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
         if(diff>0. && diff<stride*2.7 && i>=2){
           // Refine the first depth crossing before reading thin rails and masts.
           vec3 lo=q-direction*stride,hi=q;
-          for(int k=0;k<3;k++){
+          for(int k=0;k<(ultra?5:3);k++){
             vec3 mid=.5*(lo+hi);
             vec4 clip=proj*vec4(mid,1.);
             vec2 testUv=clip.xy/clip.w*.5+.5;
@@ -114,7 +124,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
           float edge=1.-smoothstep(.36,.5,max(abs(uv.y-.5),abs(uv.x-.5)));
           return mix(fallback,hit,edge*(1.-smoothstep(1.2,2.7,diff/stride)));
         }
-        stride*=1.162;
+        stride*=ultra?1.08:1.162;
       }
       return fallback;
     }
@@ -145,7 +155,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
       vec3 col=filtered(raw.rgb);
       vec3 ray=normalize(p);
       bool water=raw.a<.025;
-      if(p.z > -60.)col*=pow(visibility(p,n),1.27);
+      if(p.z > -60.)col=indirect(p,n,col);
       vec3 world=vec3(vec4(p,0.)*worldView)+eye;
       vec2 footprint=fwidth(world.xz);
       if(water && p.z > -125.){
@@ -198,11 +208,12 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
   const ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
   quad.frustumCulled=false
   renderer.info.autoReset=false
-  function render(scene:T.Scene,wet:boolean,high:boolean,time:number,dusk:boolean){
+  function render(scene:T.Scene,wet:boolean,high:boolean,time:number,dusk:boolean,ultra=false){
     renderer.info.reset()
     if(!high||!capable){renderer.render(scene,camera);return}
     const size=renderer.getDrawingBufferSize(uniforms.size.value)
     target.setSize(size.x,size.y)
+    uniforms.ultra.value=ultra
     uniforms.wetness.value=+wet
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)

@@ -15,7 +15,9 @@ export async function makeView(canvas:HTMLCanvasElement){
   const post=finish(renderer,camera)
   const lowTier=new URLSearchParams(location.search).get('low')==='1'
   const [m,tex]=await Promise.all([loadPeople(),surfaces()])
-  const small=lowTier||navigator.maxTouchPoints>0
+  const small=lowTier||navigator.maxTouchPoints>0&&!matchMedia('(any-pointer: fine)').matches
+  const ultraAvailable=!small&&renderer.capabilities.maxTextureSize>=4096&&renderer.extensions.has('EXT_color_buffer_float')
+  let ultra=false
   const map=paint(512,256,c=>{
     // The photograph covers the upper hemisphere. Use neutral diffuse
     // ground return below it for vehicle reflections.
@@ -39,15 +41,26 @@ export async function makeView(canvas:HTMLCanvasElement){
     const aspect=innerWidth/innerHeight
     camera.aspect=aspect
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio,aspect<1?1.56:1.35)*scale)
+    // Supersample standard displays, bounding the multisampled HDR buffer at UHD.
+    const ratio=ultra?Math.min(Math.max(1.5,devicePixelRatio),2,
+      Math.sqrt(3840*2160/(innerWidth*innerHeight)),renderer.capabilities.maxTextureSize/Math.max(innerWidth,innerHeight)):
+      Math.min(window.devicePixelRatio,aspect<1?1.56:1.35)*scale
+    renderer.setPixelRatio(ratio)
     renderer.setSize(innerWidth,innerHeight,false)
   }
   resize()
-  return {renderer,resize,get yaw(){return yaw},get scale(){return scale},
+  return {renderer,resize,ultraAvailable,get ultra(){return ultra},
+    setUltra(enabled:boolean){
+      const next=enabled&&ultraAvailable
+      if(next===ultra)return
+      ultra=next
+      resize(1)
+    },
+    get yaw(){return yaw},get scale(){return scale},
     render(s:State,dt:number,look:{x:number,y:number,center:boolean}){
-      yaw=riviera.view(s,dt,look,small||scale<.88,first)
+      yaw=riviera.view(s,dt,look,small||scale<.88,first,ultra)
       first=false
-      post.render(riviera.scene,s.wet,scale>.76&&!lowTier,s.imperia!.tick/60,s.dusk)
+      post.render(riviera.scene,s.wet,scale>.76&&!lowTier,s.imperia!.tick/60,s.dusk,ultra)
     },
     dispose(){riviera.dispose();map.dispose();blob.dispose();contactMat.dispose();post.dispose();renderer.dispose()}
   }

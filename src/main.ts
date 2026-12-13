@@ -69,10 +69,17 @@ async function boot(){
     recover(){travel(v,person(v));ui.input.recenter();ui.post('Back on the road');save()},
     settings(settings){
       if(!settings.diagnostics)sample=undefined
+      if(view.ultraAvailable&&view.ultra!==settings.ultra){
+        sample=undefined
+        intervals=[]
+        p95=0
+      }
+      view.setUltra(settings.ultra)
       state.wet=settings.wet;state.dusk=settings.dusk;draw(0)
     },
     performanceSummary(){return (sample??=new FrameSample()).summary()},
-  })
+  },view.ultraAvailable)
+  view.setUltra(ui.settings.ultra)
   if(restored){ui.settings.wet=state.wet;ui.settings.dusk=state.dusk}
   else{state.wet=ui.settings.wet;state.dusk=ui.settings.dusk}
   function step(){
@@ -91,7 +98,7 @@ async function boot(){
     stats.hidden=!options.diagnostics||!ui.playing
     if(!stats.hidden){
       const info=view.renderer.info.render
-      stats.textContent='WebGL 2 · '+p95.toFixed(1)+' ms p95 · '+info.calls+' calls · '+info.triangles+' tris · '+Math.round(view.scale*100)+'% · '+(sample?.seconds??0)+'/600 s'
+      stats.textContent='WebGL 2 · '+p95.toFixed(1)+' ms p95 · '+info.calls+' calls · '+info.triangles+' tris · '+(view.ultra?'Ultra '+canvas.width+'×'+canvas.height:Math.round(view.scale*100)+'%')+' · '+(sample?.seconds??0)+'/600 s'
     }
   }
   function frame(now:number){
@@ -106,7 +113,7 @@ async function boot(){
       if(intervals.length>=150){
         p95=[...intervals].sort((a,b)=>a-b)[142]
         const target=navigator.maxTouchPoints?33.34:16.67
-        if(now>lastScale+3500){
+        if(!view.ultra&&now>lastScale+3500){
           const next=p95>target*1.32?Math.max(.61,view.scale-.13):p95<target*1.04?Math.min(1,view.scale+.05):view.scale
           if(next!==view.scale){view.resize(next);lastScale=now}
         }
@@ -137,7 +144,7 @@ async function boot(){
   if(!manual)requestAnimationFrame(frame)
   if(testing)Object.assign(window,{lf:{
     ready:true,state,get playing(){return ui.playing},
-    get info(){return {draw:view.renderer.info.render,memory:view.renderer.info.memory}},
+    get info(){return {ultra:view.ultra,draw:view.renderer.info.render,memory:view.renderer.info.memory}},
     advance(ticks=1){
       if(!manual)throw Error('Use ?test&manual')
       let count=0

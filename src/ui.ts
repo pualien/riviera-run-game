@@ -12,7 +12,7 @@ import './style.css'
 const defaults = {
   muted:false, station:0, music:.5, volume:.65, voices:true, captions:true, opaque:true, large:false,
   reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
-  sensitivity:1, invert:false, guide:false, left:false, wet:false, dusk:false, weather:true, diagnostics:false,
+  sensitivity:1, invert:false, guide:false, left:false, wet:false, dusk:false, weather:true, ultra:false, diagnostics:false,
 }
 export type Settings = typeof defaults
 type Actions = Record<'start'|'pause'|'resume'|'save'|'retry'|'discard'|'recover', () => void>
@@ -94,7 +94,8 @@ export class UI {
   private actions:Actions
   private fromTitle=false
   get ticking(){return this.playing}
-  constructor(actions:Actions) {
+  constructor(actions:Actions,private ultraAvailable:boolean) {
+    if(ultraAvailable&&new URLSearchParams(location.search).get('quality')==='ultra')this.settings.ultra=true
     this.actions = actions
     this.root.classList.add('imperia')
     this.root.innerHTML = hud
@@ -260,6 +261,7 @@ export class UI {
       Imperia:[['wet','Wet streets'],['dusk','Dusk']],
       'Performance':[['diagnostics','Show performance']],
     }
+    if(this.ultraAvailable)groups.Performance.unshift(['ultra','Ultra graphics (high-end desktop)'])
     const enabled=this.settings.diagnostics
     return Object.entries(groups).map(([name,group])=>'<h3>'+name+'</h3>'+group.map(([key,label])=>this.setting(key,label)).join('')).join('')+
       '<p id="frame-summary" role="status"'+(enabled?'':' hidden')+'>'+(enabled?this.actions.performanceSummary():'')+'</p>'+

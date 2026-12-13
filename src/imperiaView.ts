@@ -1,3 +1,5 @@
+import {landmark,districtArt,piazzas} from './landmarkArt'
+import {walks,galleryWing} from './landmarkStops'
 import {navale} from './navale'
 import {torrazza} from './torrazza'
 import {streetReflection} from './streetLight'
@@ -175,6 +177,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   function chunk(i:number,j:number){
     const x=i*size,z=j*size,key=tileKey(x,z),tile=imperia.tiles.get(key)
     const group=new T.Group()
+    districtArt(group,key)
     const cell:DetailCell={faces:[],stones:[]}
     const texture=paint(768,768,g=>{
       g.fillStyle='#8c9969';g.fillRect(0,0,768,768)
@@ -190,6 +193,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       }
       cartography(g,tile,true)
       crossingPaint(g,x,z)
+      piazzas(g)
       for(const b of tile.buildings){
         outline(g,b[2]);g.strokeStyle='rgba(48,38,26,.21)';g.lineWidth=1.2;g.stroke()
       }
@@ -240,6 +244,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
         const a=path[n],b=path[n+1],y=height(a,b)
         points.push(new T.Vector2(a,b));low=Math.min(low,y);high=Math.max(high,y)
       }
+      if(galleryWing(path)||landmark(group,path,low))continue
       if(points.length===4&&inside(path,754,2268)){
         navale(group,points,high,fixture,glazing)
         for(const triangle of T.ShapeUtils.triangulateShape(points,[]))
@@ -462,7 +467,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     }
     verges(group,tufts)
     for(const [a,b] of trees)vergeTrees.push([a,height(a,b),b,2.38+.69*Math.sin(a),1.46+.49*Math.cos(b)])
-    plant(group,vergeTrees)
+    // The garden axis and pond replace satellite scatter in front of Villa Bianca.
+    plant(group,vergeTrees.filter(([x,,z])=>x<2776||x>2804||z<625||z>669))
     scene.add(group)
     return {...cell,group,dispose(){
       scene.remove(group)
@@ -473,6 +479,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   const chunks=new Map<number,ReturnType<typeof chunk>>()
   let promenade:ReturnType<typeof calata>|undefined
   let lastCar:Visit['car']|undefined
+  let wide=0,framing=false
   let previous='',yaw=0,tilt=0,idle=0,lastDrive=false
   function load(v:Visit){
     const p=person(v),a=Math.floor(p.x/size),b=Math.floor(p.z/size)
@@ -489,7 +496,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     }
   }
   const aim=new T.Vector3(),arm=new T.Vector3()
-  function view(s:State,dt:number,look:{x:number,y:number,center:boolean},low:boolean,reset:boolean){
+  function view(s:State,dt:number,look:{x:number,y:number,center:boolean},low:boolean,reset:boolean,ultra:boolean){
     const v=s.imperia!,p=person(v),c=v.car
     load(v)
     survey.light.move(p.x,p.z)
@@ -518,6 +525,11 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     marker.visible=!!v.goal
     if(v.goal)marker.position.set(v.goal.x,height(v.goal.x,v.goal.z)+4,v.goal.z)
     if(reset||lastCar!==v.car||lastDrive!==v.driving||look.center){yaw=p.heading;tilt=idle=0}
+    if(lastCar!==v.car||lastDrive!==v.driving){wide=0;framing=false}
+    if(lastCar!==v.car&&!v.driving){
+      const stop=Object.values(walks).find(([x,z])=>p.x===x&&p.z===z)
+      if(stop){tilt=stop[3];wide=stop[4]??0;framing=true}
+    }
     if(lastCar!==v.car&&v.driving){
       if(distance(p,{x:-3579,z:1295.8})<2){yaw=1.48;tilt=.22}
       if(distance(p,{x:-1712.5,z:-1375.2})<2){yaw=-2.72;tilt=.26}
@@ -527,6 +539,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     }
     if(lastCar!==v.car&&!v.driving&&distance(p,{x:-1728,z:-1345})<44)tilt=.25
     lastCar=v.car;lastDrive=v.driving
+    if(p.speed||look.x||look.y)framing=false
+    if(!framing)wide*=Math.exp(-dt*5)
     if(look.x||look.y){yaw+=look.x;tilt=clamp(tilt+look.y,-.58,.29);idle=1.35}
     else if(idle>0)idle-=dt
     else if(v.driving&&Math.abs(c.speed)>.12){
@@ -542,10 +556,10 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     camera.position.y=Math.max(camera.position.y,height(camera.position.x,camera.position.z)+.55)
     aim.y+=tilt*2-.18
     if(v.driving)aim.addScaledVector(new T.Vector3(Math.sin(yaw),pitch,-Math.cos(yaw)),3)
-    camera.lookAt(aim);camera.far=4900;camera.fov=vertical?68:58;camera.updateProjectionMatrix()
+    camera.lookAt(aim);camera.far=4900;camera.fov=vertical?68+wide*.7:58+wide;camera.updateProjectionMatrix()
     lights.late.value=+s.dusk;lights.wet.value=+s.wet
     lights.car.value.set(c.x,c.z,cos,sin)
-    sky(v.tick/60,s.dusk,camera.position,low,s.wet?.28:0)
+    sky(v.tick/60,s.dusk,camera.position,low,s.wet?.28:0,ultra)
     reflections.update(v,s.dusk,s.wet)
     return yaw
   }

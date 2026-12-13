@@ -1,0 +1,562 @@
+import * as T from 'three'
+import {batch} from './bikes'
+import {paint} from './surfaces'
+import {imperia,tileKey} from './imperia'
+import {gallery,portWalk} from './landmarkStops'
+
+const ivory=0xffefd1,stone=0xcabda7,iron=0x293839,glass=0x33474d,wood=0x623b27
+const gold=0xb4894c,rose=0xcd8665,slate=0x565d60,green=0x48776b
+const sides=[-1,1]
+const vec=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
+
+// Model in metres, with +Z toward the visitor. Keep meshes directly under the
+// streaming cell so the cell's normal disposal path owns geometry and materials.
+function frontage(group:T.Group,x:number,z:number,yaw:number,grade=imperia.height(x,z)){
+  const b=batch(),sin=Math.sin(yaw),cos=Math.cos(yaw)
+  const world=(u:number,y:number,d:number)=>vec(x+u*cos+d*sin,grade+y,z-u*sin+d*cos)
+  function finish(){
+    const mesh=b.add(group,.81,.035)
+    // Mottled limewash, vertical runoff and a darker splash zone near grade.
+    mesh.material.onBeforeCompile=s=>{
+      s.vertexShader='varying vec3 facadePoint;\n'+s.vertexShader.replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        facadePoint=position;`)
+      s.fragmentShader=`
+        varying vec3 facadePoint;
+        float speck(vec2 p){return fract(sin(dot(mod(p,512.),vec2(23.41,71.81)))*13761.7);}
+        float plaster(vec2 p){
+          vec2 n=floor(p),a=smoothstep(0.,1.,fract(p));
+          return mix(mix(speck(n),speck(n+vec2(1,0)),a.x),
+                     mix(speck(n+vec2(0,1)),speck(n+1.),a.x),a.y);
+        }
+      `+s.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec2 st=vec2(facadePoint.x+facadePoint.z,facadePoint.y);
+        float stain=plaster(st*vec2(3.2,.36));
+        float grit=plaster(st*24.);
+        float base=1.-smoothstep(-.4,.74+stain,st.y);
+        diffuseColor.rgb*=.855+.14*plaster(st*1.6)+.09*stain+.06*grit;
+        diffuseColor.rgb*=1.-base*vec3(.18,.2,.24);
+      `)
+    }
+    mesh.userData.ownMaterial=true
+    mesh.rotation.y=yaw
+    mesh.position.set(x,grade,z)
+  }
+  function lettering(text:string,u:number,y:number,d:number,w:number,h:number,color='#3a342b'){
+    const map=paint(1024,128,c=>{
+      c.font='bold 92px Georgia, serif';c.textAlign='center';c.fillStyle=color
+      c.fillText(text,512,96,990)
+    })
+    const sign=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map,alphaTest:.32}))
+    sign.material.addEventListener('dispose',()=>map.dispose())
+    sign.position.copy(world(u,y,d));sign.rotation.y=yaw
+    sign.userData.ownMaterial=sign.receiveShadow=true
+    group.add(sign)
+  }
+  function drum(u:number,y:number,d:number,r:number,h:number,c:number,top=r,n=16){
+    b.append(new T.CylinderGeometry(top,r,h,n),c,u,y,d)
+  }
+  function dome(u:number,y:number,d:number,r:number,h:number,c:number){
+    b.append(new T.SphereGeometry(1,32,12,0,Math.PI*2,0,Math.PI/2).scale(r,h,r),c,u,y,d)
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4
+      b.append(new T.TorusGeometry(1,.012,4,12,Math.PI/2).scale(r,h,r).rotateY(a),stone,u,y,d)
+    }
+  }
+  function column(u:number,base:number,d:number,h:number,r:number,c=ivory){
+    drum(u,base+h/2,d,r,h,c,r*.86)
+    for(const k of [0,h]){
+      b.box(c,r*2.9,.2,r*2.9,u,base+k,d)
+      drum(u,base+k+(k?-.2:.2),d,r*1.28,.22,c)
+      drum(u,base+k+(k?-.38:.38),d,r*1.09,.11,stone)
+    }
+  }
+  function arch(u:number,y:number,d:number,r:number,t:number,c=ivory){
+    b.append(new T.TorusGeometry(r,t,6,24,Math.PI),c,u,y,d)
+    b.box(c,t*2.5,t*3.1,t*2.4,u,y+r,d)
+  }
+  function opening(u:number,y:number,d:number,w:number,h:number,door=false){
+    const r=w/2,t=y+h-r,c=door?wood:glass
+    b.box(c,w,h-r,.12,u,(y+t)/2,d)
+    b.append(new T.CircleGeometry(r,20,0,Math.PI),c,u,t,d+.061)
+    arch(u,t,d+.08,r,.105)
+    for(const s of sides)b.box(ivory,.19,h-r,.3,u+s*r,(y+t)/2,d+.06)
+    b.box(stone,w+.55,.16,.47,u,y,d+.07)
+    b.box(iron,.064,h,.074,u,y+h/2,d+.095)
+    b.box(iron,w,.08,.08,u,t,d+.1)
+    if(door){
+      for(const s of sides)for(let k=0;k<3;k++){
+        const a=u+s*r*.5,v=y+(k+.5)*(h-r)/3
+        b.box(0x39251d,r*.81,(h-r)*.27,.05,a,v,d+.1)
+        b.box(0x815439,r*.66,(h-r)*.22,.05,a,v,d+.14)
+      }
+      for(const s of sides)b.box(gold,.07,.45,.12,u+s*.13,y+1.23,d+.18)
+    }else for(let i=1;i<5;i++){
+      const a=i*Math.PI/5
+      b.rail(iron,.028,vec(u,t,d+.09),vec(u+r*Math.cos(a),t+r*Math.sin(a),d+.09))
+    }
+  }
+  function galleryRail(u:number,y:number,d:number,w:number){
+    for(const h of [.11,1.05])b.box(ivory,w,.17,.36,u,y+h,d)
+    const n=Math.ceil(w/.43)
+    for(let i=0;i<n;i++){
+      const a=u-w/2+w*(i+.5)/n
+      drum(a,y+.57,d,.095,.8,stone,.061,8)
+      drum(a,y+.4,d,.124,.28,ivory,.082,8)
+    }
+  }
+  function cornice(y:number,d:number,w:number){
+    for(const [dy,h,depth,c] of [[-.36,.22,.38,stone],[-.17,.16,.64,ivory],[.04,.28,.96,ivory],[.2,.06,1.04,slate]])
+      b.box(c,w+depth,h,depth,0,y+dy,d)
+  }
+  function cross(u:number,y:number,d:number){
+    b.box(iron,.115,2.1,.12,u,y,d);b.box(iron,1.15,.12,.12,u,y+.36,d)
+  }
+  function pediment(y:number,w:number,h:number,d:number,c:number){
+    const shape=new T.Shape()
+    shape.moveTo(-w/2,0);shape.lineTo(0,h);shape.lineTo(w/2,0)
+    b.append(new T.ExtrudeGeometry(shape,{depth:.38,bevelEnabled:false}),c,0,y,d)
+    for(const s of sides)b.rail(ivory,.19,vec(0,y+h,d+.39),vec(s*w/2,y,d+.39))
+    cornice(y,d+.22,w)
+  }
+  return {...b,finish,lettering,drum,dome,column,arch,opening,galleryRail,cornice,cross,pediment,world}
+}
+type Front=ReturnType<typeof frontage>
+
+function basilica(f:Front){
+  const peach=0xe3aa80
+  f.box(peach,25,14,4,0,5,-.85)
+  f.box(peach,13,9,5,0,16,-1.3)
+  for(const s of sides){
+    for(const x of [3.65,5.25,10.8,11.9]){
+      f.box(ivory,1,11.2,.58,s*x,5.5,1.27)
+      f.column(s*x,.47,1.65,10.42,.45)
+      f.box(stone,1.35,1.1,1.14,s*x,.36,1.64)
+      if(x<6)f.column(s*x,12,1.52,7.8,.4)
+    }
+    f.opening(s*8,.04,1.23,2.42,4.46,true)
+    f.opening(s*8,6.6,1.23,1.76,3.2)
+    f.arch(s*8,4.63,1.48,1.7,.18)
+    f.box(ivory,3.8,.22,.65,s*8,4.6,1.45)
+    f.append(new T.TorusGeometry(1.38,.26,8,24),ivory,s*8.13,13.3,.51)
+    f.rail(ivory,.26,vec(s*6,18.3,.58),vec(s*9.15,14.4,.58))
+    f.drum(s*11.54,12.95,1.31,.45,1.68,ivory,.14)
+    f.oval(stone,.28,.35,.28,s*11.54,13.94,1.31)
+  }
+  f.opening(0,0,1.25,4,6.4,true)
+  f.arch(0,6.2,1.64,2.7,.24)
+  f.box(ivory,5.8,.34,.94,0,6.26,1.69)
+  f.box(stone,6.5,1.6,.38,0,9.52,1.4)
+  f.lettering('S. IOANNI BAPTISTAE',0,9.66,1.61,5.75,.58)
+  f.lettering('MDCCLXII',0,9.14,1.61,2.2,.41)
+  f.cornice(11.62,1.5,25)
+  f.opening(0,13,1.28,3.44,5.47)
+  f.pediment(20,13.6,3.38,1.21,peach)
+  f.oval(ivory,1.1,1.1,.3,0,21.42,1.63)
+  f.cross(0,24.4,1.45)
+  // Nave, lantern and the separate mapped belfry at the back of the apse.
+  f.box(0xddb698,12,6,42,0,15,-23)
+  f.drum(0,18,-34,6.7,5,ivory)
+  f.dome(0,20,-34,6.7,7,green)
+  f.drum(0,27,-34,1.4,3,stone);f.cross(0,29,-34)
+  f.box(peach,5.7,31,5.7,16,15,-45)
+  for(const y of [22,29,31])f.box(ivory,6.4,.46,6.4,16,y,-45)
+  for(const x of [14.5,17.5])f.opening(x,24,-42.08,1.5,4.1)
+  f.drum(16,33,-45,3.5,5,green,1.1,8);f.cross(16,36.4,-45)
+}
+
+function theatre(f:Front){
+  f.box(0xe5d6bf,32.8,15.2,1.3,0,5.58,-.52)
+  for(let i=-4;i<=4;i++){
+    const u=i*3.56
+    f.opening(u,-.28,.19,2.23,4.62,Math.abs(i)<=2)
+    f.opening(u,5.88,.19,1.86,4.15)
+    f.box(stone,2.54,.21,.6,u,10.37,.33)
+    f.box(ivory,2.76,.14,.72,u,10.57,.32)
+    if(Math.abs(i)<=1)continue
+    for(let k=0;k<8;k++)f.box(stone,1.02,.52,.24,u-Math.sign(i)*1.78,k*.58,.22)
+  }
+  for(const s of sides){
+    for(const x of [5.36,9,15.8])f.column(x*s,5.21,.46,5.78,.42)
+    f.lettering(s>0?'C A V O U R':'T E A T R O',s*7.9,12,.24,7.8,1.33)
+    for(let i=0;i<5;i++)f.box(ivory,.92,.72,.92,s*15.8,.4+i*.88,.31)
+  }
+  f.cornice(5,.37,32.8);f.cornice(13,.32,33)
+  f.box(stone,11.6,.38,1.8,0,5.08,1.12)
+  f.galleryRail(0,5.26,1.89,11.5)
+  f.pediment(13.45,12,2.7,.18,0xd4bea0)
+  f.oval(stone,1.25,1.56,.36,0,13.4,.68)
+  f.oval(gold,.79,1.1,.22,0,13.4,.92)
+  f.rail(iron,.048,vec(0,6.2,1.92),vec(0,10,3.82))
+  for(let k=0;k<3;k++)f.box([0x216548,ivory,0xad3127][k],.59,1.18,.06,.3+k*.59,9.32,3.75)
+}
+
+function oratory(f:Front){
+  f.box(0xf1d3a6,11.7,12.7,1.5,0,4.25,-.6)
+  f.opening(0,0,.22,2.5,4.3,true)
+  for(const s of sides)f.opening(s*3.58,1.58,.22,1.54,2.71)
+  for(let i=-1;i<=1;i++)f.arch(i*3.46,3.56,2.67,1.73,.19)
+  for(const x of [-5.19,-1.73,1.73,5.19])f.column(x,0,2.67,3.6,.29)
+  f.box(stone,11.45,.32,3,0,5.47,1.5)
+  f.galleryRail(0,5.63,2.81,11.2)
+  f.opening(0,6.54,.22,2,3.2)
+  f.pediment(10.43,12,2.24,.19,0xe9bf91);f.cross(0,13.67,.6)
+  for(let n=0;n<6;n++)f.box(stone,10.9,.32,.49,0,-.17-n*.27,3+n*.46)
+  f.box(rose,3.3,17,3.3,-3.6,7.8,-8)
+  f.opening(-3.6,12.5,-6.3,1.51,2.73)
+  f.drum(-3.6,18,-8,2.3,3.7,slate,.12,8)
+}
+
+function villa(f:Front,grock:boolean){
+  const w=grock?26:19,wall=grock?0xe4aa74:0xe9c9a1
+  f.box(wall,w,18,3,0,2.5,-1.47)
+  for(let i=-2;i<=2;i++){
+    const u=i*w/5
+    for(const y of [.25,5.25])f.opening(u,y,.1,1.94,3.54,!i&&y<1)
+    f.box(ivory,2.4,.15,.4,u,9.1,.22)
+    f.box(0x59645b,1.53,.81,.19,u,10.06,.08)
+  }
+  f.cornice(4.62,.21,w);f.cornice(11.25,.25,w)
+  for(const s of sides)for(const u of [w*.47,w*.29])f.column(u*s,.06,.24,10.73,.34)
+  f.box(stone,w*.58,.35,3.3,0,4.52,1.62)
+  f.galleryRail(0,4.7,3.1,w*.58)
+  for(const u of [-.27,-.095,.095,.27])f.column(u*w,.05,2.86,4.27,.28)
+  for(let k=0;k<8;k++)f.box(stone,w*.54,.32,.54,0,-.17-k*.24,3.35+k*.5)
+  if(!grock){
+    f.pediment(11.65,8.2,2,.08,wall)
+    f.box(iron,5.4,.72,.24,0,4.43,3.32)
+    f.lettering('MACI   ·   VILLA FARAVELLI',0,4.43,3.46,4.9,.55,'#fff2d6')
+    f.drum(7,6,-6,3.7,14,wall);f.drum(7,13,-6,4,.37,ivory)
+    f.dome(7,13,-6,3.92,2.62,slate)
+    return
+  }
+  // Villa Bianca's stacked lookout, terrace and island garden.
+  f.galleryRail(0,11.55,.47,25.9)
+  f.box(wall,6.8,9,7,-4,15,-5)
+  for(const y of [12.4,16.3])for(const x of [-5.59,-2.41])f.opening(x,y,-1.43,1.82,2.85)
+  for(const y of [15.65,19.5]){
+    f.box(ivory,8,.35,8,-4,y,-5)
+    f.galleryRail(-4,y+.19,-1.15,7.88)
+  }
+  for(const s of sides)for(const t of sides)f.column(-4+s*2.88,19.68,-5+t*2.88,3.45,.31)
+  f.drum(-4,23.25,-5,4.98,.52,ivory,4.6,8)
+  f.dome(-4,23.28,-5,4.35,3.46,green)
+  f.drum(-4,27,-5,.64,2,gold,.04)
+  for(const s of sides){
+    f.drum(s*11,7,1,1.78,10,wall)
+    f.dome(s*11,12,1,1.96,2.36,green)
+    f.opening(s*11,6.5,2.8,1.18,2.9)
+  }
+  const y=-1.98
+  for(const [r,h,c] of [[1,0,stone],[.965,.11,0x357574]]){
+    f.append(new T.CylinderGeometry(1,1,.42,48).scale(10*r,1,6*r),c,5,y+h,19)
+  }
+  f.drum(7,y+.38,19,3.1,.68,ivory)
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4
+    f.column(7+Math.sin(a)*2.22,y+.72,19+Math.cos(a)*2.22,3.4,.15)
+  }
+  f.drum(7,y+4.16,19,3.12,.31,ivory)
+  f.dome(7,y+4.3,19,3,2.4,green)
+  f.drum(7,y+6.97,19,.14,.68,gold,.04)
+  for(let i=0;i<12;i++){
+    const u=-6+i*.88,v=y+.43+.62*Math.sin(i*Math.PI/11)
+    f.box(stone,.91,.26,1.6,u,v,19)
+    for(const s of sides){
+      f.box(ivory,.14,.95,.14,u,v+.52,19+s*.74)
+      if(i>0){
+        const prev=y+.43+.62*Math.sin((i-1)*Math.PI/11)
+        f.rail(ivory,.08,vec(u-.88,prev+1,19+s*.74),vec(u,v+1,19+s*.74))
+      }
+    }
+  }
+  for(const u of [-12,-9,16])for(const d of [9,15,21]){
+    f.drum(u,0,d,.19,7,wood)
+    for(let i=0;i<9;i++){
+      const radius=.49+.47*Math.sin(i*.41)
+      f.oval(i%2?0x345138:0x435f38,radius,1.57,radius,u+.18*Math.sin(i*2),i*.77,d+.17*Math.cos(i))
+    }
+  }
+}
+
+function olive(f:Front){
+  f.box(0xc09b75,19,13.4,1.6,0,5,-.74)
+  for(let i=-2;i<=2;i++){
+    const u=i*3.64
+    for(const y of [1,6.07]){
+      f.opening(u,i===0&&y<2?0:y,.13,2.42,y<2?3.47:4,i===0&&y<2)
+      for(const s of sides)f.box(iron,.066,2.2,.09,u+.55*s,y+1.23,.24)
+    }
+    f.box(0x995f44,.41,12.7,.45,u-1.82,5,.25)
+  }
+  f.cornice(11.47,.38,19)
+  f.box(0x354736,13,1.17,.54,0,5.06,.67)
+  f.lettering('MUSEO DELL’OLIVO   ·   CARLO CARLI',0,5.06,.96,12.4,1,'#f9e6bb')
+  f.box(green,5,.18,2.1,0,4.28,1.15)
+  for(const x of [-2.8,2.8]){
+    f.drum(x,.23,1,.33,.79,rose,.55)
+    f.drum(x,1,1,.09,1.6,wood)
+    f.oval(0x69804b,.79,.89,.77,x,2.05,1)
+  }
+}
+
+// A fixed first vertex identifies each outline in the bundled city, like the
+// sanctuary. Extrude the actual polygon, then work in the entrance's local frame.
+const sites:[number,number,number,number,number,number,number,(f:Front)=>void][]=[
+  [2674.7,1258.1,2621,1273,-1.39,12,0xe3aa80,basilica],
+  [382.4,2643.1,351.25,2620.45,-2.475,12.6,0xe5d6bf,theatre],
+  [317.7,2913.7,303.4,2930.4,-.973,10,0xf1d3a6,oratory],
+  [2773.1,619.7,2788,627.5,.052,11.32,0xe4aa74,f=>villa(f,true)],
+  [1280.9,1732.5,1277,1752.1,.71,11.3,0xe9c9a1,f=>villa(f,false)],
+  [2240.7,733.9,2258.75,739.45,1.86,11.5,0xc09b75,olive]
+]
+export function landmark(group:T.Group,path:number[],low:number){
+  // Via del Monastero continues under the east wing beyond the last open bay.
+  // Leave the ground floor open between the two solid returns of the building.
+  if(path[0]===388.8&&path[1]===3007.3){
+    const f=frontage(group,390,3001,0,49)
+    const shape=new T.Shape()
+    shape.moveTo(path[0]-390,3001-path[1])
+    for(let i=2;i<path.length-2;i+=2)shape.lineTo(path[i]-390,3001-path[i+1])
+    f.append(new T.ExtrudeGeometry(shape,{depth:13,bevelEnabled:false}).rotateX(-Math.PI/2),0xe2be96,0,4.2,0)
+    for(const [a,d] of [[-5,-.4],[-1,-1.7],[3,-3],[0,3.8],[5,2.1]]){
+      f.column(a,-.42,d,4.65,.42)
+    }
+    for(const [a,d] of [[-1,6],[0,-6],[2,-10],[12,-18]]){
+      f.append(new T.BoxGeometry(a===12?22:5,13,4).rotateY(a===12?.54:0),stone,a,-2.34,d)
+    }
+    f.finish()
+    return true
+  }
+  const site=sites.find(s=>s[0]===path[0]&&s[1]===path[1])
+  if(!site)return false
+  const [,,x,z,yaw,height,color,draw]=site
+  const grade=imperia.height(x,z),f=frontage(group,x,z,yaw,grade)
+  const shape=new T.Shape()
+  for(let i=0;i<path.length-2;i+=2){
+    const u=path[i]-x,v=path[i+1]-z
+    const a=u*Math.cos(yaw)-v*Math.sin(yaw),b=-u*Math.sin(yaw)-v*Math.cos(yaw)
+    if(i===0)shape.moveTo(a,b);else shape.lineTo(a,b)
+  }
+  const bottom=low-grade-3
+  for(const [y,h,c] of [[bottom,height-bottom,color],[height,.3,slate]]){
+    f.append(new T.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false}).rotateX(-Math.PI/2),c,0,y,0)
+  }
+  // Window reveals along exposed sides of the actual footprint.
+  const contour=shape.getPoints()
+  const sign=T.ShapeUtils.isClockWise(contour)?1:-1
+  for(let i=0;i<contour.length;i++){
+    const a=contour[i],b=contour[(i+1)%contour.length],len=a.distanceTo(b)
+    if(len<5||Math.min(a.y,b.y)<1.9)continue
+    const dx=(b.x-a.x)/len,dz=(a.y-b.y)/len
+    const nx=sign*dz,nz=-sign*dx
+    const n=Math.floor(len/3.3)
+    for(let k=0;k<n;k++){
+      const u=a.x+dx*len*(k+.5)/n,d=-a.y+dz*len*(k+.5)/n
+      const p=f.world(u,0,d)
+      for(let y=height-3.1;y>imperia.height(p.x,p.z)-grade+1.4;y-=3.9){
+        for(const [w,h,offset,dy,c] of [[1.63,2.51,.05,0,stone],[1.32,2.22,.11,0,glass],[.07,2.22,.15,0,iron],[1.86,.16,.19,-1.21,ivory]])
+          f.append(new T.BoxGeometry(w,h,dy?.37:.09).rotateY(-Math.atan2(dz,dx)),c,u+nx*offset,y+dy,d+nz*offset)
+      }
+    }
+  }
+  draw(f);f.finish()
+  return true
+}
+
+function logge(group:T.Group){
+  for(let i=1;i<gallery.length;i++){
+    const [x,z]=gallery[i-1],[u,v]=gallery[i]
+    const len=Math.hypot(u-x,v-z),n=Math.max(1,Math.round(len/3.55)),span=len/n
+    const f=frontage(group,(x+u)/2,(z+v)/2,-Math.atan2(v-z,u-x),49)
+    f.box(stone,len+.15,14,7,0,-7.03,-1.5)
+    f.box(0xf8ebd1,len+.24,5.1,.55,0,2.12,-1.89)
+    f.box(ivory,len+.23,.73,5.4,0,4.77,-.56)
+    f.box(0xe0c5a3,len+.18,6.7,6,0,8.42,-.98)
+    f.cornice(11.79,1.77,len)
+    f.box(stone,len+.22,.78,.39,0,.37,1.65)
+    f.box(ivory,len+.23,.12,.55,0,.8,1.65)
+    for(let k=0;k<n;k++){
+      const a=(k+.5)*span-len/2
+      f.column(a-span/2,.83,1.65,1.89,.215)
+      f.arch(a,2.72,1.65,span/2,.19)
+      f.opening(a,7,2.06,1.19,2.1)
+      if(k%3===1)f.opening(a,0,-1.54,1.36,2.32,true)
+      // Solid spandrel above the curve, with the reveal returning into the vault.
+      for(let j=0;j<16;j++){
+        const t=(j+.5)/8-1,h=1.86-span*.5*Math.sqrt(1-t*t)
+        if(h>0)f.box(ivory,span/16+.01,h,.4,a+t*span/2,4.58-h*.5,1.65)
+      }
+      f.append(new T.CylinderGeometry(span/2,span/2,3.47,20,1,true,Math.PI/2,Math.PI).rotateX(Math.PI/2).scale(-1,1,1),stone,a,2.72,0)
+    }
+    f.finish()
+  }
+}
+
+function arcade(group:T.Group,x:number,z:number,u:number,v:number,n:number){
+  const yaw=-Math.atan2(v-z,u-x),span=Math.hypot(u-x,v-z)/n
+  const f=frontage(group,(x+u)/2,(z+v)/2,yaw)
+  for(let i=0;i<n;i++){
+    const a=span*(i+.5-n/2)
+    f.arch(a,3,2.1,span/2,.27)
+    f.box(0xdac29d,span,1.26,2.6,a,5.63,1)
+    f.box(ivory,span,.22,2.78,a,5.04,1)
+    f.box(stone,span,.18,2.85,a,6.32,1)
+    for(const k of i?[1]:sides){
+      const p=a+k*span/2
+      f.box(0xdcc9ac,.8,6,.83,p,0,2.1)
+      for(const h of [.4,2.97])f.box(ivory,1.03,.29,1.08,p,h,2.1)
+    }
+  }
+  f.finish()
+}
+
+function lamp(f:Front,x:number,y:number,d:number){
+  f.drum(x,y+1.79,d,.094,4.52,iron,.059,8)
+  f.drum(x,y+.21,d,.19,.85,iron,.115,8)
+  f.drum(x,y+4.19,d,.18,.55,0xffdfa1,.28,6)
+  f.drum(x,y+4.56,d,.35,.23,iron,.061,6)
+  f.oval(iron,.065,.09,.065,x,y+4.74,d)
+}
+function bench(f:Front,x:number,y:number,z:number){
+  for(const s of sides)f.box(iron,.09,.75,.49,x+s*.73,y+.1,z)
+  for(let k=0;k<4;k++)f.box(wood,1.96,.07,.12,x,y+.48,z-.21+k*.14)
+  for(const s of sides)f.box(iron,.06,.64,.06,x+s*.73,y+.72,z+.22)
+  for(let k=0;k<3;k++)f.box(wood,1.96,.11,.08,x,y+.68+k*.14,z+.19)
+}
+function quay(group:T.Group,x:number,z:number,u:number,v:number,n:number,port=false){
+  const f=frontage(group,(x+u)/2,(z+v)/2,-Math.atan2(v-z,u-x),0)
+  const span=Math.hypot(u-x,v-z)/n
+  for(let i=0;i<=n;i++){
+    const a=(i-n/2)*span,p=f.world(a,0,0),y=imperia.height(p.x,p.z)
+    if(i%6===0&&i<n)lamp(f,a,y,0)
+    if(port){
+      f.drum(a,y+.13,0,.2,.39,iron)
+      f.drum(a,y+.36,0,.29,.12,iron)
+      if(i%5===1){
+        f.box(0xe4ddca,.46,1.11,.38,a,y+.42,0)
+        f.box(0x456582,.48,.22,.41,a,y+1,0)
+        f.append(new T.TorusGeometry(.36,.086,8,24),0xe25429,a,y+.65,.28)
+      }
+    }else{
+      if(i%6===3)bench(f,a,y,-.55)
+      f.drum(a,y+.41,0,.052,1.42,green)
+      if(i<n){
+        const q=f.world(a+span,0,0),h=imperia.height(q.x,q.z)
+        for(const offset of [.42,1.07])f.rail(green,.045,vec(a,y+offset,0),vec(a+span,h+offset,0))
+      }
+    }
+  }
+  f.finish()
+}
+
+export function districtArt(group:T.Group,key:number){
+  const owns=(x:number,z:number)=>tileKey(x,z)===key
+  if(owns(342,2986))logge(group)
+  if(owns(2371,1148)){
+    arcade(group,2333,1181,2341.9,1143.4,9)
+    arcade(group,2343.7,1135.8,2352.6,1098.2,9)
+    arcade(group,2407.2,1112.1,2398.9,1150.2,9)
+  }
+  if(owns(2609,1272)){
+    const f=frontage(group,2609,1272,-1.39)
+    for(const side of sides){
+      lamp(f,side*7.5,0,2)
+      for(let j=0;j<5;j++){
+        const a=side*7.5,p=f.world(a,0,2-j*1.93)
+        const y=imperia.height(p.x,p.z)-p.y
+        f.drum(a,y+.24,2-j*1.93,.13,.86,iron)
+        f.oval(iron,.16,.12,.16,a,y+.69,2-j*1.93)
+      }
+    }
+    f.finish()
+    const street=frontage(group,2604,1290,0,0)
+    for(const [x,z] of [[2602,1290],[2604,1301],[2606,1316],[2608,1330]]){
+      const y=imperia.height(x,z)
+      street.rail(iron,.018,vec(x-2613,y+6,z-1290),vec(x-2595,y+6,z-1290))
+      street.drum(x-2604,y+5.73,z-1290,.029,.55,iron)
+      street.drum(x-2604,y+5.34,z-1290,.33,.2,green,.09)
+      street.oval(0xffecc5,.14,.12,.14,x-2604,y+5.21,z-1290)
+    }
+    street.finish()
+  }
+  if(owns(390,2730)){
+    const f=frontage(group,402,2731,.19,0)
+    for(const s of sides)for(const x of [-10,0,10]){
+      const p=f.world(x,0,s*13),y=imperia.height(p.x,p.z)
+      lamp(f,x,y,s*13);bench(f,x+2,y,s*13)
+    }
+    f.finish()
+  }
+  if(owns(380,2922)){
+    // Low garden walls flank the narrower pedestrian branch of Via Parasio.
+    const lane=frontage(group,392,2917.2,.36)
+    for(const side of sides)for(let i=-5;i<=5;i++){
+      const a=i*3.1,d=side*2.85,p=lane.world(a,0,d)
+      const y=imperia.height(p.x,p.z)-p.y
+      lane.box(0xb7a58d,3.1,1.54,.46,a,y-.27,d)
+      lane.box(stone,3.1,.12,.58,a,y+.54,d)
+      if(i%3===0)lamp(lane,a,y+.6,d)
+      else if(i%2===0){
+        lane.drum(a,y+.85,d,.21,.53,rose,.32)
+        lane.oval(0x446636,.44,.28,.34,a,y+1.15,d)
+        for(let k=0;k<8;k++)lane.oval(k%3?0xb52f42:ivory,.082,.081,.09,a+Math.cos(k)*.32,y+1.33,d+.2*Math.sin(k))
+      }
+    }
+    lane.finish()
+  }
+  if(owns(390,2901)){
+    const f=frontage(group,390,2901,0,0)
+    for(const [x,z] of [[389,2901],[402,2895],[413,2890],[424,2886]]){
+      const y=imperia.height(x,z)+6
+      f.rail(iron,.025,vec(x-393,y,z-2908),vec(x-387,y,z-2894))
+      for(let i=-2;i<=2;i++){
+        const u=x-390+i*.41,d=z-2901+i*.96
+        f.append(new T.BoxGeometry(.046,1.08,.87).rotateY(.4),[ivory,rose,0x93abb7,ivory,0xd1ae85][i+2],u,y-.53,d)
+      }
+    }
+    f.finish()
+  }
+  if(owns(2852,1365))quay(group,2838,1369,2968,1372,48)
+  if(owns(1040,2440))quay(group,1053,2501,1003,2299,48,true)
+  // Follow the bends of the mapped pedestrian path on the seaward side.
+  for(const [kind,,,,q] of imperia.tiles.get(key)?.roads??[]){
+    if(kind!==1||q[0]!==241.8||q[1]!==3107.5||!owns(q[0],q[1]))continue
+    for(let i=0;i<q.length-2;i+=6){
+      const j=Math.min(i+6,q.length-2),x=q[i],z=q[i+1],u=q[j],v=q[j+1]
+      const len=Math.hypot(u-x,v-z),dx=(z-v)*1.36/len,dz=(u-x)*1.36/len
+      quay(group,x+dx,z+dz,u+dx,v+dz,Math.ceil(len/2.5))
+    }
+  }
+}
+
+export function piazzas(g:CanvasRenderingContext2D){
+  g.save()
+  g.lineCap='round'
+  for(const [w,tint] of [[3.3,'#bba991'],[2.62,'#c9b9a2']] as const){
+    g.beginPath()
+    for(const [x,z] of portWalk)g.lineTo(x,z)
+    g.lineWidth=w;g.strokeStyle=tint;g.stroke()
+  }
+  g.beginPath();g.moveTo(366,2928);g.lineTo(418,2907)
+  g.lineWidth=5.5;g.strokeStyle='#c9b9a2';g.stroke()
+  g.beginPath();g.moveTo(1277,1752);g.lineTo(1294,1771)
+  g.lineWidth=4;g.strokeStyle='#c9b9a2';g.stroke()
+  g.beginPath();g.moveTo(2788,627);g.lineTo(2785,660)
+  g.lineWidth=3.1;g.stroke()
+  g.restore()
+  for(const [x,z,w,h,angle] of [[2609,1272,21,15,-.18],[402,2731,43,29,-.19]]){
+    g.save();g.translate(x,z);g.rotate(angle)
+    g.fillStyle='#c9b9a2';g.fillRect(-w/2,-h/2,w,h)
+    g.lineWidth=.39;g.strokeStyle='#9f8b76'
+    g.strokeRect(1-w/2,1-h/2,w-2,h-2)
+    for(const r of [2.4,3.15]){
+      g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.stroke()
+    }
+    for(let i=0;i<8;i++){
+      g.rotate(Math.PI/4);g.beginPath();g.moveTo(0,0);g.lineTo(0,2.4);g.stroke()
+    }
+    g.restore()
+  }
+}

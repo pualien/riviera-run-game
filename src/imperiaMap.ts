@@ -1,3 +1,4 @@
+import {walks} from './landmarkStops'
 import {roadFinish} from './streetSurvey'
 import {sights,imperia,person,type Visit,type XY,type Stop,type District,type Tile} from './imperia'
 import {distance} from './motion'
@@ -141,7 +142,7 @@ export const mapBody='<div class="imp-map"><canvas aria-label="Imperia, north up
   '<div>'+btn('plus','Zoom in')+btn('minus','Zoom out')+btn('here','Locate')+'</div></div>'+
   '<div class="imp-pick"><strong aria-live="polite"></strong><div class="options">'+btn('set','Route here')+btn('go','Travel here')+'</div></div>'+
   '<input type="search" aria-label="Find a street, landmark or village" placeholder="Street, landmark or village" maxlength="70"><div class="imp-results options"></div>'+
-  '<p>Tap the map or search. Travel moves you and the car to a nearby road. Routes are for play only.</p>'+
+  '<p>Tap the map or search. Walking stops park your car on a nearby road. Routes are for play only.</p>'+
   '<p class="imp-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="./imperia.bin" download>ODbL data</a> · <a href="./imperia-credits.txt" target="_blank" rel="noopener">Photos &amp; terrain</a></p>'
 export function mapEvents(menu:HTMLElement,v:Visit,done:(to:Stop,go:boolean)=>void){
   const canvas=menu.querySelector('canvas')!,field=menu.querySelector('input')!,title=menu.querySelector('strong')!
@@ -152,7 +153,7 @@ export function mapEvents(menu:HTMLElement,v:Visit,done:(to:Stop,go:boolean)=>vo
     return sights.reduce((a,b)=>distance(a,p)<distance(b,p)?a:b)
   }
   function draw(){
-    title.textContent=selected.name+' · '+Math.round(distance(person(v),selected))+' m'
+    title.textContent=selected.name+' · '+Math.round(distance(person(v),selected))+' m'+(walks[selected.name]?' · On foot':'')
     renderMap(canvas,v,view,selected)
   }
   const focus=(a:XY,span=1450)=>{view={x:a.x,z:a.z,span};draw()}
@@ -160,7 +161,7 @@ export function mapEvents(menu:HTMLElement,v:Visit,done:(to:Stop,go:boolean)=>vo
   function search(){
     results.replaceChildren()
     const term=normalize(field.value)
-    for(const a of imperia.places.filter(p=>normalize(p.name).includes(term)).slice(0,term?12:sights.length+2)){
+    for(const a of imperia.places.filter(p=>normalize(p.name).includes(term.replace(/^basilica/, 'collegiata'))).slice(0,term?12:sights.length+2)){
       const button=document.createElement('button');button.textContent=a.name
       button.onclick=()=>{selected=a;focus(a);field.blur();canvas.scrollIntoView({block:'center'})}
       results.append(button)

@@ -268,8 +268,11 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
   const fog=scene.fog=new T.FogExp2(0xf6d8b7,.00356)
   const right=new T.Vector3(),up=new T.Vector3()
   let last=-1
-  return (time:number,dusk:boolean,p:T.Vector3,low:boolean,cloud=0)=>{
-    const shadowSize=low?1024:2048
+  return (time:number,dusk:boolean,p:T.Vector3,low:boolean,cloud=0,ultra=false)=>{
+    const shadowSize=ultra?4096:low?1024:2048
+    sun.shadow.normalBias=ultra?.012:.022
+    sun.shadow.bias=ultra?-.000035:-.000065
+    sun.shadow.radius=ultra?3.2:2.35
     if(sun.shadow.mapSize.x!==shadowSize){
       sun.shadow.mapSize.set(shadowSize,shadowSize)
       sun.shadow.map?.dispose()

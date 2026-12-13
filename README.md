@@ -2,9 +2,15 @@
 
 **[Play online](https://pualien.github.io/riviera-run-game/)** · [Game guide and data credits](docs/imperia.md) · [Landmark survey](docs/imperia-landmarks.md)
 
-Drive the Lampo from Borgo Marina or stop and press **E** to walk. Press **M** or tap **Map** to search for a street, village or venue. Try **Museo Navale** for the warehouse frontage on Via Scarincio. Choose **Route here** to drive there or **Travel here** to arrive on a nearby road.
+Drive the Lampo from Borgo Marina or stop and press **E** to walk. Press **M** or tap **Map** to search for a street, village or venue. Try **Museo Navale** for the warehouse frontage on Via Scarincio. Choose **Route here** for a driving route or **Travel here** to jump to the destination. Stops marked **On foot** leave the Lampo on a nearby road. Try **Piazza San Giovanni**, **Logge di Santa Chiara**, or **Villa Grock**.
 
 Imperia is the only playable map. Pause to save locally. Continue restores your position in the same browser and profile. Older profiles with no Imperia visit start at the marina.
+
+## Ultra graphics
+
+On a high-end desktop, enable **Settings → Performance → Ultra graphics** or launch with `?quality=ultra`. The checkbox saves your preference locally. Adaptive rendering remains the default. Touch-only devices, `?low=1` and browsers without floating-point render targets or 4096-pixel texture support skip Ultra.
+
+Ultra locks resolution scaling, supersamples standard displays up to a total of 8.3 million render pixels, and uses a 4096² sun shadow map. Nearby surfaces get 40-sample contact shading and approximate color bounce from visible objects. Water and wet roads use up to 48 reflection steps. Both effects depend on what the camera sees. Enable **Show performance** to check the actual render size and frame times. With a preview running on port 4173, run `node tests/ultra.mjs` for a matched Calata Cuneo comparison.
 
 ## Local development
 
