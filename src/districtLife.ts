@@ -28,20 +28,31 @@ function footpath(points:Path){
 
 export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
   const walkers:ReturnType<Models['person']>[]=[]
-  const drivers:ReturnType<typeof makeCar>[]=[]
+  const drivers:{car:ReturnType<typeof makeCar>,driver:ReturnType<Models['person']>}[]=[]
   const paths=routes.map(footpath)
   const shadow=new T.PlaneGeometry(3.2,5.4).rotateX(-Math.PI/2)
   const lamps:T.Group[]=[]
   const black=new T.MeshStandardMaterial({color:0x263336})
   const red=new T.MeshBasicMaterial({color:0xff3521}),green=new T.MeshBasicMaterial({color:0x33ff8a})
   const pole=new T.CylinderGeometry(.055,.075,2.7,8),head=new T.BoxGeometry(.37,.84,.29),bulb=new T.SphereGeometry(.125,8,6)
+  function addLamp(){
+    const g=new T.Group()
+    const post=new T.Mesh(pole,black),box=new T.Mesh(head,black)
+    post.position.y=1.35;box.position.y=2.7
+    const a=new T.Mesh(bulb,red),b=new T.Mesh(bulb,green)
+    a.position.set(0,2.9,.15);b.position.set(0,2.5,.15)
+    g.add(post,box,a,b);scene.add(g);lamps.push(g)
+    g.visible=false
+    return g
+  }
+  const firstLamp=addLamp()
   const agents=(['Lina','Emi','Teo'] as const).map(name=>{
     const actor=models.person(name);scene.add(actor.root);return actor
   })
   const patrol=makeCar('sedan',0x1d4373)
   const beacon=new T.Mesh(new T.BoxGeometry(1.05,.15,.25),new T.MeshBasicMaterial({color:0x3388ff}))
   beacon.position.y=1.53;patrol.root.add(beacon);scene.add(patrol.root)
-  return (v:Visit,dt:number,low:boolean,dusk:boolean)=>{
+  function update(v:Visit,dt:number,low:boolean,dusk:boolean){
     const p=person(v)
     const chase=v.career?.patrol
     patrol.root.visible=!!chase&&chase.close>=0
@@ -66,26 +77,22 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
       }
       actor.root.position.set(x,imperia.height(x,z)+.03,z)
       actor.root.rotation.y=-Math.atan2(p.x-x,z-p.z)
-      actor.update(dt,0,distanceTo(q)<12?'signal':'idle',(v.tick%150)/150)
+      const distance=distanceTo(q)
+      actor.detail(distance)
+      actor.update(dt,0,distance<12?'signal':'idle',(v.tick%150)/150)
     })
     function distanceTo(a:{x:number,z:number}){return Math.hypot(a.x-p.x,a.z-p.z)}
     lamps.forEach(g=>g.visible=false)
     trafficLights(p,v.tick).forEach((q,i)=>{
-      if(!lamps[i]){
-        const g=new T.Group()
-        const post=new T.Mesh(pole,black),box=new T.Mesh(head,black)
-        post.position.y=1.35;box.position.y=2.7
-        const a=new T.Mesh(bulb,red),b=new T.Mesh(bulb,green)
-        a.position.set(0,2.9,.15);b.position.set(0,2.5,.15)
-        g.add(post,box,a,b);scene.add(g);lamps.push(g)
-      }
+      if(!lamps[i])addLamp()
       const g=lamps[i];g.visible=true
       g.position.set(q.x,imperia.height(q.x,q.z),q.z);g.rotation.y=-q.heading
       g.children[2].visible=q.red;g.children[3].visible=!q.red
     })
-    for(const car of drivers)if(car)car.root.visible=false
+    for(const entry of drivers)if(entry)entry.car.root.visible=false
     function drive(i:number,travel:number,speed:number,{x,z,heading}:ReturnType<typeof trafficPose>,steer:number){
-      if(Math.hypot(x-p.x,z-p.z)>(low?48:100))return
+      const distance=distanceTo({x,z})
+      if(distance>(low?48:100))return
       if(!drivers[i]){
         const car=makeCar(i%2?'sedan':'coupe',[0x687d8b,0xf0e3ce,0x354c40,0x963b2b,0x293449,0xceb894,0x7d8074][i%7])
         const driver=models.person('crew')
@@ -94,9 +101,10 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
         car.body.add(driver.root)
         const contact=new T.Mesh(shadow,shade)
         contact.position.y=.045;car.root.add(contact)
-        drivers[i]=car;scene.add(car.root)
+        drivers[i]={car,driver};scene.add(car.root)
       }
-      const car=drivers[i]
+      const {car,driver}=drivers[i]
+      driver.detail(distance)
       car.root.visible=true
       car.root.position.set(x,imperia.height(x,z)+.035,z)
       const h=(a:number,b:number)=>imperia.height(x+a*Math.cos(heading)-b*Math.sin(heading),z+a*Math.sin(heading)+b*Math.cos(heading))
@@ -128,8 +136,10 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
         m.root.position.set(a.x,imperia.height(a.x,a.z)+.035,a.z)
         m.root.rotation.y=-a.heading
         if(startled)m.root.rotation.y=-Math.atan2(p.x-a.x,a.z-p.z)
+        m.detail(dist)
         m.update(dt,startled?0:a.pace,startled?'signal':'idle',.48,(x,z)=>imperia.height(x,z)+.025)
       }
     }
   }
+  return {update,firstLamp}
 }

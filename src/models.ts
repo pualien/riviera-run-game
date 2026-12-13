@@ -360,7 +360,7 @@ function blinkTarget(g:T.BufferGeometry,style:Style){
   g.morphAttributes.position=[...(g.morphAttributes.position??[]),delta]
 }
 
-export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:Style='courier'){
+export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:Style='courier',select?:ReturnType<typeof crowdDetail>){
   const root=cloneSkin(original.scene) as T.Group
   const mesh=part(root,'Jacket') as T.SkinnedMesh
   if(!mesh.isSkinnedMesh||mesh.skeleton.bones.length!==18)throw Error('Invalid courier skin')
@@ -547,14 +547,42 @@ export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:
     }
     color.needsUpdate=true
   }
-  return {root,hand,update,jacket,phase:()=>cycle}
+  return {root,hand,update,jacket,phase:()=>cycle,detail:select?.(mesh)??(()=>{})}
+}
+
+// Share vertex buffers across distances and one reduced index across wardrobes.
+// Each actor switches independently, with a dead band for stop-and-go traffic.
+export function crowdDetail(indices:Uint16Array){
+  const index=new T.BufferAttribute(indices,1)
+  const variants=new WeakMap<T.BufferGeometry,T.BufferGeometry>()
+  return (mesh:T.SkinnedMesh)=>{
+    let near:T.BufferGeometry|undefined
+    return (distance:number)=>{
+      if(near){
+        if(distance<18){mesh.geometry=near;near=undefined}
+        return
+      }
+      if(distance<=22)return
+      near=mesh.geometry
+      let far=variants.get(near)
+      if(!far){
+        far=new T.BufferGeometry().setIndex(index)
+        for(const [name,attr] of Object.entries(near.attributes))far.setAttribute(name,attr)
+        far.morphAttributes=near.morphAttributes
+        far.morphTargetsRelative=near.morphTargetsRelative
+        variants.set(near,far)
+      }
+      mesh.geometry=far
+    }
+  }
 }
 
 export async function loadPeople(){
   const textures=new T.TextureLoader()
-  const [courier,fabric,linenNR]=await Promise.all([
+  const [courier,fabric,linenNR,far]=await Promise.all([
     new GLTFLoader().loadAsync('./models/courier.glb'),
-    textures.loadAsync('./models/linen.webp'),textures.loadAsync('./models/linen-nr.webp')
+    textures.loadAsync('./models/linen.webp'),textures.loadAsync('./models/linen-nr.webp'),
+    new T.FileLoader().setResponseType('arraybuffer').loadAsync('./models/courier-far.bin')
   ])
   const jacket=part(courier.scene,'Jacket') as T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>
   fabric.colorSpace=T.SRGBColorSpace
@@ -589,7 +617,8 @@ export async function loadPeople(){
     if(o instanceof T.Mesh){o.castShadow=!o.material.transparent;o.receiveShadow=true}
   })
   const wardrobe=new Map<Style,T.BufferGeometry>()
-  return {person:(style?:Style)=>person(courier,wardrobe,style)}
+  const detail=crowdDetail(new Uint16Array(far as ArrayBuffer))
+  return {person:(style?:Style)=>person(courier,wardrobe,style,detail)}
 }
 
 export async function loadModels(){

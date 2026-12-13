@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Vector3,SkinnedMesh} from 'three'
-import {person} from '../src/models'
+import {crowdDetail,person} from '../src/models'
 import {conversation,locals,reach,promenadeStyle} from '../src/residents'
 import {fixtures,promenade,sortingBench,lap} from '../src/calata'
 import {trayPose} from '../src/quayCrew'
@@ -70,4 +70,38 @@ test('Resident shoes stay above the pavement with a planted foot during a walk',
       assert.ok(height>-.01&&height<.015,name+' at frame '+i+' sole height '+height)
     }
   }
+})
+
+test('Distant residents share topology and keep their own pose and wardrobe',async()=>{
+  const indices=new Uint16Array(Uint8Array.from(readFileSync('public/models/courier-far.bin')).buffer)
+  const select=crowdDetail(indices),wardrobe=new Map(),gltf=await rig
+  const actor=person(gltf,wardrobe,'crew',select),peer=person(gltf,wardrobe,'crew',select)
+  const mesh=actor.root.getObjectByName('Jacket') as SkinnedMesh
+  const other=peer.root.getObjectByName('Jacket') as SkinnedMesh
+  const near=mesh.geometry,skin=mesh.skeleton
+  assert.ok(indices.length>0&&indices.length<=18000)
+  assert.equal(indices.length%3,0)
+  const region=(i:number)=>Math.max(0,Math.round(-near.attributes.uv.getY(i)))
+  for(let i=0;i<indices.length;i++){
+    assert.ok(indices[i]<near.attributes.position.count)
+    assert.equal(region(indices[i]),region(indices[i-i%3]))
+  }
+  actor.detail(22)
+  assert.equal(mesh.geometry,near)
+  actor.detail(23)
+  const far=mesh.geometry
+  assert.equal(far.index!.array,indices)
+  assert.equal(other.geometry,near)
+  assert.equal(far.attributes.position,near.attributes.position)
+  assert.equal(far.attributes.skinWeight,near.attributes.skinWeight)
+  assert.equal(far.morphAttributes,near.morphAttributes)
+  actor.update(1/60,1)
+  actor.detail(19)
+  assert.equal(mesh.geometry,far)
+  peer.detail(30)
+  assert.equal(other.geometry,far)
+  actor.detail(17)
+  assert.equal(mesh.geometry,near)
+  assert.equal(mesh.skeleton,skin)
+  assert.equal(other.geometry,far)
 })

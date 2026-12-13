@@ -265,7 +265,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
   pickup.root.add(driver.root)
   const crew=quayCrew(root,models,shade)
   const walkers=new Map<number,ReturnType<Models['person']>>()
-  const guests:{root:T.Group,update:ReturnType<Models['person']>['update'],pose:ReturnType<typeof conversation>}[]=[]
+  const guests:(ReturnType<Models['person']>&{pose:ReturnType<typeof conversation>})[]=[]
   const occupied=cafes.filter((_,i)=>i%3!==0)
   const contactPlane=new T.PlaneGeometry(.9,.67).rotateX(-Math.PI/2)
   return (v:Visit,dt:number,low:boolean,dusk:boolean,reduced:boolean)=>{
@@ -280,6 +280,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
       pickup.root.position.set(a.x,imperia.height(a.x,a.z)+.035,a.z)
       pickup.root.rotation.y=-a.heading
       pickup.update(s,0,(v.deliverySpeed??0)<1,0,dusk,v.tick)
+      driver.detail(Math.hypot(p.x-a.x,p.z-a.z))
       driver.update(dt,0,'seated')
     }
     for(const m of walkers.values())m.root.visible=false
@@ -300,11 +301,12 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
           const model=models.person(locals[seat])
           model.root.scale.y=.96
           root.add(model.root)
-          guests[seat]={root:model.root,update:model.update,pose:conversation(model.root)}
+          guests[seat]={...model,pose:conversation(model.root)}
         }
         const guest=guests[seat]
         guest.root.visible=true;guest.root.rotation.y=side*Math.PI/2
         guest.root.position.set(x+side*1.04,1.23,z)
+        guest.detail(Math.hypot(p.x-guest.root.position.x,p.z-z))
         guest.update(reduced?0:dt,0,'seated')
         guest.pose(v.tick/60,i,side,reduced)
       }
@@ -325,6 +327,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
       const z=Math.min(lip(b.x)-1.4-clearance,b.z+(b.z>v.car.z?3:-3)*avoid)
       m.root.visible=true;m.root.position.set(b.x,imperia.height(b.x,z)+.035,z)
       m.root.rotation.y=-b.dir*Math.PI/2+.069
+      m.detail(Math.hypot(p.x-b.x,p.z-z))
       m.update(dt,b.speed,'idle',0,(x,z)=>imperia.height(x,z)+.019)
     }
   }

@@ -598,6 +598,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   let wide=0,framing=false
   let armLength=0,yaw=0,tilt=0,idle=0,lastDrive=false
   const stream=districtWindow(size)
+  let warmStreet=small
   function evict(key:number){
     chunks.get(key)!.dispose()
     chunks.delete(key)
@@ -614,7 +615,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     warmth=light.amber
     bounce.update(ultra,height(p.x,p.z),light.east)
     survey.light.move(p.x,p.z)
-    closeUp(p,chunks.values(),s.dusk)
+    closeUp.update(p,chunks.values(),s.dusk)
     if(!promenade&&p.x>2160&&p.x<3080&&p.z>1050&&p.z<1710){
       promenade=calata(scene,tex,models,shade,lights,bounce,level)
       const pots:Plant[]=[]
@@ -629,7 +630,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     breeze.value=reduced?0:v.tick/60
     foliage.update(p.x,p.z);verges.update(p.x,p.z)
     promenade?.(v,dt,low,s.dusk,reduced)
-    residents(v,dt,low,s.dusk)
+    residents.update(v,dt,low,s.dusk)
     story.update(v,reduced)
     clock.value=v.tick/60;bob(clock.value,s.dusk);fountain(clock.value);wind(clock.value,p.x,p.z,breeze.value)
     const f=selected(v)
@@ -791,6 +792,13 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     reflections.update(v,s.dusk,wet,ultra,warmth+night+light.east*.45)
     mirrors?.update(camera,v.tick,!f&&ultra&&!low)
     rain.update(time,reduced||shelteredView?0:intensity,s.dusk,low,ultra)
+    // On touch, turning toward the first signal can otherwise compile two
+    // programs and upload the retaining wall in the same driving frame.
+    if(warmStreet){
+      warmStreet=false
+      renderer.compile(residents.firstLamp,camera,scene)
+      renderer.initTexture(closeUp.wall)
+    }
     return yaw
   }
   return {scene,view,footprint,windForce,shore:survey.shore,get warmth(){return warmth},dispose(){

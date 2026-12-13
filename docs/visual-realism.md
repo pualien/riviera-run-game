@@ -140,11 +140,31 @@ The draw calls, triangle counts and texture counts held steady in both views. Th
 
 The production waterfront replay recorded median / p95 / maximum frame intervals of 16.7 / 18.4 / 37.5 ms on desktop Ultra and 16.7 / 17.3 / 51.0 ms in touch emulation. Desktop stayed at 213 textures and 357 geometries on the last two returns. Touch rose from 145 / 240 to 147 / 243 over those returns. A longer run on a physical phone is still pending.
 
+## Parasio driving performance milestone
+
+Street details reuse complete façade transforms and colours from the previous four-metre refresh, in the new distance order. Partially built façades remain eligible for a full rebuild. Uploads cover the active instances. The paving, foliage and near-detail limits are unchanged.
+
+Street and quay crowds switch from 24,140 to 5,995 triangles beyond 22 m from the player and back inside 18 m. A shared index list keeps the original wardrobe vertices, rig and blink targets. The player retains the full mesh. Regenerate the list with `node scripts/people-lod.mjs` after changing the courier rig, or use `npm run assets:build` for the whole set.
+
+Run `RUN=after node tests/pacing.mjs` against a production preview. Set `BASE_URL` to change the origin. For a pre-optimization preview, use `BASELINE=1 RUN=before` to skip the new geometry budgets. The script records samples and return views under `output/playwright/pacing/<run>`. Each weather pass has 286 measured frames across both directions, after 18 warm-up ticks per heading. The script places the car roughly every half metre in its lane and clears traffic within 5.4 m to avoid collisions. Submission time covers one simulation and render call. Frame intervals come from animation callbacks and include display scheduling.
+
+Two paired Chrome replays compared production build `e99de34` with this change. Each timing pair shows runs one and two in milliseconds. Median frame intervals stayed within 16.6–16.7 ms.
+
+| View | Frame p95 before → after | Submission p95 before → after | Median triangles before → after | Median draws |
+| --- | --- | --- | ---: | ---: |
+| Ultra dry | 17.2 / 16.8 → 18.3 / 17.9 | 6.0 / 6.1 → 5.5 / 5.5 | 1,680,204 → 1,496,240 | 340 |
+| Ultra wet | 16.8 / 16.8 → 18.2 / 17.9 | 5.7 / 5.6 → 4.9 / 4.9 | 1,569,495 → 1,424,271 | 329 |
+| Touch dry | 18.1 / 18.3 → 16.9 / 17.4 | 3.9 / 3.8 → 3.7 / 3.8 | 1,278,449 → 1,170,847 | 324 |
+| Touch wet | 18.2 / 18.1 → 16.8 / 16.8 | 3.8 / 3.8 → 3.5 / 3.5 | 1,222,069 → 1,120,706 | 318 |
+
+On touch, the first dry return previously compiled both traffic signal programs and uploaded the Civezza retaining wall together. Preparing them on scene entry moved this cost to startup. The affected frame took 25.6 / 24.8 ms before and 16.6 / 16.7 ms after. Desktop p95 frame intervals rose by 1.1–1.4 ms despite lower submission costs. This test establishes rendering headroom and the local hitch reduction. Physical-device performance remains open.
+
+The four paired return images showed differences confined to distant figures, with the wet touch image identical. The offline pack grew 37,432 bytes to 32,793,221. At the final wet return, Chrome reported 283 geometries and 181 textures on Ultra (+6 each), 252 and 151 on touch (+4 each).
+
 ## Remaining production work
 
 | Area | Next visible result | Check |
 | --- | --- | --- |
-| Street performance | Improve frame pacing on the moving Parasio approach while preserving close stone and foliage detail. | Replay the street in both directions in dry and wet conditions and compare frame interval percentiles and resource counts. |
 | Physical phone and wider rollout | Check ground markings, distant geometry and frame pacing on the quay, at Piazza Dante and in Parasio. | Replay on a physical Android phone with a fresh test origin. Record device and browser, frame intervals, uploads and memory over longer sessions. |
 
 For a connected test phone with Chrome debugging already forwarded to a local port, use `PHONE_CDP=http://127.0.0.1:9222 BASE_URL=http://127.0.0.1:4173 node tests/streaming.mjs` with the preview port reverse-forwarded to the phone. This uses a new tab in the phone's existing Chrome profile. Use a dedicated test origin with no saved game. Only the desktop and touch-emulation paths have been verified.

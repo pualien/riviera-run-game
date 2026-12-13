@@ -16,6 +16,7 @@ for(const name of props){
 }
 await import('./van.mjs')
 await import('./courier.mjs')
+await import('./people-lod.mjs')
 const inventory={}
 for(const name of [...props,'van','courier']) {
   const b=readFileSync(dir+'/'+name+'.glb')
@@ -36,5 +37,7 @@ assert.equal(inventory['quay-far'].triangles,76)
 for(const [name,w,h] of [['linen',512,513],['linen-nr',256,257]]){
   inventory[name]={bytes:readFileSync(dir+'/'+name+'.webp').length,resident:Math.ceil(w*h*4*4/3)}
 }
+const far=readFileSync(dir+'/courier-far.bin')
+inventory['courier-far']={bytes:far.length,gzip:gzipSync(far).length,triangles:far.length/6}
 writeFileSync('docs/model-inventory.json',JSON.stringify(inventory,null,2)+'\n')
 console.table(inventory)

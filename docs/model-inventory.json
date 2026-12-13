@@ -62,5 +62,10 @@
   "linen-nr": {
     "bytes": 102648,
     "resident": 350891
+  },
+  "courier-far": {
+    "bytes": 35970,
+    "gzip": 20385,
+    "triangles": 5995
   }
 }

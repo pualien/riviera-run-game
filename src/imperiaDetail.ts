@@ -36,6 +36,11 @@ export function streetDetails(scene:T.Scene,small:boolean){
     function publish(){
       mesh.visible=mesh.count>0
       if(!mesh.visible)return
+      // Three otherwise uploads the entire capacity, even for sparse pools.
+      for(const attr of [mesh.instanceMatrix,mesh.instanceColor!]){
+        attr.clearUpdateRanges()
+        attr.addUpdateRange(0,mesh.count*attr.itemSize)
+      }
       mesh.instanceMatrix.needsUpdate=true
       mesh.instanceColor!.needsUpdate=true
       mesh.computeBoundingSphere()
@@ -75,7 +80,7 @@ export function streetDetails(scene:T.Scene,small:boolean){
       if(imperia.height(x,z)>1.65)shore.push({x,z})
     }
   }
-  function facade(f:Elevation){
+  function facade(f:Elevation):Parameters<typeof pots.put>|undefined{
     const {x,z,dx,dz,sign,width,base,roof,index}=f
     const nx=-dz*sign,nz=dx*sign,yaw=-Math.atan2(dz,dx)
     const box=(u:number,y:number,recess:number,w:number,h:number,d:number,c:number,pitch=0)=>
@@ -143,11 +148,15 @@ export function streetDetails(scene:T.Scene,small:boolean){
     }
     if(width>5&&index%3!==2){
       const a=u-1.24,px=x+a*dx+nx*.32,pz=z+a*dz+nz*.32
-      if(!imperia.blocked(px,pz))pots.put(px,imperia.height(px,pz)-.03,pz,yaw,2,2.42,2,0xffffff)
+      if(!imperia.blocked(px,pz))return [px,imperia.height(px,pz)-.03,pz,yaw,2,2.42,2,0xffffff]
     }
   }
+  // Only keep the previous window. Reordering nearby walls changes which
+  // instances fit, so replay complete spans in the new distance order.
+  type Span={matrices:Float32Array,colors:Float32Array,pot:ReturnType<typeof facade>}
+  let previous=new Map<Elevation,Span>()
   let lastX=Infinity,lastZ=Infinity
-  return (p:XY,cells:Iterable<DetailCell>,dusk:boolean)=>{
+  function update(p:XY,cells:Iterable<DetailCell>,dusk:boolean){
     glass.emissiveIntensity=dusk?3.5:0
     if(Math.hypot(p.x-lastX,p.z-lastZ)<4)return
     lastX=p.x;lastZ=p.z
@@ -159,10 +168,30 @@ export function streetDetails(scene:T.Scene,small:boolean){
       for(const v of c.stones)if(d(v)<range*range)stones.push(v)
     }
     for(const v of shore)if(d(v)<range*range)stones.push(v)
+    const next=new Map<Elevation,Span>(),mesh=masonry.mesh
+    const capacity=mesh.instanceMatrix.count
     for(const f of faces.sort((a,b)=>d(a)-d(b))){
-      if(masonry.mesh.count===masonry.mesh.instanceMatrix.count)break
-      facade(f)
+      const start=mesh.count
+      if(start===capacity)break
+      const cached=previous.get(f)
+      if(cached){
+        const n=Math.min(capacity-start,cached.matrices.length/16)
+        mesh.instanceMatrix.array.set(cached.matrices.subarray(0,n*16),start*16)
+        mesh.instanceColor!.array.set(cached.colors.subarray(0,n*3),start*3)
+        mesh.count+=n
+        if(cached.pot)pots.put(...cached.pot)
+        next.set(f,cached)
+      }else{
+        const pot=facade(f)
+        if(pot)pots.put(...pot)
+        // The last wall may have been truncated. Rebuild it on the next pass.
+        if(mesh.count<capacity)next.set(f,{
+          matrices:new Float32Array(mesh.instanceMatrix.array.subarray(start*16,mesh.count*16)),
+          colors:new Float32Array(mesh.instanceColor!.array.subarray(start*3,mesh.count*3)),pot
+        })
+      }
     }
+    previous=next
     for(const v of stones.sort((a,b)=>d(a)-d(b))){
       const {x,z}=v,h=imperia.height(x,z),s=5.1+2.9*Math.sin(x*92+z)
       rocks.put(x,h-s*.048,z,x+z,s,s*.86,s,0xd7d1c5)
@@ -170,4 +199,5 @@ export function streetDetails(scene:T.Scene,small:boolean){
     streetObjects(imperia,p,small?67:114,fixtures.put,bulbs.put,posts.put,dressed.put,rough.put)
     for(const b of batches)b.publish()
   }
+  return {update,wall:(dressed.mesh.material as T.MeshStandardMaterial).map!}
 }
