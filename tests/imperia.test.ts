@@ -127,3 +127,33 @@ test('Santa Chiara gallery and San Giovanni to Calata Cuneo have continuous walk
   }
   assert.ok(city.blocked(340,2981))
 })
+
+import {arcades,danteWall,pierAt} from '../src/dante'
+
+test('Piazza Dante arcades each replace one real wall in either winding',()=>{
+  const walls=city.data.buildings.flatMap(([,,path])=>{
+    const matches=[]
+    for(let i=0;i<path.length-2;i+=2){
+      const a=danteWall(path[i],path[i+1],path[i+2],path[i+3])
+      if(a)matches.push(a)
+    }
+    return matches
+  })
+  assert.equal(walls.length,3)
+  for(const a of arcades){
+    assert.equal(walls.filter(w=>w===a).length,1)
+    assert.equal(danteWall(a.u,a.v,a.x,a.z),a)
+    assert.equal(a.names.length,8)
+  }
+})
+
+test('All thirty piers block movement and leave all 27 arcade bays open',()=>{
+  for(const a of arcades){
+    for(let i=0;i<=9;i++){
+      const x=a.x+i*a.span*a.dx-2.1*a.dz,z=a.z+i*a.span*a.dz+2.1*a.dx
+      assert.ok(city.blocked(x,z))
+      assert.ok(pierAt(x,z))
+      if(i<9)assert.ok(!city.blocked(x+a.dx*a.span/2,z+a.dz*a.span/2))
+    }
+  }
+})

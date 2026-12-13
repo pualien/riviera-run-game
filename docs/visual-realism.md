@@ -93,11 +93,26 @@ Chrome on the same Mac, fresh contexts on localhost, before and after this chang
 
 The median held steady. Peak upload calls per frame fell from 48 to 46 on Ultra and 20 to 17 on touch. Desktop p95 increased by 0.9 ms. Ultra returned with 213 textures and 356 geometries on both subsequent trips. Touch returned with 145 / 240 and then 147 / 243. Those counts include content first rendered as the simulation advances. Longer runs on hardware are needed to check whether touch memory settles.
 
+## Piazza Dante milestone
+
+The three long arcade fronts around the fountain now follow their surveyed footprints, about 116 m in total. Each shop threshold and pier uses the street elevation beneath it. The upper cornices and arch spring lines stay level. The twenty-four shop names and displays, three residential entrances, finishes and upper windows are artistic interpretations. The remaining façades still use the photo and survey system.
+
+The window shader samples local light probes and varies dusk lighting by room. Each frontage owns a single 512 × 768 lettering atlas with mipmaps, about 6 MiB combined. Cell eviction disposes the labels and their textures. At 100 m the signs disappear. Desktop drops individual shutter slats beyond 62 m from each façade midpoint. Touch uses solid shutters and fewer objects on the shelves throughout.
+
+Run `node tests/dante.mjs` against the preview for west, east and north views, close displays, dusk and a return after unloading the square. Check `output/playwright/dante`. Tests also verify that each façade replaces one mapped edge, that all 30 piers block movement and that each archway centre stays open.
+
+Matched west view, Chrome on Apple M1 Pro, 30 warm render and readback samples on the development server. Times are medians, with no simulation of phone GPU speed.
+
+| Tier | Draw calls before → after | Triangles before → after | Textures before → after | Time before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop Ultra | 202 → 204 | 1,039,553 → 1,088,909 | 134 → 137 | 14.2 → 14.9 ms |
+| Touch emulation | 227 → 229 | 1,076,455 → 1,114,787 | 100 → 103 | 6.4 → 7.3 ms |
+
 ## Remaining production work
 
 | Area | Next visible result | Check |
 | --- | --- | --- |
-| Physical phone and wider rollout | Check ground markings, distant geometry and frame pacing before expanding beyond the waterfront. | Replay on a physical Android phone with a fresh test origin. Record device and browser, frame intervals, uploads and memory over longer sessions. |
+| Physical phone and wider rollout | Check ground markings, distant geometry and frame pacing on the quay and at Piazza Dante before expanding to another district. | Replay on a physical Android phone with a fresh test origin. Record device and browser, frame intervals, uploads and memory over longer sessions. |
 
 For a connected test phone with Chrome debugging already forwarded to a local port, use `PHONE_CDP=http://127.0.0.1:9222 BASE_URL=http://127.0.0.1:4173 node tests/streaming.mjs` with the preview port reverse-forwarded to the phone. This uses a new tab in the phone's existing Chrome profile. Use a dedicated test origin with no saved game. Only the desktop and touch-emulation paths have been verified.
 

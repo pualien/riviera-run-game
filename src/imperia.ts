@@ -1,3 +1,4 @@
+import {pierAt} from './dante'
 import {advanceTrial,nearbyFrame,collect,trackedTin} from './sunday'
 import {career,damage,handoff,impact,jobPrompt,pursuit,type Career} from './imperiaCareer'
 import {cityTraffic,type Driver} from './cityTraffic'
@@ -180,7 +181,7 @@ export class Imperia{
   }
   blocked(x:number,z:number){
     if(seawall(x,z)||fixtures(x,z)||this.fixtures.get(tileKey(x,z))?.some(p=>(p.x-x)**2+(p.z-z)**2<p.r*p.r))return true
-    if((x-2371)**2+(z-1148)**2<100)return true
+    if(pierAt(x,z)||(x-2371)**2+(z-1148)**2<100)return true
     if(x>323&&x<398&&z>2974&&z<3007&&galleryDistance(x,z)<1.45)return false
     const t=this.tiles.get(tileKey(x,z))
     return t?.buildings.some(b=>inside(b[2],x,z))??false

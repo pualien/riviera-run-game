@@ -1,3 +1,5 @@
+import {streetReflection} from './streetLight'
+import type {Arcade} from './dante'
 import * as T from 'three'
 import {batch} from './bikes'
 import {paint,perturb} from './surfaces'
@@ -14,7 +16,7 @@ const vec=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 function frontage(group:T.Group,x:number,z:number,yaw:number,grade=imperia.height(x,z)){
   const b=batch(),sin=Math.sin(yaw),cos=Math.cos(yaw)
   const world=(u:number,y:number,d:number)=>vec(x+u*cos+d*sin,grade+y,z-u*sin+d*cos)
-  function finish(plaster?:T.MeshStandardMaterial,evening?:{value:number}){
+  function finish(plaster?:T.MeshStandardMaterial,evening?:{value:number},field?:T.Texture){
     const mesh=b.add(group,.81,.035)
     if(plaster){
       // Each triangle owns its vertices. Project onto its dominant plane in
@@ -37,6 +39,7 @@ function frontage(group:T.Group,x:number,z:number,yaw:number,grade=imperia.heigh
       mesh.material.normalScale.setScalar(.52)
     }
     // Mottled limewash, vertical runoff and a darker splash zone near grade.
+    mesh.material.customProgramCacheKey=()=>field?'piazza-glass':plaster?'landmark-lime':'landmark-solid'
     mesh.material.onBeforeCompile=s=>{
       s.vertexShader='varying vec3 facadePoint;\n'+s.vertexShader.replace('#include <begin_vertex>', `
         #include <begin_vertex>
@@ -58,6 +61,23 @@ function frontage(group:T.Group,x:number,z:number,yaw:number,grade=imperia.heigh
         diffuseColor.rgb*=.855+.14*plaster(st*1.6)+.09*stain+.06*grit;
         diffuseColor.rgb*=1.-base*vec3(.18,.2,.24);
       `)
+      if(field){
+        s.uniforms.streetLightField={value:field}
+        s.fragmentShader=streetReflection+s.fragmentShader.replace('#include <opaque_fragment>',`
+          if(windowMask>.5){
+            // Shop lighting falls off below the transom. Leave some upper
+            // rooms dark, with a different rhythm on each side of the square.
+            float bay=floor(facadePoint.x/4.3+.5);
+            float room=floor((facadePoint.y-6.15)/3.45);
+            float on=step(.49,speck(vec2(bay,room)));
+            float glow=facadePoint.y<5. ? .21+.57*smoothstep(-1.,3.,facadePoint.y) : .04+.53*on;
+            outgoingLight*=mix(1.,glow,evening);
+            vec3 ray=transformDirectionByInverseViewMatrix(reflect(-normalize(vViewPosition),normal),viewMatrix);
+            float fresnel=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
+            outgoingLight+=(1.-evening*.82)*(.43+fresnel)*localReflection(ray);
+          }
+          #include <opaque_fragment>`)
+      }
       if(plaster){
         s.uniforms.evening=evening!
         s.vertexShader='attribute float pane; varying float windowMask;\n'+s.vertexShader.replace('#include <begin_vertex>',`
@@ -80,6 +100,7 @@ function frontage(group:T.Group,x:number,z:number,yaw:number,grade=imperia.heigh
     mesh.userData.ownMaterial=true
     mesh.rotation.y=yaw
     mesh.position.set(x,grade,z)
+    return mesh
   }
   function lettering(text:string,u:number,y:number,d:number,w:number,h:number,color='#3a342b'){
     const map=paint(1024,128,c=>{
@@ -426,22 +447,139 @@ function logge(group:T.Group){
   }
 }
 
-function arcade(group:T.Group,x:number,z:number,u:number,v:number,n:number){
-  const yaw=-Math.atan2(v-z,u-x),span=Math.hypot(u-x,v-z)/n
-  const f=frontage(group,(x+u)/2,(z+v)/2,yaw)
-  for(let i=0;i<n;i++){
-    const a=span*(i+.5-n/2)
-    f.arch(a,3,2.1,span/2,.27)
-    f.box(0xdac29d,span,1.26,2.6,a,5.63,1)
-    f.box(ivory,span,.22,2.78,a,5.04,1)
-    f.box(stone,span,.18,2.85,a,6.32,1)
-    for(const k of i?[1]:sides){
-      const p=a+k*span/2
-      f.box(0xdcc9ac,.8,6,.83,p,0,2.1)
-      for(const h of [.4,2.97])f.box(ivory,1.03,.29,1.08,p,h,2.1)
+export function danteArcade(group:T.Group,a:Arcade,roof:number,plaster:T.MeshStandardMaterial,evening:{value:number},small:boolean,field:T.Texture){
+  const {x,z,u,v,span,length,dx,dz,paint:lime,joinery}=a
+  const grade=imperia.height((x+u)/2,(z+v)/2),yaw=-Math.atan2(dz,dx)
+  const f=frontage(group,(x+u)/2,(z+v)/2,yaw,grade)
+  const ground=(s:number,d:number)=>imperia.height(x+dx*s-dz*d,z+dz*s+dx*d)-grade
+  const top=roof-grade,deck=6.15
+  f.box(lime,length,top+3,.3,0,(top-3)/2,-.15)
+  f.cornice(top-.26,.05,length)
+  f.box(stone,length,.28,2.52,0,deck-.14,1.22)
+  f.box(ivory,length,.145,2.69,0,deck,1.23)
+  // The arched openings have a continuous soffit. The piers below them
+  // follow the street independently, leaving the spring line level.
+  const spring=3.65,r=span/2-.34
+  const arch=new T.Shape()
+  arch.moveTo(-span/2,0);arch.lineTo(-r,0)
+  arch.absarc(0,0,r,Math.PI,0,true)
+  arch.lineTo(span/2,0);arch.lineTo(span/2,deck-spring-.16)
+  arch.lineTo(-span/2,deck-spring-.16);arch.closePath()
+  for(let i=0;i<=9;i++){
+    const s=i*span,b=ground(s,2.1),c=s-length/2
+    f.box(0xdac6a6,.68,spring-b+.38,.72,c,(spring+b-.38)/2,2.1)
+    f.box(0x95836f,.91,.76,.93,c,b+.035,2.1)
+    f.box(stone,.88,.13,.89,c,b+.45,2.1)
+    f.box(ivory,.94,.19,.96,c,spring-.08,2.1)
+    f.box(stone,.78,.1,.79,c,spring-.26,2.1)
+  }
+
+  const signs:number[]=[],uv:number[]=[]
+  const fine:[number,number][]=[]
+  const floors=Math.max(2,Math.round((top-deck)/3.45)),rise=(top-deck)/floors
+  for(let i=0;i<9;i++){
+    const s=(i+.5)*span,c=s-length/2,b=ground(s,.23)
+    f.append(new T.ExtrudeGeometry(arch,{depth:.65,curveSegments:10,bevelEnabled:false}),lime,c,spring,1.77)
+    f.arch(c,spring,2.43,r+.065,.105)
+    f.box(ivory,span,.085,2.35,c,deck-.34,1.18)
+    // Each bay steps with its own threshold. Extend the plinth below grade.
+    f.box(stone,span-.02,.72,.24,c,b-.25,.12)
+    if(i===4){
+      f.opening(c,b,.14,2.28,3.54,true)
+    }else{
+      const k=i<4?i:i-1
+      f.box(joinery,span-.25,3.51,.13,c,b+1.68,.066)
+      f.box(glass,span-.56,2.52,.04,c,b+1.5,.15)
+      for(const side of sides){
+        f.box(joinery,.094,2.68,.12,c+side*.56,b+1.49,.21)
+        f.box(ivory,.17,3.53,.28,c+side*(span/2-.14),b+1.67,.14)
+        f.box(gold,.032,.42,.045,c+side*.46,b+1.15,.293)
+      }
+      f.box(stone,span-.35,.15,.39,c,b+.12,.21)
+      f.box(gold,span-.39,.038,.06,c,b+2.86,.184)
+      f.box(gold,span-.39,.038,.06,c,b+3.37,.184)
+      f.box(joinery,span-.44,.072,.088,c,b+2.29,.21)
+      const name=a.names[k]
+      for(const side of sides){
+        const mid=c+side*1.27
+        if(['ARTE','STAMPE','FOTO','CORNICI','STUDIO'].includes(name)){
+          f.box(gold,.95,1.24,.076,mid,b+1.39,.23)
+          f.box(ivory,.87,1.16,.038,mid,b+1.39,.281)
+          f.box(side>0?0x45767a:0xbf633d,.69,.94,.021,mid,b+1.39,.31)
+          f.box(0xdcb67b,.69,.34,.025,mid,b+1.13,.321)
+        }else if(['MODA','LINO','SETA','PELLI','BORSE'].includes(name)){
+          f.box(gold,1.13,.04,.06,mid,b+2.03,.22)
+          for(let j=0;j<4;j++){
+            const t=mid+(j-1.5)*.24
+            f.box(wood,.033,.24,.055,t,b+1.92,.22)
+            f.box([0x983f2c,0xcca36d,0x557078,ivory][(j+k)%4],.21,1+.11*(j%3),.12,t,b+1.28,.25)
+          }
+        }else{
+          for(const h of [.59,1.28]){
+            f.box(wood,1.21,.055,.15,mid,b+h,.25)
+            for(let j=0;j<(small?3:5);j++){
+              const height=.18+.035*((j*3+k)%5),at=mid+(j-(small?1:2))*(small?.32:.176)
+              const bottle=name==='VINI'||name==='OLIO'
+              f.box(bottle?0x475332:[0xa95039,0xd4b570,0xf2e5bf,0x597269][(j+k)%4],.125,height,.09,at,b+h+.03+height/2,.222)
+              if(bottle)f.box(gold,.045,.112,.05,at,b+h+height+.08,.222)
+            }
+          }
+        }
+      }
+      for(const [l,t] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+        signs.push(c+(l-.5)*2.87,b+2.87+t*.49,.164)
+        uv.push(l,1-(k+1-t)/8)
+      }
+    }
+    for(let j=0;j<floors;j++){
+      const y=deck+j*rise,mid=y+rise*.51,h=rise*.58
+      const closed=(i*5+j*3+Math.round(x))%7===0
+      f.box(0x664d3c,1.67,h+.22,.093,c,mid,.035)
+      f.box(glass,1.41,h,.045,c,mid,.082)
+      f.box(ivory,1.97,.115,.38,c,mid-h/2-.095,.16)
+      f.box(ivory,1.86,.14,.21,c,mid+h/2+.116,.094)
+      f.box(stone,.058,h,.067,c,mid,.13)
+      f.box(stone,1.46,.06,.062,c,mid+h*.21,.13)
+      for(const side of sides){
+        const at=c+side*(closed?.38:1.26)
+        f.box(joinery,.745,h+.14,.105,at,mid,.187)
+        if(!small){
+          f.box(0x222e29,.61,h-.055,.035,at,mid,.255)
+          for(let l=0;l<8;l++)fine.push([at,mid+(l-3.5)*(h-.17)/8])
+        }
+      }
+      if(j===0&&i%3===1){
+        f.box(ivory,2.94,.18,1.21,c,y+.43,.6)
+        for(const h of [.59,1.46])f.box(iron,2.88,.045,.045,c,y+h,1.16)
+        for(let k=-8;k<=8;k++)f.box(iron,.035,.9,.036,c+k*.17,y+1.01,1.16)
+        for(const side of sides)f.box(iron,.055,.055,1.15,c+side*1.42,y+1.46,.59)
+      }
     }
   }
-  f.finish()
+  // Keep the louvres at the end of the non-indexed batch. At distance
+  // only the backing panels remain, without an extra draw or material.
+  const fineVertices=6*fine.length
+  for(const [at,y] of fine)f.append(new T.PlaneGeometry(.62,.094).rotateX(-.37),joinery,at,y,.29)
+  const face=f.finish(plaster,evening,field)
+  const vertices=face.geometry.attributes.position.count
+  const map=paint(512,768,g=>{
+    g.fillStyle='#ffe2a5';g.textAlign='center';g.font='bold 62px Georgia, serif'
+    a.names.forEach((name,i)=>g.fillText(name,256,96*i+69,477))
+  })
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(signs,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.computeVertexNormals()
+  const labels=new T.Mesh(geo,new T.MeshStandardMaterial({map,alphaTest:.35,emissive:0x73532a}))
+  labels.rotation.y=yaw;labels.position.set((x+u)/2,grade,(z+v)/2)
+  labels.material.addEventListener('dispose',()=>map.dispose())
+  labels.userData.ownMaterial=true
+  group.add(labels)
+  return (px:number,pz:number)=>{
+    const distance=Math.hypot(px-face.position.x,pz-face.position.z)
+    labels.visible=distance<100
+    face.geometry.setDrawRange(0,distance<62?vertices:vertices-fineVertices)
+  }
 }
 
 function lamp(f:Front,x:number,y:number,d:number){
@@ -486,11 +624,6 @@ function quay(group:T.Group,x:number,z:number,u:number,v:number,n:number,port=fa
 export function districtArt(group:T.Group,key:number){
   const owns=(x:number,z:number)=>tileKey(x,z)===key
   if(owns(342,2986))logge(group)
-  if(owns(2371,1148)){
-    arcade(group,2333,1181,2341.9,1143.4,9)
-    arcade(group,2343.7,1135.8,2352.6,1098.2,9)
-    arcade(group,2407.2,1112.1,2398.9,1150.2,9)
-  }
   if(owns(2609,1272)){
     const f=frontage(group,2609,1272,-1.39)
     for(const side of sides){

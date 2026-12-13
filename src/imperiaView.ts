@@ -1,3 +1,4 @@
+import {danteWall} from './dante'
 import {districtWindow,groundPixels} from './streaming'
 import {windClock} from './seaState'
 import {daylight} from './daylight'
@@ -9,7 +10,7 @@ import {districtLife} from './districtLife'
 import {boatMotion,seaLevel} from './boatMotion'
 import {selected} from './fleet'
 import {buildRide} from './fleetView'
-import {landmark,districtArt,piazzas} from './landmarkArt'
+import {danteArcade,landmark,districtArt,piazzas} from './landmarkArt'
 import {walks,galleryWing} from './landmarkStops'
 import {navale} from './navale'
 import {torrazza} from './torrazza'
@@ -244,6 +245,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   function chunk(i:number,j:number){
     const x=i*size,z=j*size,key=tileKey(x,z),tile=imperia.tiles.get(key)
     const group=new T.Group()
+    const arcades:((x:number,z:number)=>void)[]=[]
     districtArt(group,key)
     const cell:DetailCell={faces:[],stones:[]}
     const pixels=groundPixels(small)
@@ -353,6 +355,11 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
         if(yellowHouse&&k===0){
           colomboFront(group,a,b,low,roof-low)
           cornice(a,b,roof)
+          continue
+        }
+        const arcade=danteWall(a.x,a.y,b.x,b.y)
+        if(arcade){
+          arcades.push(danteArcade(group,arcade,roof,tex.wall,lights.late,small,survey.light.texture))
           continue
         }
         if(shopEdge(a,b)){
@@ -562,6 +569,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     plant(group,vergeTrees.filter(([x,,z])=>x<2776||x>2804||z<625||z>669))
     scene.add(group)
     return {...cell,group,detail(px:number,pz:number){
+      for(const update of arcades)update(px,pz)
       if(!fittings)return
       const dx=Math.max(x-px,px-x-size,0),dz=Math.max(z-pz,pz-z-size,0)
       const range=(small?110:180)+(fittings.count===total?16:0)
