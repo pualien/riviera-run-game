@@ -92,7 +92,14 @@ test('District traffic follows clear lanes without jumping at road joins',()=>{
 
 test('Street bounce atlas has open sky, occluded streets and warm reflected light',()=>{
   const data=gunzipSync(readFileSync('public/materials/imperia-bounce.bin'))
-  assert.equal(data.length,2048*2048*4)
+  assert.equal(data.length,2048*4096*4)
+  const half=data.length/2
+  let directional=0
+  for(let i=0;i<half;i+=4){
+    if(data[i+3]!==data[i+half+3])throw Error('Sky coverage changed with sunlight')
+    if(Math.abs(data[i]-data[i+half])>10)directional++
+  }
+  assert.ok(directional>10000)
   let warm=0,open=0
   for(let i=0;i<data.length;i+=4){
     if(!data[i+3])open++

@@ -1,3 +1,4 @@
+import {daylight,stabilize} from './daylight'
 import {bay} from './tide'
 import {basinField} from './drainage'
 import {exposureDistance} from './shelters'
@@ -221,20 +222,18 @@ float fbm(vec2 p){
 `
 const afternoon=new T.Vector3(-.21,.39,-.91).normalize()
 // The district uses north at -Z. Light the south-facing port from the sea.
-const rivieraSun=new T.Vector3(-.84,.93,.54).normalize()
-const rivieraLate=new T.Vector3(-1,.18,.16).normalize()
 const sunset=new T.Vector3(.39,.149,-1).normalize()
 export const sunDir=afternoon.clone()
 export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Texture,satellite:T.Texture}){
   const clock={value:0}, evening={value:0}
   const overcast={value:0}
-  const uniforms={night:{value:0},overcast,t:clock,dusk:evening,sun:{value:sunDir},clouds:{value:clouds}}
+  const uniforms={cloudTime:{value:0},volume:{value:false},east:{value:0},night:{value:0},overcast,t:clock,dusk:evening,sun:{value:sunDir},clouds:{value:clouds}}
   const shader=(geo:T.BufferGeometry,fragment:string)=>{
     const mat=new T.ShaderMaterial({uniforms,side:T.DoubleSide,depthWrite:false,
       vertexShader:`varying vec3 pt;
         void main(){pt=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(pt,1.);}`,
       fragmentShader:`varying vec3 pt; uniform float t; uniform float dusk; uniform vec3 sun;
-        uniform sampler2D clouds; uniform float overcast; uniform float night;
+        uniform sampler2D clouds; uniform float overcast,night,east,cloudTime; uniform bool volume;
         ${noise}
         void main(){
           vec3 ray=normalize(pt-cameraPosition);
@@ -255,7 +254,7 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
     // clouds stay at infinity, fading to an analytic zenith before the pole.
     float az=atan(ray.x,-ray.z)*.159154943;
     float elevation=asin(min(h,.999));
-    float u=.602+az-atan(sun.x,-sun.z)*.159154943+.012*sin(t*.004);
+    float u=.722+az+.012*sin(cloudTime*.004);
     vec3 sheet=texture2D(clouds,vec2(u,elevation*.636619772)).rgb;
     vec3 zenith=mix(vec3(.038,.146,.331),vec3(.009,.02,.065),dusk);
     vec3 horizon=mix(vec3(.774,.828,.941),vec3(.42,.159,.124),dusk);
@@ -265,6 +264,25 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
     late+=vec3(.73,.186,.062)*exp(-h*7.)*(.46+.54*cotton);
     vec3 col=mix(mix(noon,late,dusk),zenith,smoothstep(1.21,1.56,elevation));
     col=mix(horizon,col,smoothstep(-.048,.136,ray.y));
+    // Sample a drifting cloud volume between two altitude planes. Estimate
+    // self-shadowing one step toward the sun at each occupied layer.
+    if(volume&&h>.032){
+      float transmission=1.;
+      vec3 scatter=vec3(0.);
+      vec2 drift=vec2(.004,.0017)*cloudTime;
+      for(int layer=0;layer<7;layer++){
+        float f=(float(layer)+.5)/7.;
+        vec2 q=ray.xz*(1.15+.43*f)/h-drift;
+        float density=smoothstep(.43,.75,fbm(q+f*.23)+overcast*.15-.42*pow(abs(f-.5),2.));
+        float shade=noise(q+sun.xz*.19);
+        vec3 light=mix(vec3(.76,.84,.96),vec3(.73,.344,.22),dusk);
+        light*=.49+.54*f+.27*(1.-shade)+.48*pow(mu,18.);
+        scatter+=transmission*density*.32*light;
+        transmission*=1.-density*.32;
+      }
+      col=mix(col,col*transmission+scatter,smoothstep(.032,.19,h)*.79);
+    }
+    col=mix(col,col*vec3(.91,.99,1.21),east*dusk);
     vec3 solar=mix(vec3(1.,.777,.503),vec3(1.,.39,.127),dusk);
     col+=solar*(pow(mu,8.)*.188+pow(mu,44.)*(.41+dusk*.51)+pow(mu,480.)*2.15);
     col+=vec3(1.,.82,.55)*(pow(mu,2900.)*2.+smoothstep(.999950,.999971,mu)*15.);
@@ -272,43 +290,55 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
   `)
   dome.material.addEventListener('dispose',()=>clouds.dispose())
   dome.renderOrder=-10
-  const ocean=bay(scene,clock,evening,sunDir,coast&&{...coast,clouds,night:uniforms.night,overcast})
+  const ocean=bay(scene,clock,evening,sunDir,coast&&{...coast,clouds,cloudTime:uniforms.cloudTime,night:uniforms.night,overcast})
   if(coast)dome.scale.setScalar(6)
   const sun=new T.DirectionalLight()
   sun.castShadow=true
   sun.shadow.mapSize.set(2048,2048)
   Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:1,far:175})
+  sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias=.022;sun.shadow.bias=-.000065;sun.shadow.radius=2.35
+  const wide=new T.DirectionalLight(0xffffff,0)
+  wide.castShadow=true
+  wide.shadow.autoUpdate=false
+  let lastWide=-Infinity
+  const wideDirection=new T.Vector3()
+  wide.shadow.mapSize.setScalar(1536)
+  Object.assign(wide.shadow.camera,{left:-84,right:84,top:84,bottom:-84,near:1,far:340})
+  wide.shadow.camera.updateProjectionMatrix()
+  wide.shadow.normalBias=.068;wide.shadow.bias=-.00015;wide.shadow.radius=1.6
   const fill=new T.HemisphereLight(0xfffaff,0xd7b595)
-  scene.add(sun,sun.target,fill)
+  scene.add(sun,sun.target,wide,wide.target,fill)
   const overcastTint=new T.Color()
   const fog=scene.fog=new T.FogExp2(0xf6d8b7,.00356)
   const right=new T.Vector3(),up=new T.Vector3()
-  let last=-1
-  return (time:number,dusk:boolean,p:T.Vector3,low:boolean,cloud=0,ultra=false,night=0)=>{
+  return (time:number,dusk:boolean,p:T.Vector3,low:boolean,cloud=0,ultra=false,night=0,light=daylight(time,dusk,false),reduced=false)=>{
     uniforms.night.value=night
-    const shadowSize=ultra?4096:low?1024:2048
+    uniforms.cloudTime.value=reduced?0:time
+    uniforms.volume.value=ultra
+    uniforms.east.value=light.east
+    wide.visible=!!coast&&ultra
+    if(!wide.visible&&wide.shadow.map){wide.shadow.map.dispose();wide.shadow.map=null}
+    const shadowSize=ultra?3072:low?1024:2048
     sun.shadow.normalBias=ultra?.012:.022
     sun.shadow.bias=ultra?-.000035:-.000065
     sun.shadow.radius=ultra?3.2:2.35
     if(sun.shadow.mapSize.x!==shadowSize){
+      const extent=ultra?27:36
+      Object.assign(sun.shadow.camera,{left:-extent,right:extent,bottom:-extent,top:extent})
+      sun.shadow.camera.updateProjectionMatrix()
       sun.shadow.mapSize.set(shadowSize,shadowSize)
       sun.shadow.map?.dispose()
       sun.shadow.map=null
     }
-    sunDir.copy(coast?(dusk?rivieraLate:rivieraSun):(dusk?sunset:afternoon))
-    if(last!==+dusk){
-      last=evening.value=+dusk
-      right.crossVectors(sun.up,sunDir).normalize()
-      up.crossVectors(sunDir,right)
-      sun.color.set(dusk?0xff9659:0xffe1b5)
-      sun.intensity=dusk?1.38:6.28
-      fill.color.set(dusk?0xb7c9fa:0xc9dfff)
-      fill.intensity=dusk?.834:1.13
-      fog.color.set(dusk?0xb38381:0xb7cade)
-      fog.density=dusk?.0042:.00356
-      scene.environmentIntensity=dusk?.71:.73
-    }
+    const warmth=evening.value=light.amber
+    sunDir.copy(coast?light.direction:(dusk?sunset:afternoon))
+    right.crossVectors(sun.up,sunDir).normalize()
+    up.crossVectors(sunDir,right)
+    sun.color.set(dusk?0xff9659:0xffe1b5)
+    fill.color.set(0xc9dfff).lerp(overcastTint.set(0xb7c9fa),warmth)
+    fog.color.set(dusk?0xb38381:0xb7cade)
+    scene.environmentIntensity=dusk?.71:.73
     overcast.value=cloud
     sun.intensity=(dusk?1.38:6.28)*(1-cloud*.83)
     fill.intensity=(dusk?.834:1.13)+cloud*.36
@@ -317,12 +347,12 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
     dome.position.copy(p)
     if(coast){
       ocean.position.set(Math.round(p.x/4)*4,0,Math.round(p.z/4)*4)
-      fog.density=(dusk?.00132:.00104)+cloud*cloud*.0025
-      fog.color.set(dusk?0xb38381:0xb7cade).lerp(overcastTint.set(dusk?0x777e93:0x9caec0),cloud)
-      sun.intensity=(dusk?2.45:4.65)*(1-cloud*.78)
-      sun.color.set(dusk?0xff9962:0xffe6c6)
-      fill.intensity=(dusk?.64:.84)+cloud*.31
-      scene.environmentIntensity=(dusk?.38:.5)*(1-night*.62)
+      fog.density=.00104+.00028*warmth+cloud*cloud*.0025
+      fog.color.set(0xb7cade).lerp(overcastTint.set(0xb38381),warmth).lerp(overcastTint.set(0x9caec0),cloud)
+      sun.intensity=(4.65-2.2*warmth)*(1-cloud*.78)
+      sun.color.set(0xffe6c6).lerp(overcastTint.set(0xff9962),warmth)
+      fill.intensity=.84-.2*warmth+cloud*.31
+      scene.environmentIntensity=(.5-.12*warmth)*(1-night*.62)
       if(night){
         sun.intensity*=1-night*.91
         fill.intensity*=1-night*.48
@@ -330,13 +360,14 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
         sun.color.lerp(overcastTint.set(0x97baff),night)
       }
     }
-    // Stabilize the shadow grid in the light's own basis when driving.
-    const texel=72/shadowSize
-    const center=sun.target.position.copy(p)
-    for(const axis of [right,up]){
-      const offset=center.dot(axis)
-      center.addScaledVector(axis,Math.round(offset/texel)*texel-offset)
+    stabilize(sun,p,sunDir,right,up)
+    // Retain the far map between updates. Keep its projection fixed until
+    // its next capture so receivers and stored depths stay registered.
+    if(wide.visible&&(!wide.shadow.map||time<lastWide||time-lastWide>.14||
+      wide.target.position.distanceToSquared(p)>4||wideDirection.distanceToSquared(sunDir)>.00001)){
+      stabilize(wide,p,sunDir,right,up)
+      wide.shadow.needsUpdate=true
+      wideDirection.copy(sunDir);lastWide=time
     }
-    sun.position.copy(sun.target.position).addScaledVector(sunDir,89)
   }
 }

@@ -48,11 +48,11 @@ function ripple(){
   return texture
 }
 
-export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vector3,coast?:{shore:T.Texture,satellite:T.Texture,clouds:T.Texture,night:{value:number},overcast:{value:number}}){
+export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vector3,coast?:{shore:T.Texture,satellite:T.Texture,clouds:T.Texture,cloudTime?:{value:number},night:{value:number},overcast:{value:number}}){
   const field=ripple()
   const mat=new T.ShaderMaterial({
     defines:coast?{LIGURIA:1}:{},
-    uniforms:{night:coast?.night??{value:0},overcast:coast?.overcast??{value:0},shore:{value:coast?.shore},satellite:{value:coast?.satellite},cloudSheet:{value:coast?.clouds},t,dusk,sun:{value:sun},waves:{value:field},reef:{value:reef}},
+    uniforms:{cloudTime:coast?.cloudTime??t,night:coast?.night??{value:0},overcast:coast?.overcast??{value:0},shore:{value:coast?.shore},satellite:{value:coast?.satellite},cloudSheet:{value:coast?.clouds},t,dusk,sun:{value:sun},waves:{value:field},reef:{value:reef}},
     vertexShader:`
       varying vec3 pt;
       uniform float t;
@@ -79,7 +79,7 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
       uniform sampler2D waves;
       #ifdef LIGURIA
         uniform sampler2D shore,satellite,cloudSheet;
-        uniform float night,overcast;
+        uniform float night,overcast,cloudTime;
       #endif
       ${wavesGLSL}
       void main(){
@@ -133,7 +133,7 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
         sky+=mix(vec3(.39,.34,.23),vec3(.91,.325,.147),dusk)*pow(mu,11.);
         vec3 reflected=mix(air*.17,sky,clear);
         #ifdef LIGURIA
-          vec2 skyUV=vec2(.602+atan(r.x,-r.z)*.159155-atan(sun.x,-sun.z)*.159155+.012*sin(t*.004),
+          vec2 skyUV=vec2(.722+atan(r.x,-r.z)*.159155+.012*sin(cloudTime*.004),
                           asin(clamp(r.y,0.,.999))*.63662);
           vec3 cloud=texture2D(cloudSheet,skyUV).rgb;
           vec3 vault=cloud*mix(vec3(.77,.96,1.22),vec3(.31,.18,.23),dusk);

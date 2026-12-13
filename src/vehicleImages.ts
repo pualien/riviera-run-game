@@ -92,7 +92,7 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
     material.roughness+=.14*film*(1.-rain);
     vec3 eye=normalize(vViewPosition);
     vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
-    vec2 skyUV=vec2(.55+atan(ray.x,-ray.z)*.159155,asin(clamp(ray.y,0.,.999))*.63662);
+    vec2 skyUV=vec2(.722+atan(ray.x,-ray.z)*.159155,asin(clamp(ray.y,0.,.999))*.63662);
     vec3 cloud=texture2D(skyPhoto,skyUV).rgb*mix(vec3(.82,.94,1.),vec3(.42,.21,.23),evening);
     float fresnel=pow(1.-clamp(dot(eye,normal),0.,1.),3.);
     totalEmissiveRadiance+=localReflection(ray)*(.23+.52*fresnel)*(1.-evening*.87);

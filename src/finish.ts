@@ -1,3 +1,4 @@
+import {temporal} from './temporal'
 import {lightMeter} from './meter'
 import {wavesGLSL} from './tide'
 import * as T from 'three'
@@ -49,6 +50,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
     type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1),samples:2,
     minFilter:T.LinearFilter,magFilter:T.LinearFilter
   })
+  const history=temporal(target,vertexShader)
   const meter=lightMeter(target.texture,vertexShader)
   const glowX=scatter(target.texture,true),glowY=scatter(glowX.target.texture,false)
   const uniforms={
@@ -56,7 +58,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
     glow:{value:glowY.target.texture},sunView:{value:new T.Vector3()},
     eye:{value:camera.position},worldView:{value:camera.matrixWorldInverse},
     time:{value:0},day:{value:1},
-    colorTex:{value:target.texture},zTex:{value:target.depthTexture},
+    rawTex:{value:target.texture},colorTex:{value:target.texture},zTex:{value:target.depthTexture},
     size:{value:new T.Vector2()},proj:{value:camera.projectionMatrix},
     ultra:{value:false},wetness:{value:0}
   }
@@ -65,7 +67,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
     vertexShader,
     fragmentShader:`
     varying vec2 coord;
-    uniform sampler2D colorTex,zTex,glow;
+    uniform sampler2D colorTex,rawTex,zTex,glow;
     uniform float time,day;
     uniform vec3 sunView,eye;
     uniform mat4 worldView;
@@ -81,7 +83,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
     }
     vec3 surface(vec2 uv){
       float z=zAt(uv);
-      return vec3((1.-2.*uv)*z/vec2(proj[0][0],proj[1][1]),z);
+      return vec3((1.-2.*uv-proj[2].xy)*z/vec2(proj[0][0],proj[1][1]),z);
     }
     // Estimate local color bleed from the same hemisphere as contact shading.
     // Reject depth discontinuities and limit energy from specular highlights.
@@ -157,6 +159,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
       vec3 p=surface(coord);
       vec3 n=normalize(cross(dFdx(p),dFdy(p)));
       vec4 raw=texture2D(colorTex,coord);
+      raw.a=texture2D(rawTex,coord).a;
       vec3 col=filtered(raw.rgb);
       vec3 ray=normalize(p);
       bool water=raw.a<.025;
@@ -224,22 +227,24 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
   const ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
   quad.frustumCulled=false
   renderer.info.autoReset=false
-  function render(scene:T.Scene,wet:boolean,high:boolean,time:number,dusk:boolean,ultra=false,dt=0,showers=false,reduced=false){
+  function render(scene:T.Scene,wet:boolean,high:boolean,time:number,warmth:number,ultra=false,dt=0,showers=false,reduced=false){
     renderer.info.reset()
     uniforms.automatic.value=high&&capable&&ultra&&!reduced
     uniforms.rainCloud.value=+showers
-    if(!uniforms.automatic.value)meter.reset()
+    if(!uniforms.automatic.value){meter.reset();history.reset()}
     if(!high||!capable){renderer.render(scene,camera);return}
     const size=renderer.getDrawingBufferSize(uniforms.size.value)
     target.setSize(size.x,size.y)
     uniforms.ultra.value=ultra
     uniforms.wetness.value=+wet
+    if(uniforms.automatic.value&&history.begin(camera,time,dt))meter.reset()
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
-    if(uniforms.automatic.value)uniforms.exposureMap.value=meter.measure(renderer,ortho,dt,dusk)
+    uniforms.colorTex.value=uniforms.automatic.value?history.resolve(renderer,camera,ortho):target.texture
+    if(uniforms.automatic.value)uniforms.exposureMap.value=meter.measure(renderer,ortho,dt,warmth)
     uniforms.sunView.value.copy(sunDir).transformDirection(camera.matrixWorldInverse)
     uniforms.time.value=time
-    uniforms.day.value=+!dusk
+    uniforms.day.value=1-warmth
     glowX.resize(size.x,size.y)
     glowY.resize(size.x,size.y)
     renderer.setRenderTarget(glowX.target)
@@ -248,6 +253,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
     renderer.render(glowY.mesh,ortho)
     renderer.setRenderTarget(null)
     renderer.render(quad,ortho)
+    if(uniforms.automatic.value)camera.updateProjectionMatrix()
   }
-  return {render,dispose(){meter.dispose();glowX.dispose();glowY.dispose();target.dispose();quad.geometry.dispose();quad.material.dispose()}}
+  return {render,reset(){history.reset();meter.reset()},dispose(){history.dispose();meter.dispose();glowX.dispose();glowY.dispose();target.dispose();quad.geometry.dispose();quad.material.dispose()}}
 }

@@ -109,8 +109,8 @@ export function roadLighting(s:T.WebGLProgramParametersWithUniforms,lights:Light
       gl_FragColor.a=1.-.91*waterFilm;`)
 }
 
-// Capture the actual local streets, excluding the Lampo and player. Refresh
-// on arrival or once parked in a different block, never on every driving frame.
+// The first capture fills all six faces. In motion, update a face per frame
+// from one fixed point, publishing the filtered environment only on completion.
 export function coachwork(scene:T.Scene,root:T.Group,walker:T.Object3D,marker:T.Object3D,renderer:T.WebGLRenderer,small:boolean){
   const lamps=headlights(scene,small,(x,z)=>imperia.height(x,z))
   function finishCar(root:T.Group){
@@ -129,28 +129,46 @@ export function coachwork(scene:T.Scene,root:T.Group,walker:T.Object3D,marker:T.
     new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType})
   const camera=probe&&new T.CubeCamera(.32,4900,probe)
   const last=new T.Vector3(Infinity,0,0)
-  let evening=false,wet=false
+  let evening=false,wet=false,face=0,lightLevel=-1
   return {
     select(body?:T.Group){
       active=body?finishCar(body):lampo
-      last.x=Infinity
+      last.x=Infinity;face=0
     },
-    update(v:Visit,dusk:boolean,rain:boolean){
+    update(v:Visit,dusk:boolean,rain:boolean,ultra:boolean,level:number){
       const f=selected(v)
       lamps.update(root,!!f?.bike,v.driving&&dusk&&!f?.air&&!f?.boat&&!f?.pedal)
       if(f&&f.category!=='Cars')return
-      if(!camera||!probe||!v.driving||Math.abs(v.car.speed)>.15)return
-      if(last.distanceTo(root.position)<65&&evening===dusk&&rain===wet)return
-      const old=renderer.shadowMap.autoUpdate,visible=marker.visible
+      if(!camera||!probe||!v.driving)return
+      const moving=Math.abs(v.car.speed)>.15
+      if(moving&&!ultra)return
+      const distance=last.distanceTo(root.position)
+      const cut=distance>125||rain!==wet||evening!==dusk
+      if(!face&&!cut&&distance<(moving?46:24)&&Math.abs(level-lightLevel)<.22)return
+      const old=renderer.shadowMap.autoUpdate,visible=marker.visible,walking=walker.visible
+      const target=renderer.getRenderTarget()
       root.visible=walker.visible=marker.visible=false
-      camera.position.copy(root.position);camera.position.y+=1.38
+      if(!face||cut){
+        camera.position.copy(root.position);camera.position.y+=1.38
+        camera.updateMatrixWorld()
+        last.copy(root.position);evening=dusk;wet=rain;lightLevel=level
+      }
       try{
         renderer.shadowMap.autoUpdate=false
-        camera.update(renderer,scene)
+        if(cut||!ultra||camera.coordinateSystem===null){
+          camera.update(renderer,scene)
+          face=0
+        }else{
+          renderer.setRenderTarget(probe,face)
+          renderer.render(scene,camera.children[face] as T.Camera)
+          face=(face+1)%6
+          if(face)return
+          probe.texture.needsPMREMUpdate=true
+        }
         active.coat.envMap=active.glass.material.envMap=probe.texture
-        last.copy(root.position);evening=dusk;wet=rain
       }finally{
-        renderer.shadowMap.autoUpdate=old;root.visible=true;marker.visible=visible
+        renderer.setRenderTarget(target)
+        renderer.shadowMap.autoUpdate=old;root.visible=true;marker.visible=visible;walker.visible=walking
       }
     },
     dispose(){probe?.dispose();lamps.dispose()}

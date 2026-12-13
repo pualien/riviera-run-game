@@ -1,3 +1,4 @@
+import {cascadeChunk} from './daylight'
 import {officina} from './officina'
 import {imperiaView} from './imperiaView'
 import * as T from 'three'
@@ -7,6 +8,8 @@ import {paint,surfaces} from './surfaces'
 import type {State} from './types'
 
 export async function makeView(canvas:HTMLCanvasElement){
+  const original=T.ShaderChunk.lights_fragment_begin
+  T.ShaderChunk.lights_fragment_begin=cascadeChunk(original)
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.toneMappingExposure=1.05
@@ -59,7 +62,7 @@ export async function makeView(canvas:HTMLCanvasElement){
       resize(1)
     },
     get yaw(){return yaw},get scale(){return scale},
-    render(s:State,dt:number,look:{x:number,y:number,center:boolean},showers=false,reduced=false,night=0){
+    render(s:State,dt:number,look:{x:number,y:number,center:boolean},showers=false,reduced=false,night=0,cycle=false){
       if(s.imperia?.career?.room){
         garage??=officina(m,riviera.footprint,map)
         garage.update(s.imperia,dt,camera.aspect)
@@ -67,10 +70,11 @@ export async function makeView(canvas:HTMLCanvasElement){
         yaw=0;first=true
         return
       }
-      yaw=riviera.view(s,dt,look,small||scale<.88,first,ultra,showers,reduced,night)
+      yaw=riviera.view(s,dt,look,small||scale<.88,first,ultra,showers,reduced,night,cycle)
+      if(first)post.reset()
       first=false
-      post.render(riviera.scene,tex.wet.value>0,scale>.76&&!lowTier,s.imperia!.tick/60,s.dusk,ultra,dt,showers,reduced)
+      post.render(riviera.scene,tex.wet.value>0,scale>.76&&!lowTier,s.imperia!.tick/60,riviera.warmth,ultra,dt,showers,reduced)
     },
-    dispose(){garage?.dispose();riviera.dispose();map.dispose();blob.dispose();contactMat.dispose();post.dispose();renderer.dispose()}
+    dispose(){T.ShaderChunk.lights_fragment_begin=original;garage?.dispose();riviera.dispose();map.dispose();blob.dispose();contactMat.dispose();post.dispose();renderer.dispose()}
   }
 }

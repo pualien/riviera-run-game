@@ -50,11 +50,20 @@ The crowns use curved, alpha-tested clusters of procedurally drawn leaves. Secon
 
 Run `node tests/vegetation.mjs` against the preview for the grove, the planters and a promenade approach. The test visits the hills between two passes, switches on reduced motion and captures a portrait viewport. Check `output/playwright/vegetation`. The two warm passes ended with 312 geometries and 201 textures each in Chrome on an M1 Pro. The stationary Ultra quay check moved from 393 to 397 draw calls, 197 to 199 textures and 1,920,927 to 1,934,799 triangles. Median render/readback time was 16.4 ms before and 16.3 ms after. This small difference does not establish a performance improvement. Physical phone performance remains unmeasured.
 
+## Light and camera milestone
+
+Enable **Automatic time and weather** in Imperia settings for the continuous east-to-west sun, changes in sky colour and the evening light transition. The manual day and dusk views stay fixed. The game clock is artistic. Weather changes with the hour, including a shower at noon.
+
+Ultra interpolates two street irradiance fields baked over 32 directions. Run `python scripts/imperia-bounce.py` with NumPy, SciPy and Rasterio to regenerate the 2048 × 4096 RGBA atlas. It occupies 32 MiB on the GPU. The two shadow maps cover 54 and 168 metres with an overlap at the boundary. The outer map is cached for up to 140 ms of game time with earlier refreshes for camera and sun movement. A seven-sample cloud layer adds depth above the photographed sky. The car reflection probe captures one face per frame during local updates and refreshes the whole cube on arrival or weather changes.
+
+Temporal filtering uses an eight-position subpixel sequence and two half-float history buffers, together about 32 MiB at 1920 × 1080. Depth rejection and neighbourhood clipping limit trails. There are no independent motion vectors for moving bodies. Reflections, waves and sky skip accumulation. Reduced motion disables jitter and adaptive exposure and holds clouds still. Standard graphics retain a single shadow map and spatial antialiasing on the postprocessed path.
+
+Run `node tests/lighting.mjs`, `node tests/ultra.mjs` and `node tests/lampo.mjs` separately. The lighting check samples the quay through the day, then drives from Calata Cuneo into Via Andrea Doria. Inspect `output/playwright/lighting`. In Chrome on an M1 Pro, the stationary Ultra median render/readback time rose from 16.3 to 17.6 ms. These stationary samples reuse the outer shadow map. The Lampo close-up over 60 advancing frames measured 19.5 ms median and 22.1 ms p95. Sustained driving and physical phone performance need separate measurement.
+
 ## Remaining production work
 
 | Area | Next visible result | Check |
 | --- | --- | --- |
-| Light and camera | Compare a richer indirect lighting bake, cascaded shadows, local reflection probes, volumetric clouds and temporal antialiasing. Tune exposure and grading at dawn, noon, golden hour and night. | Drive from sunlight through an alley, watch for ghosting, and keep reduced motion available. |
 | Sea | Couple wind-driven surface motion with hull response, spray and shore-specific breaking waves. | Compare sheltered berths with offshore water and check transitions at the beach. |
 | Streaming and rollout | Budget texture memory, compressed assets and levels of detail before extending authored blocks across Imperia. | Replay the same drive on desktop and a physical phone, recording frame intervals, uploads, loading and memory after returning to the start. |
 

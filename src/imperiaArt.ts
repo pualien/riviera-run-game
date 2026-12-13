@@ -170,10 +170,13 @@ export function surface(texture:T.Texture,pools:T.DataTexture,time:{value:number
     s.uniforms.imRoadNR={value:roadNR}
     s.uniforms.imPaving={value:paving}
     s.uniforms.hills={value:repeatScan("hills")};s.uniforms.sand={value:repeatScan("beach")};s.uniforms.imTime=time;s.uniforms.imAsphalt={value:asphalt}
-    s.vertexShader='varying vec3 imP;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    // Interpolate the broad satellite tint across each terrain cell, leaving a
+    // fragment sampler free for the second shadow map alongside the headlights.
+    s.vertexShader='uniform sampler2D localColor;varying vec4 cover;varying vec3 imP;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      imP=(modelMatrix*vec4(position,1.)).xyz;`)
-    s.fragmentShader='varying vec3 imP;uniform float imTime;uniform sampler2D lampField,roadSurvey,localColor,imAsphalt,imRoadNR,hills,sand,imPaving,setts,settsNormal;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+      imP=(modelMatrix*vec4(position,1.)).xyz;
+      cover=texture2D(localColor,imP.xz/10752.+.5);`)
+    s.fragmentShader='varying vec4 cover;varying vec3 imP;uniform float imTime;uniform sampler2D lampField,roadSurvey,imAsphalt,imRoadNR,hills,sand,imPaving,setts,settsNormal;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
       vec2 p=imP.xz;
       if(diffuseColor.b>diffuseColor.g*3.5)discard;
@@ -187,7 +190,6 @@ export function surface(texture:T.Texture,pools:T.DataTexture,time:{value:number
       vec3 fieldSample=texture2D(hills,p*.042).rgb;
       vec3 fieldLarge=texture2D(hills,mat2(.8,.6,-.6,.8)*p*.011).rgb;
       vec3 grass=mix(fieldSample,fieldLarge,.38)*vec3(.57,.94,.71);
-      vec4 cover=texture2D(localColor,p/10752.+.5);
       float grove=smoothstep(.57,.91,cover.a);
       vec3 localGround=pow(max(cover.rgb,vec3(.06)),vec3(1.84));
       grass=mix(grass*(.62+base.g),localGround*(1.17-.23*grove),.52);

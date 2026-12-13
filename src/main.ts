@@ -103,7 +103,7 @@ async function boot(){
     const options=ui.settings.cycle?{...ui.settings,...conditions(v.tick)}:ui.settings
     state.wet=options.wet;state.dusk=options.dusk
     refresh()
-    view.render(state,dt,ui.input.look(dt),options.showers,options.reduced,ui.settings.cycle?conditions(v.tick).night:0)
+    view.render(state,dt,ui.input.look(dt),options.showers,options.reduced,ui.settings.cycle?conditions(v.tick).night:0,ui.settings.cycle)
     if(ui.playing)audio.update(state,options.muted?0:options.volume,view.yaw,options.voices,line=>ui.caption(line,2,0),options.station,options.music,options.showers)
     stats.hidden=!options.diagnostics||!ui.playing
     if(!stats.hidden){

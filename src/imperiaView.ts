@@ -1,3 +1,4 @@
+import {daylight} from './daylight'
 import {shopEdge} from './quayShops'
 import {sundayView} from './sundayView'
 import {coastalRain,sheltered,showerStrength} from './coastalRain'
@@ -190,6 +191,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   plant(scene,island)
   const marker=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xffbd3d}))
   scene.add(marker)
+  let warmth=0
   const moisture=moistureClock()
   const lights=lighting(),reflections=coachwork(scene,mount,walker.root,marker,renderer,small)
   const mirrors=small||!renderer.extensions.has('EXT_color_buffer_float')?null:rearView(scene,mount,car.body,renderer,marker)
@@ -573,10 +575,12 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     }
   }
   const aim=new T.Vector3(),arm=new T.Vector3()
-  function view(s:State,dt:number,look:{x:number,y:number,center:boolean},low:boolean,reset:boolean,ultra:boolean,showers=false,reduced=false,night=0){
+  function view(s:State,dt:number,look:{x:number,y:number,center:boolean},low:boolean,reset:boolean,ultra:boolean,showers=false,reduced=false,night=0,cycle=false){
     const v=s.imperia!,p=person(v),c=v.car
     load(v)
-    bounce.update(ultra,height(p.x,p.z))
+    const light=daylight(v.tick/60,s.dusk,cycle)
+    warmth=light.amber
+    bounce.update(ultra,height(p.x,p.z),light.east)
     survey.light.move(p.x,p.z)
     closeUp(p,chunks.values(),s.dusk)
     if(!promenade&&p.x>2160&&p.x<3080&&p.z>1050&&p.z<1710){
@@ -746,17 +750,18 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     const wet=showers||s.wet,time=v.tick/60
     const intensity=showers?showerStrength(time):0
     const shelteredView=sheltered(p.x,p.z)||sheltered(camera.position.x,camera.position.z)
-    lights.late.value=+s.dusk;lights.wet.value=tex.wet.value=moisture(v.tick,wet)
+    lights.late.value=cycle?T.MathUtils.smoothstep(warmth,.78,1):+s.dusk
+    lights.wet.value=tex.wet.value=moisture(v.tick,wet)
     lights.ripple.value.set(time,ultra&&!reduced&&!shelteredView?intensity:0)
     lights.car.value.set(c.x,c.z,cos,sin)
-    sky(time,s.dusk,camera.position,low,showers?.45+.43*intensity:wet?.28:0,ultra,night)
+    sky(time,s.dusk,camera.position,low,showers?.45+.43*intensity:wet?.28:0,ultra,night,light,reduced)
     rain.update(time,0,s.dusk,low,ultra)
-    reflections.update(v,s.dusk,wet)
+    reflections.update(v,s.dusk,wet,ultra,warmth+night+light.east*.45)
     mirrors?.update(camera,v.tick,!f&&ultra&&!low)
     rain.update(time,reduced||shelteredView?0:intensity,s.dusk,low,ultra)
     return yaw
   }
-  return {scene,view,footprint,dispose(){
+  return {scene,view,footprint,get warmth(){return warmth},dispose(){
     for(const buoy of buoys)for(const part of buoy.children)if(part instanceof T.Mesh){
       part.geometry.dispose();part.material.dispose()
     }
