@@ -53,7 +53,7 @@ function segment(p:XY,q:number[],i:number){
 }
 export class Imperia{
   tiles=new Map<number,Tile>()
-  places=[...sights]
+  places=[...sights,{name:'Santuario di Montegrazie',x:-1712.5,z:-1375.2}]
   private nodes:XY[]=[]
   private edges:number[][]=[]
   private ids=new Map<string,number>()
@@ -149,7 +149,7 @@ export class Imperia{
       if(!free(x+d*s+c*side,z-d*c+s*side))return false
     return true
   }
-  street(p:XY,global=false){
+  street(p:XY,global=false,walking=false){
     // The historic quay is pedestrianised in OSM. Use its open apron as a
     // dedicated free-roam arrival point without adding it to the road graph.
     if(global&&p.x===2640&&p.z===1374&&this.clearRoad(2640,1378,-1.51))
@@ -157,7 +157,7 @@ export class Imperia{
     const streets=global?this.data.roads:this.tiles.get(tileKey(p.x,p.z))?.roads??[]
     let best={x:start.x,z:start.z,heading:start.heading,d:Infinity,name:'',width:0}
     for(const [k,width,name,,q] of streets){
-      if(k&&(global||name!=='Calata Giovanni Battista Cuneo'))continue
+      if(k&&!(walking&&k===1&&name)&&(global||name!=='Calata Giovanni Battista Cuneo'))continue
       for(let i=0;i<q.length-2;i+=2){
         const hit=segment(p,q,i)
         if(hit.d<best.d&&(!global||this.clearRoad(hit.x,hit.z,hit.heading)))best={...hit,name,width}

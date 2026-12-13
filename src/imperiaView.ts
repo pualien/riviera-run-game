@@ -1,7 +1,8 @@
+import {sanctuary} from './imperiaSanctuary'
 import {crossingPaint} from './streetSurvey'
 import {colombo,colomboFront} from './colombo'
 import {foreshore} from './imperiaSurf'
-import {survey,vegetation,colomboHeight} from './imperiaSurvey'
+import {survey,vegetation,colomboHeight,registered} from './imperiaSurvey'
 import {buildingUse,specialWall} from './imperiaBuildings'
 import {streetDetails,type DetailCell} from './imperiaDetail'
 import {vehicleImages} from './vehicleImages'
@@ -90,6 +91,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   })
   shop.wrapS=shop.wrapT=T.RepeatWrapping
   const balcony=photograph('calata'),photo=photograph('oneglia'),dante=photograph('dante')
+  const moltedo=photograph('moltedo')
   const panes=new T.MeshStandardMaterial({color:0x718588,side:T.DoubleSide,roughness:.18,metalness:.28})
   panes.onBeforeCompile=s=>{
     s.uniforms.skySheet={value:tex.clouds};s.uniforms.night=lights.late
@@ -120,6 +122,12 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   const roofs=[0xa45b45,0x904935,0xc2714c,0x786f65].map(c=>new T.Color(c))
   const roofsMaterial=new T.MeshStandardMaterial({map:repeatScan('coppi'),vertexColors:true,side:T.DoubleSide,roughness:.89})
   const fixtureBox=new T.BoxGeometry(),fixtureFinish=new T.MeshStandardMaterial({roughness:.73})
+  const measurements=new Map<number[],Map<number,number[]>>()
+  for(const [index,edge,samples] of registered){
+    const path=imperia.data.buildings[index][2]
+    if(!measurements.has(path))measurements.set(path,new Map())
+    measurements.get(path)!.set(edge,samples)
+  }
   const plant=greenery(),verges=vergePlants(),district=skyline(scene)
   const island:Plant[]=[]
   for(let i=0;i<8;i++){
@@ -203,6 +211,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       const m=new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(w,h,d)).setPosition(x,y,z)
       details.push({m,tint})
     }
+    const rivassa:number[]=[],rivassaUV:number[]=[]
     const storefront:number[]=[],frontUV:number[]=[]
     const walls:number[]=[],tints:number[]=[],uv:number[]=[],top:number[]=[],tiles:number[]=[]
     const shutters:number[]=[],shutterUV:number[]=[],glazing:number[]=[]
@@ -211,6 +220,9 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       const yellowHouse=path[0]===-211&&path[1]===3290.8
       const h=yellowHouse?colomboHeight:estimate
       if(tileKey(path[0],path[1])!==key)continue
+      if(path[0]===-1724.7&&path[1]===-1350.8){sanctuary(group,height(-1726.7,-1325.7));continue}
+      if(path[0]===-1727.2&&path[1]===-1357.5)continue // sanctuary chapel
+      if(path[0]===-1726.7&&path[1]===-1348.8)continue // campanile
       if(inside(path,460,2725)||inside(path,426,2713)||inside(path,433,2747))continue // San Maurizio has its own mesh.
       const points:T.Vector2[]=[]
       let low=Infinity,high=-Infinity
@@ -283,12 +295,24 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
             }
           }
         }
+        if(len>=2.6&&len<10&&h>=5&&Math.hypot(a.x+3221,a.y+2046)<42){
+          // Via Rivassa. Alternate two photographed walls from across the lane.
+          const q=index%2?[74,639,149,601,73,239,147,284]:[351,602,424,633,350,127,423,34]
+          for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+            rivassa.push(u?b.x:a.x,v?roof:floor,u?b.y:a.y)
+            const j=v*4+u*2
+            rivassaUV.push(q[j]/486,1-q[j+1]/660)
+          }
+          continue
+        }
         if(central&&w>=2&&h>=6&&index%4!==2){
           square.wall(a,b,low-.15,roof,index,true)
           continue
         }
-        if(h>=6&&w>=2&&(port||index!==3)){
-          if((index===1||index===5)&&h>=9){
+        const depth=measurements.get(path)?.get(k)
+        if(depth||h>=6&&w>=2&&(port||index!==3)){
+          if(depth)fronts.wall(a,b,low-.3,roof,index,port||store,{depth,outward,grade:high})
+          else if((index===1||index===5)&&h>=9){
             const base=low+(roof-low)/Math.round((roof-low)/3.45)
             fronts.wall(a,b,low-.3,base,index,true)
             ochre.wall(a,b,base,roof,index,false)
@@ -334,6 +358,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       fittings.castShadow=fittings.receiveShadow=true
       group.add(fittings)
     }
+    batch(rivassa,[],moltedo,rivassaUV)
     batch(glazing,[],panes)
     batch(shutters,[],shutter,shutterUV)
     batch(ochre.vertices,[],balcony,ochre.uvs)
@@ -448,10 +473,12 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     if(v.goal)marker.position.set(v.goal.x,height(v.goal.x,v.goal.z)+4,v.goal.z)
     if(reset||lastCar!==v.car||lastDrive!==v.driving||look.center){yaw=p.heading;tilt=idle=0}
     if(lastCar!==v.car&&v.driving){
+      if(distance(p,{x:-1712.5,z:-1375.2})<2){yaw=-2.72;tilt=.26}
       if(distance(p,{x:390,z:2730})<2){tilt=.29;yaw+=.15}
       if(distance(p,{x:2358,z:1139})<2){yaw=2.18;tilt=.09}
       if(distance(p,{x:2640,z:1378})<2){yaw+=.46;tilt=.13}
     }
+    if(lastCar!==v.car&&!v.driving&&distance(p,{x:-1728,z:-1345})<44)tilt=.25
     lastCar=v.car;lastDrive=v.driving
     if(look.x||look.y){yaw+=look.x;tilt=clamp(tilt+look.y,-.58,.29);idle=1.35}
     else if(idle>0)idle-=dt
@@ -462,7 +489,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     aim.set(p.x,y+1.48,p.z)
     arm.set(-Math.sin(yaw),(v.driving?.26:.17)-tilt-(v.driving?pitch:0),Math.cos(yaw))
     let len=back
-    for(let d=.4;d<back;d+=.22)if(imperia.blocked(p.x+d*arm.x,p.z+d*arm.z)){len=d;break}
+    for(let d=.4;d<back;d+=.22)if(imperia.blocked(p.x+d*arm.x,p.z+d*arm.z)){len=Math.max(.14,d-.52);break}
     walker.root.visible=!v.driving&&len>.8
     camera.position.copy(aim).addScaledVector(arm,len)
     camera.position.y=Math.max(camera.position.y,height(camera.position.x,camera.position.z)+.55)

@@ -10,7 +10,7 @@ out=Path('output/imperia-survey/streets')
 out.mkdir(parents=True,exist_ok=True)
 assets=Path('public/materials')
 images={}
-for directory in (root,root/'karta'):
+for directory in (root,root/'karta',root/'mapillary'):
     if not (directory/'index.json').exists():continue
     for uid,m in json.loads((directory/'index.json').read_text()).items():
         path=directory/(uid+'.jpg')
@@ -60,16 +60,17 @@ def triangulate(first,last,baseline,im):
     good=(angle>.036)&(xyz[2]*baseline<85)&(xyz[2]*baseline>1)&(other[2]>0)
     if good.sum()<14:return []
     x,y=np.int32(v[good]).T
-    return np.c_[(xyz[:,good].T*baseline).round(2),im[y,x,::-1]].tolist()
+    return (-R.T@t).ravel().tolist(),np.c_[(xyz[:,good].T*baseline).round(2),im[y,x,::-1]].tolist()
 
 sequences=collections.defaultdict(list)
 for uid,(m,path) in images.items():sequences[m['seq']].append(uid)
 rows=[]
 records={}
 pairs={}
-cache=root/'stereo-cache.json'
+cache=root/'pose-cache.json'
 if cache.exists():pairs=json.loads(cache.read_text())
 used={}
+poses={}
 credits=['Street measurements and two-view point estimates adapted under CC BY-SA 4.0','https://creativecommons.org/licenses/by-sa/4.0/']
 for seq,ids in sorted(sequences.items()):
     prev=None
@@ -82,7 +83,9 @@ for seq,ids in sorted(sequences.items()):
         rows.append([*pos,*features4])
         records[uid]=rows[-1]
         url=f'https://kartaview.org/details/{seq}/{m["rank"]}' if 'id' in m else f'https://api.panoramax.xyz/api/collections/{seq}/items/{uid}'
-        credits.append(f'{m["author"]}  {url}')
+        if 'profile' in m:
+            credits.append(f'Mapillary {m["source"]} by {m["author"]} {m["profile"]} CC BY-SA')
+        else:credits.append(f'{m["author"]}  {url}')
         # A cropped spherical preview has no calibrated focal length.
         if not 30<(m.get('fov') or 0)<125:continue
         current=None
@@ -95,12 +98,14 @@ for seq,ids in sorted(sequences.items()):
                     if old is None:old=features(cv.imread(str(images[pid][1])),images[pid][0]['fov'])
                     current=features(im,m['fov'])
                     pairs[key]=triangulate(old,current,baseline,im)
-                if pairs[key]:used[key]=pairs[key]
+                if pairs[key]:poses[key],used[key]=pairs[key]
         prev=uid,pos,current
+if not rows:raise RuntimeError('No decodable previews. Populate the cache first.')
 cache.write_text(json.dumps(pairs,separators=(',',':')))
 def save(name,data):
     (out/name).write_bytes(gzip.compress(json.dumps(data,separators=(',',':')).encode(),mtime=0))
 save('camera-pairs.json.gz',used)
+save('baselines.json.gz',poses)
 save('observations.json.gz',records)
 (assets/'street-sources.txt').write_text('\n'.join(credits)+'\n')
 # Interpolate only inside the survey radius. Fourth channel is support confidence.
@@ -110,7 +115,7 @@ size=1024
 grid=np.zeros((size,size,4),np.uint8)
 for row in range(0,size,32):
     z,x=np.mgrid[row:row+32,0:size]
-    d,idx=tree.query((np.c_[x.ravel(),z.ravel()]+.5-size/2)*10.5,k=min(8,len(rows)),distance_upper_bound=30)
+    d,idx=tree.query((np.c_[x.ravel(),z.ravel()]+.5-size/2)*10.5,k=8,distance_upper_bound=30)
     weights=np.maximum(0,1-d/30)**2
     vals=samples[np.minimum(idx,len(samples)-1),2:]
     avg=(vals*weights[:,:,None]).sum(1)/np.maximum(.00001,weights.sum(1,keepdims=True))

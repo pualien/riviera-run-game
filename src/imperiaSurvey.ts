@@ -13,16 +13,22 @@ async function field(file:string,width:number,height:number,packed=false,channel
   return map
 }
 type Stereo={levels:number[],marks:Record<string,[number,number,number]>}
+export let registered:[number,number,number[]][]
+export let relief:{annex:number[],marks:number[][],plaster:number[],gable:number[]}
 export let colomboHeight:number
 export let cathedral:Stereo
 export let survey:{satellite:T.DataTexture,shore:T.DataTexture,streets:T.DataTexture}
 export async function prepareSurvey(){
   if(survey)return
-  const [satellite,shore,streets,stereo,coastHouse]=await Promise.all([
+  const [satellite,shore,streets,stereo,coastHouse,depth,edges]=await Promise.all([
     field('sentinel',1024,1024),field('shore',4096,2048,true,2),field('streets',1024,1024,true),
     fetch('./materials/maurizio-survey.json').then(r=>r.json()),
-    fetch('./materials/colombo.json').then(r=>r.json())
+    fetch('./materials/colombo.json').then(r=>r.json()),
+    fetch('./materials/survey-relief.json').then(r=>r.json()),
+    fetch('./materials/facade-relief.json').then(r=>r.json())
   ])
+  registered=edges
+  relief=depth
   colomboHeight=coastHouse.height
   cathedral=stereo
   survey={satellite,shore,streets}

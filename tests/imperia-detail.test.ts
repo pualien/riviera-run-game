@@ -72,7 +72,7 @@ test('Street layers align with the entire district and preserve route geometry',
   const layer=JSON.parse(gunzipSync(readFileSync('public/materials/street-map.bin')).toString())
   const city=new Imperia(data)
   assert.equal(layer.roadInfo.length,data.roads.length)
-  assert.ok(layer.furniture.length>2900&&layer.edges.length>650)
+  assert.ok(layer.furniture.length>2900&&layer.edges.length>650&&layer.curbs.length>3000)
   assert.ok(Object.keys(layer.heights).length>5500)
   const before=JSON.stringify(data.roads)
   attachStreets(city,layer)
@@ -101,4 +101,30 @@ test('Street photograph measurements have a bounded footprint',()=>{
   const refs=readFileSync('public/materials/street-sources.txt','utf8')
   assert.match(refs,/api.panoramax.xyz/)
   assert.match(refs,/kartaview.org/)
+})
+
+test('Stereo samples deform rendered facades and keep boundary vertices fixed',async()=>{
+  const {StreetFronts}=await import('../src/imperiaPhotos')
+  const {gable,plaster,annex}=JSON.parse(readFileSync('public/materials/survey-relief.json','utf8'))
+  assert.equal(gable.length,23*23)
+  assert.equal(plaster.length,33*33)
+  assert.ok(annex[1]>annex[0]&&annex[0]>annex[2])
+  const buildings=JSON.parse(gunzipSync(readFileSync('public/imperia.bin')).toString()).buildings
+  const scans=JSON.parse(readFileSync('public/materials/facade-relief.json','utf8'))
+  assert.ok(scans.length>0)
+  for(const [index,edge,depth] of scans){
+    assert.ok(buildings[index][2].length>=edge*2+4)
+    assert.equal(depth.length,25*21)
+    const wall=new StreetFronts()
+    wall.wall(new T.Vector2(0,0),new T.Vector2(12,0),0,11,0,false,{depth,outward:1,grade:0})
+    assert.equal(wall.vertices.length/3,wall.uvs.length/2)
+    assert.ok(wall.vertices.every(Number.isFinite))
+    const offsets=wall.vertices.filter((_,i)=>i%3===2)
+    assert.ok(offsets.some(z=>Math.abs(z)>.001))
+    assert.ok(offsets.every(z=>Math.abs(z)<=.136))
+    for(let i=0;i<wall.vertices.length;i+=3){
+      const [x,y,z]=wall.vertices.slice(i,i+3)
+      if(x===0||x===12||y===0||y===11)assert.ok(Math.abs(z)<1e-6)
+    }
+  }
 })

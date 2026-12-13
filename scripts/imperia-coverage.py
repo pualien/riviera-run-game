@@ -13,7 +13,9 @@ roads=json.loads(gzip.decompress(Path('public/imperia.bin').read_bytes()))['road
 def tree(db):return cKDTree([[r['x'],r['z']] for r in db.values()])
 index=tree(sources)
 available=tree(photos)
-combined=tree({**photos,**karta})
+mp=root/'mapillary'/'index.json'
+extra={uid:p for uid,p in json.loads(mp.read_text()).items() if (mp.parent/(uid+'.jpg')).exists()} if mp.exists() else {}
+combined=tree({**photos,**karta,**extra})
 byname=collections.defaultdict(lambda:np.zeros(4))
 totals=np.zeros((2,4))
 for kind,width,name,tunnel,q in roads:
@@ -35,9 +37,9 @@ for kind,width,name,tunnel,q in roads:
     byname[kind,name]+=lengths
 with (out/'coverage.csv').open('w') as f:
     w=csv.writer(f)
-    w.writerow(['type','name','metres','within_12m_of_catalogue','near_panoramax_preview_m','near_either_preview_m'])
+    w.writerow(['type','name','metres','within_12m_of_catalogue','near_panoramax_preview_m','near_any_preview_m'])
     for (kind,name),lengths in sorted(byname.items()):w.writerow([['road','path'][kind],name,*lengths.round(1)])
-print('catalogue, cached',len(sources),len(photos),len(karta),'road/path metres [all, nearby record, nearby Panoramax preview, either preview]',totals.round())
+print('catalogue, cached Panoramax, cached KartaView',len(sources),len(photos),len(karta),'road/path metres [all, nearby record, nearby Panoramax preview, any preview]',totals.round())
 for i in [0,1]:
     rows=[v for (k,name),v in byname.items() if k==i and name]
     print('named',len(rows),'near catalogue',sum(v[1]>0 for v in rows),'near cache',sum(v[3]>0 for v in rows))
@@ -60,7 +62,7 @@ with (out/'coverage.svg').open('w') as f:
     emit(f'<path d="{path(boundary)}Z" fill="#1b3441" stroke="#69808a" stroke-width="9"/>')
     for kind in [1,0]:
         emit(f'<path d="{"".join(path(r[4]) for r in roads if r[0]==kind)}" stroke="{["#96a9b0","#567481"][kind]}" stroke-width="{[10,7][kind]}" fill="none"/>')
-    for db,color in [({k:v for k,v in sources.items() if k not in photos},'#ce8691'),(karta,'#ffb34e'),(photos,'#57ebc2')]:
+    for db,color in [({k:v for k,v in sources.items() if k not in photos},'#ce8691'),(karta,'#ffb34e'),(photos,'#57ebc2'),(extra,'#b099ff')]:
         emit(f'<g fill="{color}">')
         for s in db.values():emit(f'<circle cx="{s["x"]}" cy="{s["z"]}" r="19"/>')
         emit('</g>')
@@ -68,7 +70,8 @@ with (out/'coverage.svg').open('w') as f:
     for x,y,label in [(614,1002,'Porto Maurizio'),(835,888,'Oneglia'),(381,439,'Montegrazie'),(213,430,'Moltedo'),(333,1044,'Poggi')]:
         emit(f'<text x="{x}" y="{y}" font-size="19" font-weight="600" paint-order="stroke" stroke="#101f2a" stroke-width="5">{label}</text>')
     emit('<path d="M56 1102h101m-101 0v-7m101 7v-7" fill="none" stroke="#f3f0e5" stroke-width="2"/><text x="56" y="1085" font-size="17">1 km</text>')
+    if extra:emit(f'<text x="865" y="1104" font-size="21" fill="#b099ff">Mapillary · {len(extra):,}</text>')
     for x,label,color in [(54,f'Panoramax · {len(photos):,}','#57ebc2'),(329,f'KartaView · {len(karta):,}','#ffb34e'),(578,f'Unavailable · {len(sources)-len(photos):,}','#ce8691'),(868,'Roads and paths','#96a9b0')]:
         emit(f'<circle cx="{x+7}" cy="1160" r="7" fill="{color}"/><text x="{x+25}" y="1167" font-size="21">{label}</text>')
     emit('''<text x="54" y="1210" font-size="19" fill="#bbccd3">Proximity does not establish visibility or 3D coverage. Overlapping cameras appear as one point.</text>
-    <text x="54" y="1245" font-size="16" fill="#bbccd3">© OpenStreetMap contributors · ODbL 1.0   /   Panoramax and KartaView contributors · CC BY-SA 4.0</text></g></svg>''')
+    <text x="54" y="1245" font-size="16" fill="#bbccd3">© OpenStreetMap contributors · ODbL 1.0   /   Street imagery contributors · CC BY-SA 4.0</text></g></svg>''')

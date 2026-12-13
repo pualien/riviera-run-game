@@ -1,3 +1,4 @@
+import {relief} from './imperiaSurvey'
 import * as T from 'three'
 import {batch} from './bikes'
 import {photograph} from './imperiaPhotos'
@@ -73,15 +74,17 @@ export function colomboFront(group:T.Group,a:T.Vector2,b:T.Vector2,y:number,h:nu
   }
   const span=width*.5
   for(let i=0;i<2;i++){
-    const geo=new T.PlaneGeometry(span,h-3.32,24,8)
+    const geo=new T.PlaneGeometry(span,h-3.32,32,32)
     const uv=geo.attributes.uv
     for(let j=0;j<uv.count;j++){
       const u=uv.getX(j),v=uv.getY(j)
       const t=u/(1.95-.95*u)
       const x=(151+85*t)*(1-v)+(136+99*t)*v
       const row=(284+21*t)*(1-v)+(12+143*t)*v
+      geo.attributes.position.setZ(j,relief.plaster[j]/1000)
       uv.setXY(j,x/800,1-row/600)
     }
+    geo.computeVertexNormals()
     const panel=new T.Mesh(geo,photograph('colombo'))
     panel.position.set((i+.5)*span,3.32+(h-3.32)/2,.034)
     panel.receiveShadow=true;wall.add(panel)

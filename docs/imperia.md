@@ -80,7 +80,7 @@ python3 scripts/imperia-stereo.py /path/to/bissegger.jpg /path/to/papalini.jpg
 
 The survey archive includes 32 Panoramax images by Đuro Jiří under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The per-image source links and camera parameters are in output/imperia-survey/panoramax/sources.json. Run `python3 scripts/imperia-street.py output/imperia-survey/panoramax` from the extracted archive root with numpy and OpenCV installed. Each clouds.json entry stores its two image IDs, GPS baseline in metres, relative camera pose, median reprojection error in pixels and XYZ RGB points in the first camera frame. The derived clouds and facade adaptations are CC BY-SA 4.0. Coordinates are relative to each pair. The sets are sparse, unregistered and sensitive to GPS drift.
 
-The Lungomare Cristoforo Colombo yellow building uses the height estimate from the first eastbound pair at that location. The upper facade is rectified and repeated twice, while the doors, barred windows, railing, path and wall are modeled approximations. The remaining stereo samples are reference data only.
+The Lungomare Cristoforo Colombo yellow building uses the height estimate from the first eastbound pair at that location. The upper facade is rectified and repeated twice, while the doors, barred windows, railing, path and wall are modeled approximations. Additional facade relief is described below.
 
 ## Citywide street detail
 
@@ -96,8 +96,33 @@ python3 scripts/imperia-coverage.py /tmp/imperia-photos
 npm run build
 ```
 
-The Panoramax catalogue is clipped to the municipality. KartaView supplements it with one recent processed image per 50 m cell away from Panoramax positions. The coverage table groups roads and paths by name, pooling unnamed ways. It measures the lengths of segments sampled at most 4 m apart within 12 m of a camera. A position may be on a parallel road or behind an obstruction. The SVG shows camera positions. Neither output measures reconstructed surface area.
+The Panoramax catalogue is clipped to the municipality. KartaView supplements it with a recent processed image per 50 m cell and an additional pass for gaps over 12 m. The coverage table groups roads and paths by name, pooling unnamed ways. It measures the lengths of segments sampled at most 4 m apart within 12 m of a camera. A position may be on a parallel road or behind an obstruction. The SVG shows camera positions. Neither output measures reconstructed surface area.
 
 The observation file maps each preview ID to local X and Z in metres, lower-frame neutral brightness, warm mid-frame color, green fraction and upper-frame brightness. The four appearance estimates are normalized proxies and can include vehicles or shadows. Each 10.5 m grid cell blends up to eight observations within 30 m. The renderer applies limited changes to pavement, plaster and vegetation with distance falloff. Elsewhere it retains the satellite and mapped material estimates.
 
 The camera-pairs file contains sparse XYZ RGB estimates keyed by consecutive photo IDs. Positive Z points forward from the first camera, X right and Y down. The scale comes from GPS baseline length. The pipeline requires known perspective field of view, matched SIFT descriptors, a consistent relative pose, positive depth and parallax. Spherical thumbnails and uncalibrated cameras contribute appearance only. These independent camera frames remain offline for inspection. A continuous registered mesh would require more overlapping views, calibration and ground control. See [source credits](../public/materials/street-sources.txt).
+
+### Bundled coverage
+
+The municipal search found 3,708 Panoramax records. Of these, 3,389 previews were processed. The host for 319 records did not respond. Three gap passes added 547 KartaView images. Some older KartaView previews returned server errors. Across both sources, camera proximity covers 40.22 km of 467.45 km of roads and 12.85 km of 112.87 km of paths. The two-view stage retained 895 pairs containing 29,891 point estimates. These counts apply to the bundled snapshot. Availability and sample selection can change on subsequent runs.
+
+## Rendering the stereo surveys
+
+Search for **Santuario di Montegrazie** and travel to Via Al Santuario. Walk around to the south side to see the annex. Two [exterior photographs](https://commons.wikimedia.org/wiki/File:Montegrazie_(Imperia)-santuario_esterni8.jpg) [by Davide Papalini](https://commons.wikimedia.org/wiki/File:Montegrazie_(Imperia)-santuario_esterni9.jpg) constrain the eave and ridge heights against the mapped footprint. The offline solver triangulates tie points and keeps 55 feature matches near the walls. The gable uses interpolated depth and the oculus uses its estimated center. Nave, apses, portico and tower are modeled approximations with additional local photographs. Search **Via Rivassa** in Moltedo for two repeated wall samples from the lane. This single image supplies color only.
+
+The yellow Colombo house uses 156 filtered stereo points to shape the upper wall. For the other Panoramax pairs, the first camera heading is estimated from the recovered motion and GPS baseline. The process assumes a 1.65 m camera height, constant ground level and little roll. Those assumptions and GPS errors make registration approximate. The importer accepts points near a mapped wall with sufficient span and a low plane residual. It removes the fitted slope, clips depth at 13.5 cm, interpolates within the sampled region and fixes the edges. Ten candidate faces passed. Nine use these grids directly and the Colombo house uses its separate higher resolution fit. The full clouds remain available offline. No survey vertices change the collision boundary.
+
+From the project directory with the survey archive extracted and Python dependencies installed, rerun these steps after generating the initial profiles.
+
+```sh
+python3 scripts/imperia-karta.py /tmp/imperia-photos --fill
+# Optional when MAPILLARY_ACCESS_TOKEN is set in the local environment
+python3 scripts/imperia-mapillary.py /tmp/imperia-photos
+python3 scripts/imperia-profiles.py /tmp/imperia-photos
+python3 scripts/imperia-coverage.py /tmp/imperia-photos
+python3 scripts/imperia-register.py
+python3 scripts/imperia-relief.py
+npm run build
+```
+
+The optional [Mapillary importer](https://help.mapillary.com/hc/en-us/articles/360010234680-Accessing-imagery-and-data-through-the-Mapillary-API) uses the official Graph endpoint and requires a client access token. Keep it outside the repository. The importer only writes preview files, camera metadata and public image and creator attribution. It skips records without a creator. Uncalibrated images contribute appearance only. No Mapillary images are included in this snapshot. No Google imagery is bundled.

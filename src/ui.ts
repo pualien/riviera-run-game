@@ -688,7 +688,7 @@ export class UI {
     const marked=state.pin&&target===landmarks[state.pin]?landmarks[state.pin]:undefined
     const bearing=marked?marked.name+' · '+Math.round(distance(seated?van:state.foot,marked))+' m':''
     const location=visit&&person(visit)
-    const road=location&&imperia.street(location)
+    const road=location&&imperia.street(location,false,!visit?.driving)
     const goal=visit?(road?.name||'Imperia'):city?objective(city):jobGoal(state)||passengerGoal(state)||bearing||(state.life.trial?'Trike trial · Stay in the yard':'')
     visible(get('mission'), phase==='outbound'||!!goal)
     visible(get('clock'), !visit&&!city&&phase==='outbound' && !late)

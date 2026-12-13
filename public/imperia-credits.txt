@@ -120,3 +120,31 @@ https://creativecommons.org/licenses/by-sa/4.0/
 The adapted material measurements, observations and camera-relative point
 estimates are distributed under CC BY-SA 4.0. Color and exposure were
 summarized and interpolated. No original previews are served by the game.
+
+Montegrazie sanctuary. Photographs by Davide Papalini, CC BY-SA 3.0
+https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:Montegrazie_(Imperia)-santuario_esterni8.jpg
+https://commons.wikimedia.org/wiki/File:Montegrazie_(Imperia)-santuario_esterni9.jpg
+https://commons.wikimedia.org/wiki/File:Montegrazie_(Imperia)-santuario_esterni2.jpg
+Originals in materials/santuario-east.jpg, santuario-west.jpg and campanile.jpg.
+Adaptations include perspective mapping, stereo depth estimation, sampled masonry
+and repeated bell tower faces. Adapted sanctuary surfaces and measurements
+are shared under CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
+
+Via Rivassa by Jk4u59, public domain
+https://commons.wikimedia.org/wiki/File:Imperia-Moltedo.jpg
+Two sampled walls repeated around the lane. Original in materials/moltedo.jpg.
+
+Materials/survey-relief.json and materials/facade-relief.json carry derived
+surface measurements under CC BY-SA 4.0. The Colombo surface uses the two
+images by Đuro Jiří credited above. Additional Panoramax photo IDs and authors
+appear in materials/street-sources.txt. Points were filtered, registered
+against building footprints and interpolated into bounded relief grids.
+
+Additional sanctuary images by Davide Papalini, CC BY-SA 3.0
+https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:Montegrazie_(Imperia)-santuario_esterni1.jpg
+https://commons.wikimedia.org/wiki/File:Montegrazie_(Imperia)-santuario_esterni3.jpg
+https://commons.wikimedia.org/wiki/File:Montegrazie_(Imperia)-santuario_esterni7.jpg
+Originals in materials/santuario-road.jpg, santuario-chapel.jpg and
+santuario-apse.jpg. Chapel and apse adaptations are CC BY-SA 4.0.

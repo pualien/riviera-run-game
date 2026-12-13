@@ -4,9 +4,16 @@ import * as T from 'three'
 // sampled. All source photos, credits and license links are in imperia-credits.txt.
 const sources=new Map<string,T.Texture>()
 export async function preparePhotos(){
-  await Promise.all(['oneglia','maurizio','dante','oneglia-port','hills','beach','coppi','shutter','colombo','calata','setts','setts-normal','enamel','rubber'].map(async name=>{
+  await Promise.all(['santuario-chapel','santuario-apse','santuario-road','santuario-east','santuario-west','campanile','moltedo','oneglia','maurizio','dante','oneglia-port','hills','beach','coppi','shutter','colombo','calata','setts','setts-normal','enamel','rubber'].map(async name=>{
     if(sources.has(name))return
     const map:T.Texture<HTMLImageElement|HTMLCanvasElement>=await new T.TextureLoader().loadAsync('./materials/'+name+'.jpg')
+    if(name.startsWith('santuario-')||name==='campanile'){
+      const canvas=document.createElement('canvas')
+      const scale=1280/Math.max(map.image.width,map.image.height)
+      canvas.width=map.image.width*scale;canvas.height=map.image.height*scale
+      canvas.getContext('2d')!.drawImage(map.image,0,0,canvas.width,canvas.height)
+      map.image=canvas
+    }
     if(name==='calata'){
       // Upload only the two sampled floors. Keep control points in the
       // reference frame used by the other photos.
@@ -45,9 +52,12 @@ export class StreetFronts{
   constructor(private style:'street'|'piazza'|'calata'='street'){}
   vertices:number[]=[]
   uvs:number[]=[]
-  wall(a:T.Vector2,b:T.Vector2,low:number,high:number,index:number,arcade:boolean){
+  wall(a:T.Vector2,b:T.Vector2,low:number,high:number,index:number,arcade:boolean,scan?:{depth:number[],outward:number,grade:number}){
     const panels=Math.max(1,Math.round(a.distanceTo(b)/10))
+    const across=scan?Math.ceil(24/panels):1
+    const scale=scan?scan.outward/a.distanceTo(b):0
     const floors=Math.max(1,Math.round((high-low)/3.45))
+    const up=scan?Math.ceil(20/floors):1
     for(let i=0;i<panels;i++){
       // Two storeys above the arcades, excluding the street and skyline.
       const balcony=this.style==='calata'
@@ -59,11 +69,22 @@ export class StreetFronts{
         const row=balcony?f%2:f===0&&arcade?0:1+(f+2)%3
         const point=(side:number,top:number)=>{
           const u=(i+side)/panels,y=low+(high-low)*(f+top)/floors
-          this.vertices.push(a.x+(b.x-a.x)*u,y,a.y+(b.y-a.y)*u)
-          const line=rows[row+top]
-          this.uvs.push(line[side*2]/620,1-line[side*2+1]/465)
+          let offset=0
+          if(scan&&y>scan.grade){
+            const x=u*24,z=(y-scan.grade)/(high-scan.grade)*20
+            const c=Math.min(23,Math.floor(x)),r=Math.min(19,Math.floor(z))
+            const sample=(k:number)=>scan.depth[k]*(1-x+c)+scan.depth[k+1]*(x-c)
+            offset=scale*((1-z+r)*sample(r*25+c)+(z-r)*sample((r+1)*25+c))*.001
+          }
+          this.vertices.push(a.x+(b.x-a.x)*u-(b.y-a.y)*offset,y,a.y+(b.y-a.y)*u+(b.x-a.x)*offset)
+          const lo=rows[row],hi=rows[row+1]
+          const blend=(k:number)=>lo[k]*(1-top)+hi[k]*top
+          this.uvs.push((blend(0)*(1-side)+blend(2)*side)/620,1-(blend(1)*(1-side)+blend(3)*side)/465)
         }
-        point(0,0);point(1,0);point(1,1);point(0,0);point(1,1);point(0,1)
+        for(let x=0;x<across;x++)for(let y=0;y<up;y++){
+          const l=x/across,r=(x+1)/across,b=y/up,t=(y+1)/up
+          point(l,b);point(r,b);point(r,t);point(l,b);point(r,t);point(l,t)
+        }
       }
     }
   }

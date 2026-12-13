@@ -9,9 +9,14 @@ directory.mkdir(exist_ok=True)
 data=json.loads(gzip.decompress(Path('public/imperia.bin').read_bytes()))
 area=Polygon(np.reshape(data['boundary'],(-1,2)))
 prepare(area)
-pano=cKDTree([[f['x'],f['z']] for f in json.loads((root/'index.json').read_text()).values()])
+pano=cKDTree([[f['x'],f['z']] for uid,f in json.loads((root/'index.json').read_text()).items() if (root/(uid+'.jpg')).exists()])
 session=requests.Session()
 chosen={}
+# Revisit the sparse sample to fill the spaces between cameras on a second pass.
+dense='--fill' in sys.argv
+if dense:
+    samples=json.loads(gzip.decompress(Path('output/imperia-survey/streets/observations.json.gz').read_bytes()))
+    pano=cKDTree([s[:2] for s in samples.values()])
 for col in range(3):
     for row in range(2):
         west,south=7.945+.043*col,43.859+.044*row
@@ -27,14 +32,18 @@ for col in range(3):
             result=json.loads(path.read_text())['result']
             for f in result['data']:
                 x,z=round((float(f['lng'])-8.01)*80340,2),round((43.9-float(f['lat']))*111110,2)
-                if f['status']!='active' or not area.covers(Point(x,z)) or pano.query([x,z])[0]<14:continue
+                if f['status']!='active' or not area.covers(Point(x,z)) or pano.query([x,z])[0]<(12 if dense else 14):continue
                 if f['autoImgProcessingStatus']!='FINISHED':continue
-                key=(round(x/50),round(z/50))
+                key=f["id"] if dense else (round(x/50),round(z/50))
                 if key not in chosen or chosen[key]['date']<f['shotDate']:
                     chosen[key]=dict(x=x,z=z,date=f['shotDate'],id=f['id'],seq=f['sequenceId'],rank=f['sequenceIndex'],url=f['imageThUrl'],large=f['imageLthUrl'],author='KartaView contributors')
             print(col,row,page,len(result['data']),len(chosen),flush=True)
             if not result['hasMoreData']:break
-(directory/'index.json').write_text(json.dumps({f['id']:f for f in chosen.values()}))
+index=directory/'index.json'
+existing=json.loads(index.read_text()) if index.exists() else {}
+existing={uid:m for uid,m in existing.items() if (directory/(uid+'.jpg')).exists()}
+existing.update({f['id']:f for f in chosen.values()})
+index.write_text(json.dumps(existing))
 errors=0
 for f in sorted(chosen.values(),key=lambda entry:entry['date'],reverse=True):
     path=directory/(f['id']+'.jpg')
