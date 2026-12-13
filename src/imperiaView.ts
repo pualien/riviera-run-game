@@ -1,3 +1,4 @@
+import {foundation,terrainStep} from './streetPaving'
 import {parasioHouse,parasioWall} from './parasio'
 import {danteWall} from './dante'
 import {districtWindow,groundPixels} from './streaming'
@@ -266,12 +267,14 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       cartography(g,tile,true)
       crossingPaint(g,x,z)
       piazzas(g)
+      g.save()
       for(const b of tile.buildings){
-        outline(g,b[2]);g.strokeStyle='rgba(48,38,26,.21)';g.lineWidth=1.2;g.stroke()
+        outline(g,b[2]);foundation(g)
       }
+      g.restore()
     })
     texture.anisotropy=8
-    const terrain=new T.PlaneGeometry(size,size,24,24).rotateX(-Math.PI/2)
+    const terrain=new T.PlaneGeometry(size,size,size/terrainStep,size/terrainStep).rotateX(-Math.PI/2)
     const pos=terrain.attributes.position
     for(let k=0;k<pos.count;k++){
       const u=x+size/2+pos.getX(k),v=z+size/2+pos.getZ(k)
@@ -361,12 +364,12 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
         }
         const house=parasioWall(a,b)
         if(house){
-          facadeDetails.push(parasioHouse(group,house,roof,tex.wall,lights.late,survey.light.texture,small,pots))
+          facadeDetails.push(parasioHouse(group,house,roof,tex.wall,lights,survey.light.texture,small,pots))
           continue
         }
         const arcade=danteWall(a.x,a.y,b.x,b.y)
         if(arcade){
-          facadeDetails.push(danteArcade(group,arcade,roof,tex.wall,lights.late,small,survey.light.texture))
+          facadeDetails.push(danteArcade(group,arcade,roof,tex.wall,lights,small,survey.light.texture))
           continue
         }
         if(shopEdge(a,b)){

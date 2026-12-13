@@ -1,3 +1,5 @@
+import type {Lighting} from './rivieraLight'
+import {lane as garden,pavementHeight} from './streetPaving'
 import type {Plant} from './rivieraLandscape'
 import {streetReflection} from './streetLight'
 import type {Arcade} from './dante'
@@ -17,7 +19,7 @@ const vec=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 export function frontage(group:T.Group,x:number,z:number,yaw:number,grade=imperia.height(x,z)){
   const b=batch(),sin=Math.sin(yaw),cos=Math.cos(yaw)
   const world=(u:number,y:number,d:number)=>vec(x+u*cos+d*sin,grade+y,z-u*sin+d*cos)
-  function finish(plaster?:T.MeshStandardMaterial,evening?:{value:number},field?:T.Texture){
+  function finish(plaster?:T.MeshStandardMaterial,evening?:{value:number},field?:T.Texture,exposure?:{width:number,wet:{value:number}}){
     const mesh=b.add(group,.81,.035)
     if(plaster){
       // Each triangle owns its vertices. Project onto its dominant plane in
@@ -40,7 +42,7 @@ export function frontage(group:T.Group,x:number,z:number,yaw:number,grade=imperi
       mesh.material.normalScale.setScalar(.52)
     }
     // Mottled limewash, vertical runoff and a darker splash zone near grade.
-    mesh.material.customProgramCacheKey=()=>field?'piazza-glass':plaster?'landmark-lime':'landmark-solid'
+    mesh.material.customProgramCacheKey=()=>exposure?'weathered-front':field?'piazza-glass':plaster?'landmark-lime':'landmark-solid'
     mesh.material.onBeforeCompile=s=>{
       s.vertexShader='varying vec3 facadePoint;\n'+s.vertexShader.replace('#include <begin_vertex>', `
         #include <begin_vertex>
@@ -61,7 +63,31 @@ export function frontage(group:T.Group,x:number,z:number,yaw:number,grade=imperi
         float base=1.-smoothstep(-.4,.74+stain,st.y);
         diffuseColor.rgb*=.855+.14*plaster(st*1.6)+.09*stain+.06*grit;
         diffuseColor.rgb*=1.-base*vec3(.18,.2,.24);
+        ${exposure?`
+          float u=facadePoint.x/footLine.x;
+          float grade=max(-u,0.)*footLine.y+max(u,0.)*footLine.z;
+          float above=st.y-grade;
+          float masonry=(1.-windowMask)*(1.-smoothstep(.15,.32,facadePoint.z));
+          float dampLine=above-.38*stain-.16*grit;
+          float splash=1.-smoothstep(-.17,.54+.31*wallWet,dampLine);
+          float runoff=smoothstep(.57,.91,stain)*(.48+.52*grit);
+          float wetWall=masonry*wallWet*(.61*splash+.27*runoff);
+          float scaleLoss=smoothstep(.52,.79,grit*.56+stain*.44);
+          float flake=splash*scaleLoss*masonry;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.37,.32,.255)*(.6+.54*grit),.47*flake);
+          diffuseColor.rgb*=1.-masonry*(.095*runoff+.27*splash+.24*(1.-smoothstep(.0,.19,above)));
+          diffuseColor.rgb*=1.-wetWall*vec3(.51,.46,.39);
+        `:''}
       `)
+      if(exposure){
+        const half=exposure.width/2
+        // Piecewise linear grade through both ends and the centre. Project
+        // the waterline in metres so it stays level with the sloping street.
+        const level=(u:number)=>pavementHeight(imperia,x+u*cos,z-u*sin)-grade
+        s.uniforms.footLine={value:new T.Vector3(half,level(-half),level(half))}
+        s.uniforms.wallWet=exposure.wet
+        s.fragmentShader='uniform vec3 footLine; uniform float wallWet;\n'+s.fragmentShader
+      }
       if(field){
         s.uniforms.streetLightField={value:field}
         s.fragmentShader=streetReflection+s.fragmentShader.replace('#include <opaque_fragment>',`
@@ -91,6 +117,7 @@ export function frontage(group:T.Group,x:number,z:number,yaw:number,grade=imperi
           .replace('#include <roughnessmap_fragment>',`
             vec3 surfaceNR=texture2D(normalMap,vNormalMapUv).rgb;
             float roughnessFactor=mix(clamp(surfaceNR.b,.55,.98),.16,windowMask);
+            ${exposure?'roughnessFactor=mix(roughnessFactor,.41,wetWall);':''}
             surfaceNR.rg=mix(surfaceNR.rg,vec2(128./255.),windowMask);`)
           .replace('#include <normal_fragment_maps>',perturb)
           .replace('#include <emissivemap_fragment>',`
@@ -448,11 +475,11 @@ function logge(group:T.Group){
   }
 }
 
-export function danteArcade(group:T.Group,a:Arcade,roof:number,plaster:T.MeshStandardMaterial,evening:{value:number},small:boolean,field:T.Texture){
+export function danteArcade(group:T.Group,a:Arcade,roof:number,plaster:T.MeshStandardMaterial,lights:Lighting,small:boolean,field:T.Texture){
   const {x,z,u,v,span,length,dx,dz,paint:lime,joinery}=a
-  const grade=imperia.height((x+u)/2,(z+v)/2),yaw=-Math.atan2(dz,dx)
+  const grade=pavementHeight(imperia,(x+u)/2,(z+v)/2),yaw=-Math.atan2(dz,dx)
   const f=frontage(group,(x+u)/2,(z+v)/2,yaw,grade)
-  const ground=(s:number,d:number)=>imperia.height(x+dx*s-dz*d,z+dz*s+dx*d)-grade
+  const ground=(s:number,d:number)=>pavementHeight(imperia,x+dx*s-dz*d,z+dz*s+dx*d)-grade
   const top=roof-grade,deck=6.15
   f.box(lime,length,top+3,.3,0,(top-3)/2,-.15)
   f.cornice(top-.26,.05,length)
@@ -561,7 +588,7 @@ export function danteArcade(group:T.Group,a:Arcade,roof:number,plaster:T.MeshSta
   // only the backing panels remain, without an extra draw or material.
   const fineVertices=6*fine.length
   for(const [at,y] of fine)f.append(new T.PlaneGeometry(.62,.094).rotateX(-.37),joinery,at,y,.29)
-  const face=f.finish(plaster,evening,field)
+  const face=f.finish(plaster,lights.late,field,{width:length,wet:lights.wet})
   const vertices=face.geometry.attributes.position.count
   const map=paint(512,768,g=>{
     g.fillStyle='#ffe2a5';g.textAlign='center';g.font='bold 62px Georgia, serif'
@@ -657,10 +684,10 @@ export function districtArt(group:T.Group,key:number,pots:Plant[]){
   }
   if(owns(380,2922)){
     // Low garden walls flank the narrower pedestrian branch of Via Parasio.
-    const lane=frontage(group,392,2917.2,.36)
+    const lane=frontage(group,garden.x,garden.z,garden.yaw)
     for(const side of sides)for(let i=-5;i<=5;i++){
-      const a=i*3.1,d=side*2.85,p=lane.world(a,0,d)
-      const y=imperia.height(p.x,p.z)-p.y
+      const a=i*3.1,d=side*garden.wall,p=lane.world(a,0,d)
+      const y=pavementHeight(imperia,p.x,p.z)-p.y
       lane.box(0xb7a58d,3.1,1.54,.46,a,y-.27,d)
       lane.box(stone,3.1,.12,.58,a,y+.54,d)
       if(i%3===0)lamp(lane,a,y+.6,d)

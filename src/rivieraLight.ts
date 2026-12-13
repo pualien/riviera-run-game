@@ -1,3 +1,4 @@
+import {pavingGLSL} from './streetPaving'
 import {sandRelief} from './surfaceWeather'
 import {selected} from './fleet'
 import * as T from 'three'
@@ -34,6 +35,7 @@ export function roadLighting(s:T.WebGLProgramParametersWithUniforms,lights:Light
       return mix(mix(rvHash(i),rvHash(i+vec2(1,0)),f.x),
                  mix(rvHash(i+vec2(0,1)),rvHash(i+1.),f.x),f.y);
     }
+    ${quay?'':pavingGLSL}
     `+s.fragmentShader.replace('#include <lights_physical_fragment>',`
       float surfaceMask=${quay?'1.':'max(road,1.-smoothstep(.06,.14,distance(base,vec3(.59,.48,.36))))'};
       float waterFilm=0.;
@@ -68,6 +70,11 @@ export function roadLighting(s:T.WebGLProgramParametersWithUniforms,lights:Light
         diffuseColor.rgb*=1.-.23*fill-.28*seal;
         roughnessFactor*=1.-.13*fill-.19*seal;
         retention=.09*seal-.04*fill;
+        float pavementAA=clamp(.48*length(fwidth(rvPoint)),.002,.16);
+        float nearby=1.-smoothstep(32.,76.,distance(imP,cameraPosition));
+        streetPaving(rvPoint,pavementAA,nearby,grain,(1.-diffuseColor.a)*nearby,pavingMask,
+          diffuseColor.rgb,roughnessFactor,normal,retention,outlet,surfaceMask);
+        diffuseColor.a=1.;
       `}
 
       if(rvWet>.0&&surfaceMask>.01){

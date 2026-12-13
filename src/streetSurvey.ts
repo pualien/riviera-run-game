@@ -1,3 +1,4 @@
+import {pavementHeight} from './streetPaving'
 import type {District,XY,Imperia} from './imperia'
 
 type Way=[string,string,string,string,string,string]
@@ -81,7 +82,8 @@ export function streetObjects(city:Imperia,p:XY,range:number,put:Put,bulb:Put,po
     if(!section)continue
     for(const {kind,x,z,dx,dz} of section.edges){
       if((x-p.x)**2+(z-p.z)**2>range**2)continue
-      const a=city.height(x-dx/2,z-dz/2),b=city.height(x+dx/2,z+dz/2)
+      const a=kind==='curb'?pavementHeight(city,x-dx/2,z-dz/2):city.height(x-dx/2,z-dz/2)
+      const b=kind==='curb'?pavementHeight(city,x+dx/2,z+dz/2):city.height(x+dx/2,z+dz/2)
       const y=(a+b)/2,span=Math.hypot(dx,dz),len=Math.hypot(span,b-a)
       const yaw=Math.atan2(dx,dz),pitch=-Math.atan2(b-a,span)
       if(kind==='curb'){

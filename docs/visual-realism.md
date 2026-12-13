@@ -123,10 +123,28 @@ Run `node tests/parasio.mjs` for matching views on both tiers, including dusk, t
 
 The production package grew by 5,439 bytes to 32,748,709 bytes. The fixed camera results leave little room in a 16.7 ms desktop frame. Profile the moving approach and the cost of the new foliage and façade draws before adding more streets.
 
+## Street surfaces and drainage milestone
+
+Via Parasio now has staggered stone sidewalks aligned to the surveyed bends. The pedestrian route through Borgo Parasio keeps its cobbled centre, bordered by worn stone channels. The shader varies joint depth, chipped corners, iron slots and edge staining in world space. Wet surfaces retain more water at joints and less at inlets. This is a material effect using the existing drying clock. Grate positions and paving patterns are interpretations, and water does not flow between cells.
+
+The terrain canvas stores the building contact mask in its existing alpha channel. This keeps road and paving classifications in RGB and avoids another texture lookup. All mapped curbs now use the same triangular interpolation as the visible terrain. Doorsteps in Parasio and Piazza Dante use that elevation too. The new façades show a sloped damp line, flaking limewash and rain streaks while their windows retain separate glass shading.
+
+Run `node tests/paving.mjs` to capture dry and wet views, the slope, drains, dusk, Piazza Dante and the return to the pedestrian lane. The outputs are in `output/playwright/paving`. The lane camera looks along the garden walls from (380, 2922). On the M1 Pro in Chrome the development baseline and production check used the same camera and 30 warm render/readback samples. Small timing differences are within run-to-run variation.
+
+| Tier | Draw calls | Triangles | Textures | Median before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop Ultra | 352 | 1,592,682 | 141 | 17.0 → 17.1 ms |
+| Touch emulation | 356 | 1,420,242 | 105 | 7.6 → 7.5 ms |
+
+The draw calls, triangle counts and texture counts held steady in both views. The production pack grew by 7,080 bytes to 32,755,789 bytes. `tests/streetPaving.test.ts` compares the ground calculation to Three.js ray intersections, including negative world coordinates and both sides of streaming boundaries.
+
+The production waterfront replay recorded median / p95 / maximum frame intervals of 16.7 / 18.4 / 37.5 ms on desktop Ultra and 16.7 / 17.3 / 51.0 ms in touch emulation. Desktop stayed at 213 textures and 357 geometries on the last two returns. Touch rose from 145 / 240 to 147 / 243 over those returns. A longer run on a physical phone is still pending.
+
 ## Remaining production work
 
 | Area | Next visible result | Check |
 | --- | --- | --- |
+| Street performance | Improve frame pacing on the moving Parasio approach while preserving close stone and foliage detail. | Replay the street in both directions in dry and wet conditions and compare frame interval percentiles and resource counts. |
 | Physical phone and wider rollout | Check ground markings, distant geometry and frame pacing on the quay, at Piazza Dante and in Parasio. | Replay on a physical Android phone with a fresh test origin. Record device and browser, frame intervals, uploads and memory over longer sessions. |
 
 For a connected test phone with Chrome debugging already forwarded to a local port, use `PHONE_CDP=http://127.0.0.1:9222 BASE_URL=http://127.0.0.1:4173 node tests/streaming.mjs` with the preview port reverse-forwarded to the phone. This uses a new tab in the phone's existing Chrome profile. Use a dedicated test origin with no saved game. Only the desktop and touch-emulation paths have been verified.

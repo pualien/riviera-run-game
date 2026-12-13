@@ -1,3 +1,5 @@
+import {pavementHeight} from './streetPaving'
+import type {Lighting} from './rivieraLight'
 import * as T from 'three'
 import {frontage} from './landmarkArt'
 import {imperia} from './imperia'
@@ -81,9 +83,9 @@ function entrance(f:Front,c:number,b:number,h:number,wood:number){
 }
 
 export function parasioHouse(group:T.Group,a:House,roof:number,plaster:T.MeshStandardMaterial,
-  evening:{value:number},field:T.Texture,small:boolean,pots:Plant[]){
+  lights:Lighting,field:T.Texture,small:boolean,pots:Plant[]){
   const {x,z,u,v,paint,wood,balcony,id,width,count}=a
-  const mx=(x+u)/2,mz=(z+v)/2,grade=imperia.height(mx,mz)
+  const mx=(x+u)/2,mz=(z+v)/2,grade=pavementHeight(imperia,mx,mz)
   const f=frontage(group,mx,mz,-Math.atan2(v-z,u-x),grade)
   const height=roof-grade,bay=width/count,floors=Math.max(2,Math.round(height/3.25)),rise=height/floors
   const details:(()=>void)[]=[]
@@ -96,7 +98,7 @@ export function parasioHouse(group:T.Group,a:House,roof:number,plaster:T.MeshSta
   f.box(0x87523b,width,.095,.57,0,height,.18)
   for(let i=0;i<count;i++){
     const c=bay*(i+.5)-half,p=f.world(c,0,.2)
-    const b=imperia.height(p.x,p.z)-grade
+    const b=pavementHeight(imperia,p.x,p.z)-grade
     f.box(0xa99984,bay,1.45,.09,c,b-.38,.025)
     f.box(stone,bay,.105,.15,c,b+.37,.05)
     if(i===door){
@@ -181,7 +183,7 @@ export function parasioHouse(group:T.Group,a:House,roof:number,plaster:T.MeshSta
   // Keep the main wall and its openings in the same draw at both distances.
   const coarse=f.vertexCount()
   for(const draw of details)draw()
-  const mesh=f.finish(plaster,evening,field)
+  const mesh=f.finish(plaster,lights.late,field,{width,wet:lights.wet})
   const full=mesh.geometry.attributes.position.count
   return (px:number,pz:number)=>{
     const range=(small?38:65)+(mesh.geometry.drawRange.count===full?6:0)
