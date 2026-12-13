@@ -49,8 +49,8 @@ export function beach(scene:T.Scene,tex:Awaited<ReturnType<typeof surfaces>>){
       }
     })
   }
-  return (time:number,px:number,pz:number)=>{
-    breeze.value=time
+  return (time:number,px:number,pz:number,windTime:number)=>{
+    breeze.value=windTime
     for(const {group,fly,x,z} of flights){
       group.visible=Math.hypot(x-px,z-pz)<310
       if(group.visible)fly(time+x)

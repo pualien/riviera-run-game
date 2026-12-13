@@ -180,7 +180,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     if(!measurements.has(path))measurements.set(path,new Map())
     measurements.get(path)!.set(edge,samples)
   }
-  const plant=greenery(tex.wood,clock),verges=vergePlants(),district=skyline(scene)
+  const breeze={value:0},foliage=greenery(tex.wood,breeze)
+  const {plant}=foliage,verges=vergePlants(breeze),district=skyline(scene)
   const island:Plant[]=[]
   for(let i=0;i<8;i++){
     const a=i*Math.PI/4
@@ -483,7 +484,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
             const nearest=imperia.street({x:a,z:b})
             if(nearest.d<nearest.width/2+1.85)continue
             if(!orchard&&green<.45&&!civezza&&vegetation(a,b)<.24)continue
-            if(orchard||green>.49||seed>.1)vergeTrees.push([a,height(a,b),b,2.38+seed*.58,1.42+.38*seed])
+            if(orchard||green>.49||seed>.1)vergeTrees.push([a,height(a,b),b,2.38+seed*.58,1.42+.38*seed,!orchard&&seed>.48?'pine':'olive'])
             if(!orchard&&!civezza&&green<.58)continue
             for(const step of [-2,0,2]){
               const x=a+du*step/l+side*dv/l,z=b+dv*step/l-side*du/l
@@ -530,17 +531,18 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     for(let i=0;i<36;i++){
       const a=-3555+Math.cos(i*2.4)*(8+i*.49),b=1293+Math.sin(i*2.4)*(7+i*.48)
       if(tileKey(a,b)!==key||imperia.blocked(a,b)||imperia.street({x:a,z:b}).d<4.2)continue
-      vergeTrees.push([a,height(a,b),b,1.34+.42*Math.sin(i),1.85+.43*Math.cos(i)])
+      const boundary=i>18&&i%4===0
+      vergeTrees.push([a,height(a,b),b,boundary?2.93:1.34+.42*Math.sin(i),1.85+.43*Math.cos(i),boundary?'pine':'olive'])
     }
-    verges(group,tufts)
-    for(const [a,b] of trees)vergeTrees.push([a,height(a,b),b,2.38+.69*Math.sin(a),1.46+.49*Math.cos(b)])
+    verges.add(group,tufts)
+    for(const [a,b] of trees)vergeTrees.push([a,height(a,b),b,2.38+.69*Math.sin(a),1.46+.49*Math.cos(b),height(a,b)>12&&Math.sin(a*.17+b*.21)>.71?'pine':'olive'])
     if(tileKey(2788,627.5)===key){
       const grove:Plant[]=[]
       for(const u of [-12,-9,16])for(const d of [9,15,21]){
         const a=2788+u*Math.cos(.052)+d*Math.sin(.052),b=627.5-u*Math.sin(.052)+d*Math.cos(.052)
         grove.push([a,height(a,b),b,1.27,.82+.1*Math.cos(d+u)])
       }
-      plant(group,grove,true)
+      plant(group,grove,'cypress')
     }
     // The garden axis and pond replace satellite scatter in front of Villa Bianca.
     plant(group,vergeTrees.filter(([x,,z])=>x<2776||x>2804||z<625||z>669))
@@ -580,18 +582,20 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     if(!promenade&&p.x>2160&&p.x<3080&&p.z>1050&&p.z<1710){
       promenade=calata(scene,tex,models,shade,lights,bounce)
       const pots:Plant[]=[]
-      for(const [x,z,u,w] of blocks){
+      for(const [i,[x,z,u,w]] of blocks.entries()){
         if(u-x<8)continue
         const growth=.5+.5*Math.sin(x*7)
-        pots.push([x+.47,1.67,z+1.6,.53+.44*growth,.49+.16*growth],
-          [u-.48,1.67,w+1.6,.87-.46*growth,.59-.16*growth])
+        pots.push([x+.47,1.67,z+1.6,.53+.44*growth,.49+.16*growth,i%3!==0?'flowers':'olive'],
+          [u-.48,1.67,w+1.6,.87-.46*growth,.59-.16*growth,i%3===0?'flowers':'olive'])
       }
       plant(scene,pots)
     }
+    breeze.value=reduced?0:v.tick/60
+    foliage.update(p.x,p.z);verges.update(p.x,p.z)
     promenade?.(v,dt,low,s.dusk,reduced)
     residents(v,dt,low,s.dusk)
     story.update(v,reduced)
-    clock.value=v.tick/60;bob(clock.value,s.dusk);fountain(clock.value);wind(clock.value,p.x,p.z)
+    clock.value=v.tick/60;bob(clock.value,s.dusk);fountain(clock.value);wind(clock.value,p.x,p.z,breeze.value)
     const f=selected(v)
     if(ride?.root.name!==f?.name){
       // Detach shared parts before disposing a previous selection.
@@ -756,6 +760,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     for(const buoy of buoys)for(const part of buoy.children)if(part instanceof T.Mesh){
       part.geometry.dispose();part.material.dispose()
     }
+    for(const cell of chunks.values())cell.dispose()
+    chunks.clear();foliage.dispose();verges.dispose()
     story.dispose();rain.dispose();bounce.dispose();car.body.add(driver.root);car.root.add(roadShadow)
     footprint.dispose();roadShadow.geometry.dispose();roadShadow.material.dispose()
     ride?.dispose();mirrors?.dispose();reflections.dispose()

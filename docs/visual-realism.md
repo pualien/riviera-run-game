@@ -42,11 +42,18 @@ Run `node tests/materials.mjs` to capture dry weather, showers, partial drying a
 
 The stationary Ultra sample on an Apple M1 Pro kept 393 draw calls and 197 textures. The profile added 2,310 triangles. Median warm render/readback time moved from 15.7 to 16.4 ms in single runs. Continuous driving and physical phone performance remain unmeasured.
 
+## Vegetation milestone
+
+The Torrazza approach mixes low, forked olives with taller maritime pines around the grove. The café pots alternate olive foliage and pink bougainvillea. A shared travelling gust bends foliage, grass and the existing feather palms. The same motion drives the tree shadow pass. Reduced motion freezes the breeze. Species placement is an artistic interpretation of mapped trees and terrain cover.
+
+The crowns use curved, alpha-tested clusters of procedurally drawn leaves. Secondary clusters shrink between 36 and 68 m. Beyond 72 m from every plant in a batch, the renderer uses the primary clusters and simpler trunks. Grass recedes between 56 and 93 m. The existing palm fronds retain their own distance models.
+
+Run `node tests/vegetation.mjs` against the preview for the grove, the planters and a promenade approach. The test visits the hills between two passes, switches on reduced motion and captures a portrait viewport. Check `output/playwright/vegetation`. The two warm passes ended with 312 geometries and 201 textures each in Chrome on an M1 Pro. The stationary Ultra quay check moved from 393 to 397 draw calls, 197 to 199 textures and 1,920,927 to 1,934,799 triangles. Median render/readback time was 16.4 ms before and 16.3 ms after. This small difference does not establish a performance improvement. Physical phone performance remains unmeasured.
+
 ## Remaining production work
 
 | Area | Next visible result | Check |
 | --- | --- | --- |
-| Plants | Add distinct olive, palm, maritime pine, bougainvillea and grass assets with wind and distance variants. | Check leaf edge stability, silhouettes, shade and transitions in motion. |
 | Light and camera | Compare a richer indirect lighting bake, cascaded shadows, local reflection probes, volumetric clouds and temporal antialiasing. Tune exposure and grading at dawn, noon, golden hour and night. | Drive from sunlight through an alley, watch for ghosting, and keep reduced motion available. |
 | Sea | Couple wind-driven surface motion with hull response, spray and shore-specific breaking waves. | Compare sheltered berths with offshore water and check transitions at the beach. |
 | Streaming and rollout | Budget texture memory, compressed assets and levels of detail before extending authored blocks across Imperia. | Replay the same drive on desktop and a physical phone, recording frame intervals, uploads, loading and memory after returning to the start. |

@@ -1,3 +1,4 @@
+import {gustGLSL} from './mediterranean'
 import * as T from 'three'
 import {seabirds} from './seabirds'
 import {aircraft} from './aircraft'
@@ -55,9 +56,12 @@ export function palmRows(scene:T.Scene,wood:T.MeshStandardMaterial,elevation:(x:
   const breeze={value:0}
   const bend=(s:T.WebGLProgramParametersWithUniforms)=>{
     s.uniforms.swayTime=breeze
-    s.vertexShader='uniform float swayTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    s.vertexShader=gustGLSL+'uniform float swayTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      transformed.y+=uv.x*uv.x*.089*sin(swayTime*1.6+modelMatrix[3].x*4.2+uv.x*2.+instanceMatrix[0].x*9.);
+      float gust=seaBreeze(modelMatrix[3].xz,swayTime);
+      float tip=sin(swayTime*3.1+modelMatrix[3].x+uv.x*4.+instanceMatrix[0].x*9.);
+      transformed.y+=uv.x*uv.x*(.15*gust+.062*tip);
+      transformed.x+=.085*uv.x*gust+.043*uv.y*tip;
     `)
   }
   depth.onBeforeCompile=bend

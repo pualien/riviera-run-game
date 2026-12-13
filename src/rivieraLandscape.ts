@@ -1,27 +1,34 @@
 import * as T from 'three'
 import {paint} from './surfaces'
 import {bounds,imperia,tileKey} from './imperia'
-
-function randomSequence(seed:number){
-  return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-}
+import {canopy,stem,gustGLSL,randomSequence,type Species} from './mediterranean'
 
 // A branched spray, with the darker, older leaves close to the stem.
 // The cutout follows the individual leaves, including in the shadow pass.
-function spray(){
+function spray(species:Species){
   const rand=randomSequence(8311)
   return paint(512,512,g=>{
+    const bracts:number[][]=[]
+    g.translate(56,44);g.scale(.78,.91)
     g.lineCap='round'
     function grow(x:number,y:number,angle:number,length:number,depth:number){
       const u=x+Math.sin(angle)*length,v=y-Math.cos(angle)*length
       g.strokeStyle=depth>2?'#564737':'#5e593c';g.lineWidth=.9+depth**2*.44
       g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke()
       if(depth===0){
-        for(let i=0;i<18;i++){
-          const a=angle+(rand()-.5)*3.1,r=rand()*32
-          g.fillStyle='hsl('+(65+rand()*29)+' 27% '+(20+rand()*23+(480-y)*.022)+'%)'
-          g.beginPath();g.ellipse(u+Math.sin(a)*r,v-Math.cos(a)*r,3+rand()*3,8+rand()*9,a,0,Math.PI*2);g.fill()
+        const pine=species==='pine',olive=species==='olive',flower=species==='flowers'
+        const count=pine?35:olive?15:16
+        for(let i=0;i<count;i++){
+          const a=angle+(rand()-.5)*(pine?2.45:3.1),r=rand()*(pine?22:32)
+          const light=18+rand()*24+(480-y)*.023
+          g.fillStyle=pine?`hsl(${83+rand()*27} 37% ${light*.79}%)`:
+            olive?`hsl(${74+rand()*33} 19% ${light+rand()*11}%)`:
+            `hsl(${65+rand()*29} 36% ${light}%)`
+          const w=pine?1.6:olive?3.2:5.7
+          const length=pine?19+rand()*14:olive?13+rand()*8:9+rand()*8
+          g.beginPath();g.ellipse(u+Math.sin(a)*r,v-Math.cos(a)*r,w,length,a,0,Math.PI*2);g.fill()
         }
+        if(flower&&rand()<.36)bracts.push([u,v,angle])
         return
       }
       for(let j=-1;j<=1;j++){
@@ -30,88 +37,113 @@ function spray(){
       }
     }
     for(const a of [-.35,.03,.43])grow(256,510,a,134,4)
+    for(const [u,v,angle] of bracts){
+      for(let petal=0;petal<3;petal++){
+        const a=angle+petal*2.094
+        g.fillStyle=['#b41759','#ff4796','#eb1966'][petal]
+        g.beginPath();g.ellipse(u+Math.sin(a)*13,v-Math.cos(a)*13,12,19,a,0,Math.PI*2);g.fill()
+      }
+      g.fillStyle='#ffdbab';g.beginPath();g.arc(u,v,3,0,Math.PI*2);g.fill()
+    }
+    // Taper stray leaf tips instead of exposing a straight cutout border.
+    g.resetTransform()
+    g.globalCompositeOperation='destination-in'
+    for(const strip of [g.createLinearGradient(0,0,512,0),g.createLinearGradient(0,0,0,512)]){
+      strip.addColorStop(0,'transparent');strip.addColorStop(.075,'black')
+      strip.addColorStop(.925,'black');strip.addColorStop(1,'transparent')
+      g.fillStyle=strip;g.fillRect(0,0,512,512)
+    }
   })
 }
 
-// The same geometry serves olives, potted trees and the island at Piazza Dante.
-// Each canopy consists of intersecting sprays with normals pointing outwards.
-function crown(count:number,cypress=false){
-  const pos:number[]=[],normals:number[]=[],uv:number[]=[],indices:number[]=[],colors:number[]=[]
-  const rand=randomSequence(1041)
-  for(let i=0;i<count;i++){
-    const a=2.39996*i,r=.18+rand()*.52,h=rand()*1.04
-    // Uneven lobes leave gaps between sunlit branch tips.
-    const lobe=.18*Math.sin(a*3.1)+.14*Math.sin(a*5.+.8)
-    const reach=cypress?r*(1.-.72*h):r*(1.17+lobe)
-    const base=new T.Vector3(reach*Math.cos(a),cypress?5.8*h:h+lobe,reach*Math.sin(a))
-    const y=new T.Vector3(Math.cos(a)*.67,.66+rand()*.69,Math.sin(a)*.67).normalize()
-    const x=new T.Vector3(-Math.sin(a),0,Math.cos(a)).applyAxisAngle(y,(rand()-.5)*1.8)
-    const w=(1.28+rand()*.48)*(cypress?1.-.66*h:.89+lobe*.37)
-    for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
-      const p=base.clone().addScaledVector(x,(u-.5)*w).addScaledVector(y,v*(cypress?1.95:w))
-      const normal=new T.Vector3(p.x,p.y-.46,p.z).normalize()
-      pos.push(p.x,p.y,p.z);normals.push(normal.x,normal.y,normal.z);uv.push(u,v)
-      const lum=.45+p.y*(cypress?.064:.34)
-      colors.push(lum,lum,lum*.92)
-    }
-    const j=i*4
-    indices.push(j,j+1,j+2,j,j+2,j+3)
-  }
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
-  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  geo.setIndex(indices)
-  return geo
-}
-
-export type Plant=[number,number,number,number,number]
+export type Plant=[number,number,number,number,number,Species?]
 export function greenery(wood:T.MeshStandardMaterial,clock:{value:number}){
-  const full=crown(30),spire=crown(140,true),bark=new T.CylinderGeometry(.065,.154,1,7)
-  const leaves=new T.MeshStandardMaterial({map:spray(),side:T.DoubleSide,alphaTest:.32,vertexColors:true,roughness:.89})
-  const depth=new T.MeshDepthMaterial({map:leaves.map,alphaTest:.32,depthPacking:T.RGBADepthPacking,side:T.DoubleSide})
-  function wind(s:T.WebGLProgramParametersWithUniforms){
-    s.uniforms.breezeTime=clock
-    s.vertexShader='uniform float breezeTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      vec2 site=instanceMatrix[3].xz;
-      float gust=sin(dot(site,vec2(.17,.089))+breezeTime*1.25);
-      float flutter=sin(dot(position,vec3(3.7,1.1,2.1))+breezeTime*3.1+site.x);
-      transformed.xz+=vec2(.037,.016)*smoothstep(.15,2.,position.y)*(gust+.36*flutter);`)
+  const focus={value:new T.Vector2()}
+  const distantStem=new T.CylinderGeometry(.076,.147,1,6)
+  const batches=new Set<(x:number,z:number)=>void>()
+  const variants=new Map<Species,ReturnType<typeof variant>>()
+  function variant(species:Species){
+    const full=canopy(species,true),far=canopy(species,false),bark=stem(species)
+    const leaves=new T.MeshStandardMaterial({map:spray(species),side:T.DoubleSide,alphaTest:.29,vertexColors:true,roughness:.89})
+    const depth=new T.MeshDepthMaterial({map:leaves.map,alphaTest:.29,depthPacking:T.RGBADepthPacking,side:T.DoubleSide})
+    function wind(s:T.WebGLProgramParametersWithUniforms){
+      s.uniforms.breezeTime=clock
+      s.uniforms.plantFocus=focus
+      s.vertexShader=gustGLSL+'attribute vec4 anchor;uniform vec2 plantFocus;uniform float breezeTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec2 site=instanceMatrix[3].xz;
+        float gust=seaBreeze(site,breezeTime);
+        float lod=anchor.w*smoothstep(36.,68.,distance(site,plantFocus));
+        transformed=mix(transformed,anchor.xyz,lod);
+        float flutter=sin(dot(position,vec3(3.7,1.1,2.1))+breezeTime*3.1+site.x);
+        transformed.xz+=vec2(.059,.026)*uv.y*(gust+.36*flutter)*(1.-lod);`)
+    }
+    depth.onBeforeCompile=wind
+    // Give both sides of each spray the same softly lit canopy normal.
+    leaves.onBeforeCompile=s=>{
+      wind(s)
+      s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
+        #include <normal_fragment_begin>
+        normal*=faceDirection;`).replace('#include <opaque_fragment>',`
+        #if NUM_DIR_LIGHTS > 0
+          float through=pow(max(0.,dot(-normalize(vViewPosition),directionalLights[0].direction)),3.);
+          outgoingLight+=diffuseColor.rgb*directionalLights[0].color*vec3(.12,.17,.06)*through;
+        #endif
+        #include <opaque_fragment>`)
+    }
+    return {full,far,leaves,depth,bark}
   }
-  depth.onBeforeCompile=wind
-  // Give both sides of each spray the same softly lit canopy normal.
-  leaves.onBeforeCompile=s=>{
-    wind(s)
-    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
-      #include <normal_fragment_begin>
-      normal*=faceDirection;`).replace('#include <opaque_fragment>',`
-      #if NUM_DIR_LIGHTS > 0
-        float through=pow(max(0.,dot(-normalize(vViewPosition),directionalLights[0].direction)),3.);
-        outgoingLight+=diffuseColor.rgb*directionalLights[0].color*vec3(.12,.17,.06)*through;
-      #endif
-      #include <opaque_fragment>`)
+  function plant(parent:T.Object3D,plants:Plant[],fallback:Species='olive'){
+    const groups=new Map<Species,Plant[]>()
+    for(const row of plants){
+      const species=row[5]??(row[3]<.4?'shrub':fallback)
+      if(!groups.has(species))groups.set(species,[])
+      groups.get(species)!.push(row)
+    }
+    for(const [species,rows] of groups){
+      if(!variants.has(species))variants.set(species,variant(species))
+      const {bark,leaves,depth,full,far}=variants.get(species)!
+      const pine=species==='pine',spire=species==='cypress',flower=species==='flowers'
+      const trunks=new T.InstancedMesh(bark,wood,rows.length)
+      const crowns=new T.InstancedMesh(far,leaves,rows.length)
+      const o=new T.Object3D()
+      rows.forEach(([x,y,z,h,w],i)=>{
+        const r=Math.sin(x*87+z*13)
+        if(pine){h*=2.02;w*=1.24}
+        o.rotation.set(0,x*13,0)
+        o.position.set(x,y+h/2-.06,z)
+        o.scale.set(w,h+.2,w)
+        o.updateMatrix();trunks.setMatrixAt(i,o.matrix)
+        o.position.set(x,y+h*(pine?.93:.78),z)
+        o.scale.set(w,spire?1+.13*r:w*(flower?1.16:.83+.18*r),spire?w:w*(.92+.19*r))
+        o.rotation.set((spire?.012:.07)*r,x*13,(spire?.016:.12)*r)
+        o.updateMatrix()
+        crowns.setMatrixAt(i,o.matrix)
+        crowns.setColorAt(i,spire?new T.Color(.48,.74+r*.1,.57):new T.Color(.85+r*.16,.91+r*.12,.91+r*.23))
+      })
+      // Use full bounds for culling both variants, including in the shadow pass.
+      crowns.geometry=full;crowns.computeBoundingSphere();crowns.boundingSphere!.radius+=.4
+      const select=(x:number,z:number)=>{
+        const near=rows.some(([a,,b])=>(x-a)**2+(z-b)**2<72*72)
+        crowns.geometry=near?full:far
+        trunks.geometry=near||spire||flower?bark:distantStem
+      }
+      batches.add(select)
+      crowns.addEventListener('dispose',()=>batches.delete(select))
+      crowns.customDepthMaterial=depth
+      crowns.castShadow=crowns.receiveShadow=trunks.castShadow=trunks.receiveShadow=true
+      parent.add(trunks,crowns)
+    }
   }
-  return (parent:T.Object3D,plants:Plant[],cypress=false)=>{
-    if(!plants.length)return
-    const trunks=new T.InstancedMesh(bark,wood,plants.length)
-    const crowns=new T.InstancedMesh(cypress?spire:full,leaves,plants.length)
-    const o=new T.Object3D()
-    plants.forEach(([x,y,z,h,w],i)=>{
-      const r=Math.sin(x*87+z*13)
-      trunks.setMatrixAt(i,new T.Matrix4().makeScale(w,h+.2,w).setPosition(x,y+h/2-.06,z))
-      o.position.set(x,y+h*.78,z)
-      o.scale.set(w,cypress?1+.13*r:w*(.88+.21*r),cypress?w:w*(.92+.19*r))
-      o.rotation.set((cypress?.012:.07)*r,x*13,(cypress?.016:.16)*r)
-      o.updateMatrix()
-      crowns.setMatrixAt(i,o.matrix)
-      crowns.setColorAt(i,cypress?new T.Color(.48,.74+r*.1,.57):new T.Color(.85+r*.16,.91+r*.12,.91+r*.23))
-    })
-    crowns.customDepthMaterial=depth
-    crowns.castShadow=crowns.receiveShadow=trunks.castShadow=trunks.receiveShadow=true
-    parent.add(trunks,crowns)
-  }
+  return {plant,update(x:number,z:number){
+    focus.value.set(x,z)
+    for(const select of batches)select(x,z)
+  },dispose(){
+    batches.clear();distantStem.dispose()
+    for(const {full,far,bark,leaves,depth} of variants.values()){
+      full.dispose();far.dispose();bark.dispose();leaves.map!.dispose();leaves.dispose();depth.dispose()
+    }
+  }}
 }
 
 // Group distant silhouettes into 768 m squares. Each proxy is inscribed in
@@ -205,8 +237,10 @@ export function hipRoof(points:T.Vector2[],eave:number,vertices:number[]){
 }
 
 // A single atlas for wind-bent grass, seed heads and the darker base of each clump.
-export function vergePlants(){
+export function vergePlants(clock:{value:number}){
   const rand=randomSequence(6817)
+  const patches=new Set<T.InstancedMesh>()
+  const focus={value:new T.Vector2()}
   const map=paint(512,256,g=>{
     for(let i=0;i<860;i++){
       const x=24+464*rand(),base=257-rand()*26
@@ -224,7 +258,16 @@ export function vergePlants(){
   })
   const mat=new T.MeshStandardMaterial({map,alphaTest:.39,side:T.DoubleSide,roughness:.98})
   mat.onBeforeCompile=s=>{
-    s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>',`
+    s.uniforms.grassTime=clock
+    s.uniforms.grassFocus=focus
+    s.vertexShader=gustGLSL+'uniform vec2 grassFocus;uniform float grassTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vec2 site=instanceMatrix[3].xz;
+      float gust=seaBreeze(site,grassTime);
+      float tip=sin(grassTime*3.4+site.x+site.y*.67+position.x*5.);
+      transformed.x+=uv.y*uv.y*(.072*gust+.026*tip);
+      transformed.y-=uv.y*.062*abs(gust);
+      transformed.y=mix(transformed.y,-.13,smoothstep(56.,93.,distance(site,grassFocus)));`).replace('#include <beginnormal_vertex>',`
       #include <beginnormal_vertex>
       objectNormal=vec3(0.,1.,.15);`)
     s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
@@ -236,8 +279,8 @@ export function vergePlants(){
       #endif
       #include <opaque_fragment>`)
   }
-  const geo=new T.PlaneGeometry(1,1).translate(0,.37,0)
-  return (parent:T.Object3D,plants:Plant[])=>{
+  const geo=new T.PlaneGeometry(1,1,1,2).translate(0,.37,0)
+  function add(parent:T.Object3D,plants:Plant[]){
     if(!plants.length)return
     const mesh=new T.InstancedMesh(geo,mat,plants.length*2),o=new T.Object3D()
     plants.forEach(([x,y,z,h,w],i)=>{
@@ -249,6 +292,16 @@ export function vergePlants(){
       }
     })
     mesh.receiveShadow=true
+    mesh.computeBoundingSphere()
+    patches.add(mesh)
+    mesh.addEventListener('dispose',()=>patches.delete(mesh))
     parent.add(mesh)
   }
+  return {add,update(x:number,z:number){
+    focus.value.set(x,z)
+    for(const mesh of patches){
+      const {center,radius}=mesh.boundingSphere!
+      mesh.visible=(center.x-x)**2+(center.z-z)**2<(radius+94)**2
+    }
+  },dispose(){patches.clear();geo.dispose();map.dispose();mat.dispose()}}
 }
