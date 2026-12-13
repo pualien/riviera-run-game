@@ -142,7 +142,7 @@ export const mapBody='<div class="imp-map"><canvas aria-label="Imperia, north up
   '<div class="imp-pick"><strong aria-live="polite"></strong><div class="options">'+btn('set','Route here')+btn('go','Travel here')+'</div></div>'+
   '<input type="search" aria-label="Find a street or village" placeholder="Street or village" maxlength="70"><div class="imp-results options"></div>'+
   '<p>Tap the map or search. Travel moves you and the car to a nearby road. Routes are for play only.</p>'+
-  '<p class="imp-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="/imperia.bin" download>ODbL data</a> · <a href="/imperia-credits.txt" target="_blank" rel="noopener">Photos &amp; terrain</a></p>'
+  '<p class="imp-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="./imperia.bin" download>ODbL data</a> · <a href="./imperia-credits.txt" target="_blank" rel="noopener">Photos &amp; terrain</a></p>'
 export function mapEvents(menu:HTMLElement,v:Visit,done:(to:Stop,go:boolean)=>void){
   const canvas=menu.querySelector('canvas')!,field=menu.querySelector('input')!,title=menu.querySelector('strong')!
   const results=menu.querySelector<HTMLElement>('.imp-results')!

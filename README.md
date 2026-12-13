@@ -1,5 +1,7 @@
 # Riviera Run | Open-world driving and harbor life
 
+**[Play Riviera Run online](https://pualien.github.io/riviera-run-game/)**
+
 **[Play M9 locally](http://127.0.0.1:4179/)** · [Download Last Ferry 0.9.0](releases/last-ferry-m9-0.9.0.zip) · [M9 results and open checks](docs/m9/README.md) · [Compare M8 and M9](docs/m9/compare.html)
 
 The [current workspace preview](http://127.0.0.1:4173/) includes [Imperia free roam](docs/imperia.md) and the Bar Sole lunch order. Saves stay with the address where you played.

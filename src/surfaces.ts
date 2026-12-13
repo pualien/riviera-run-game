@@ -18,7 +18,7 @@ export function paint(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>void)
 // All dimensions in metres. Only base colour gets an sRGB transfer function.
 // The normal and roughness share a losslessly encoded, mipmapped RGB texture.
 export async function scan(loader:T.TextureLoader,name:string){
-  const [map,normalMap]=await Promise.all(['','-nr'].map(suffix=>loader.loadAsync('/materials/'+name+suffix+'.webp')))
+  const [map,normalMap]=await Promise.all(['','-nr'].map(suffix=>loader.loadAsync('./materials/'+name+suffix+'.webp')))
   map.colorSpace=T.SRGBColorSpace
   for(const tex of [map,normalMap]){
     tex.wrapS=tex.wrapT=T.RepeatWrapping
@@ -67,7 +67,7 @@ function masonry(textures:Awaited<ReturnType<typeof scan>>,metres:number){
 export async function surfaces(){
   const loader=new T.TextureLoader()
   const [plaster,tar,pavers,blocks,bark,clouds]=await Promise.all([
-    scan(loader,'render'),scan(loader,'road'),scan(loader,'walk'),scan(loader,'stone'),scan(loader,'bark'),loader.loadAsync('/materials/sky.webp')
+    scan(loader,'render'),scan(loader,'road'),scan(loader,'walk'),scan(loader,'stone'),scan(loader,'bark'),loader.loadAsync('./materials/sky.webp')
   ])
   clouds.colorSpace=T.SRGBColorSpace
   clouds.wrapS=T.RepeatWrapping

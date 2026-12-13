@@ -1,9 +1,11 @@
 // pack is embedded by pack.mjs. Its digest covers the sorted files and the worker.
-const prefix = 'last-ferry-'
+const base = new URL(self.registration.scope).pathname
+const prefix = base === '/' ? 'last-ferry-' : 'riviera-run:' + base + ':'
+for (const file of pack.files) file.url = base + file.url.slice(1)
 const name = prefix + pack.id
 async function notify(status, remaining = pack.bytes, detail = '') {
   const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-  for (const tab of tabs) tab.postMessage({ type: 'district', status, remaining, detail, bytes: pack.bytes, id: pack.id })
+  for (const tab of tabs) if (tab.url.startsWith(self.registration.scope)) tab.postMessage({ type: 'district', status, remaining, detail, bytes: pack.bytes, id: pack.id })
 }
 
 async function matches(response, file) {
@@ -77,12 +79,12 @@ self.addEventListener('message', event => {
   })().catch(failure))
 })
 
-const recovery = '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Riviera Run</title><body style="background:#0a2737;color:#fff4db;font:18px system-ui;margin:12%"><h1>Riviera Run</h1><p>The district download is incomplete or damaged. Reconnect and retry to restore offline play. If the problem continues, free space and close all game windows before reopening. Your saved game is stored separately.</p><a style="color:#ffbc50;padding:12px 0;display:inline-block" href="/">Retry</a></body>'
+const recovery = '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Riviera Run</title><body style="background:#0a2737;color:#fff4db;font:18px system-ui;margin:12%"><h1>Riviera Run</h1><p>The district download is incomplete or damaged. Reconnect and retry to restore offline play. If the problem continues, free space and close all game windows before reopening. Your saved game is stored separately.</p><a style="color:#ffbc50;padding:12px 0;display:inline-block" href="./">Retry</a></body>'
 self.addEventListener('fetch', event => {
   const request = event.request
   const url = new URL(request.url)
   if (url.origin !== location.origin || request.method !== 'GET') return
-  const path = url.pathname === '/' ? '/index.html' : url.pathname
+  const path = url.pathname === base ? base + 'index.html' : url.pathname
   if (!pack.files.some(file => file.url === path)) return
   event.respondWith((async () => {
     if (request.mode === 'navigate') {
@@ -91,7 +93,7 @@ self.addEventListener('fetch', event => {
       try {
         const cache = await caches.open(name)
         const gaps = await missing(cache)
-        if (gaps.length && gaps.every(file => file.url.startsWith('/assets/cove-'))) {
+        if (gaps.length && gaps.every(file => file.url.startsWith(base + 'assets/cove-'))) {
           try {
             await download(cache, gaps)
             await notify('ready', 0)
@@ -115,7 +117,7 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(name)
     const cached = await cache.match(path)
     if (cached) return cached
-    if(path.startsWith('/assets/cove-')){
+    if(path.startsWith(base + 'assets/cove-')){
       const file=pack.files.find(f=>f.url===path)
       try{
         const res=await fetch(request)

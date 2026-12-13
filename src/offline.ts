@@ -43,7 +43,7 @@ export class Offline {
         this.message = 'Checking district download…'
         this.change()
       }
-      this.registration = await sw.getRegistration() ?? await sw.register('/sw.js', { updateViaCache:'none' })
+      this.registration = await sw.register('./sw.js', { updateViaCache:'none' })
       if (this.registration.active) {
         this.registration.active.postMessage({ action:retry ? 'repair' : 'verify' })
         if (navigator.onLine && !this.registration.installing) await this.registration.update()

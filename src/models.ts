@@ -513,10 +513,10 @@ export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:
 export async function loadModels(){
   const loader=new GLTFLoader()
   const props:Prop[]=['case','board','mooring','handcart']
-  const load=(id:string)=>loader.loadAsync('/models/'+id+'.glb')
+  const load=(id:string)=>loader.loadAsync('./models/'+id+'.glb')
   const textures=new T.TextureLoader()
   const [van,courier,sign,models,steel,fabric,linenNR]=await Promise.all([
-    load('van'),load('courier'),load('quay'),Promise.all(props.map(load)),scan(textures,'steel'),textures.loadAsync('/models/linen.webp'),textures.loadAsync('/models/linen-nr.webp')
+    load('van'),load('courier'),load('quay'),Promise.all(props.map(load)),scan(textures,'steel'),textures.loadAsync('./models/linen.webp'),textures.loadAsync('./models/linen-nr.webp')
   ])
   const jacket=part(courier.scene,'Jacket') as T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>
   fabric.colorSpace=T.SRGBColorSpace

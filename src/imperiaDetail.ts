@@ -8,7 +8,7 @@ export async function prepareDetails(){
   const loader=new GLTFLoader()
   await Promise.all(['rock_07','planter_pot_clay'].map(async name=>{
     if(assets.has(name))return
-    const model=await loader.loadAsync('/materials/scans/'+name+'.gltf')
+    const model=await loader.loadAsync('./materials/scans/'+name+'.gltf')
     assets.set(name,model.scene.children[0] as T.Mesh)
   }))
 }

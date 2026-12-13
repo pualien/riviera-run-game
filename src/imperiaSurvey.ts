@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 async function field(file:string,width:number,height:number,packed=false,channels:2|4=4){
-  const r=await fetch('/materials/imperia-'+file+'.bin')
+  const r=await fetch('./materials/imperia-'+file+'.bin')
   if(!r.ok||!r.body)throw Error('Missing Imperia '+file)
   const data=new Uint8Array(await (packed?new Response(r.body.pipeThrough(new DecompressionStream('gzip'))):r).arrayBuffer())
   if(data.length!==width*height*channels)throw Error('Invalid Imperia '+file)
@@ -20,8 +20,8 @@ export async function prepareSurvey(){
   if(survey)return
   const [satellite,shore,streets,stereo,coastHouse]=await Promise.all([
     field('sentinel',1024,1024),field('shore',4096,2048,true,2),field('streets',1024,1024,true),
-    fetch('/materials/maurizio-survey.json').then(r=>r.json()),
-    fetch('/materials/colombo.json').then(r=>r.json())
+    fetch('./materials/maurizio-survey.json').then(r=>r.json()),
+    fetch('./materials/colombo.json').then(r=>r.json())
   ])
   colomboHeight=coastHouse.height
   cathedral=stereo

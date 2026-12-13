@@ -5,7 +5,7 @@ import {grid} from './bake-grid'
 // field shades the pavement, the room shells and moving skinned characters.
 export async function indirect(){
   const [x,y,z]=grid.size,n=x*y*z
-  const response=await fetch('/materials/fork.bin')
+  const response=await fetch('./materials/fork.bin')
   if(!response.ok||!response.body)throw Error('Missing intersection lighting')
   const stream=response.body.pipeThrough(new DecompressionStream('gzip'))
   const planes=new Uint8Array(await new Response(stream).arrayBuffer())

@@ -202,7 +202,7 @@ export let imperia:Imperia
 let loading:Promise<void>|undefined
 export function loadImperia(){
   return loading??=(async()=>{
-    const r=await fetch('/imperia.bin')
+    const r=await fetch('./imperia.bin')
     if(!r.ok||!r.body)throw Error('Missing district')
     const data=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json()
     const [layer]=await Promise.all([streetMap(),preparePhotos(),prepareDetails(),prepareSurvey()])

@@ -44,7 +44,7 @@ export function attachStreets(city:Imperia,layer:MapLayer){
 }
 
 export async function streetMap(){
-  const r=await fetch('/materials/street-map.bin')
+  const r=await fetch('./materials/street-map.bin')
   if(!r.ok||!r.body)throw Error('Missing street layer')
   return await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json() as MapLayer
 }

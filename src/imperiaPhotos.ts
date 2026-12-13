@@ -6,7 +6,7 @@ const sources=new Map<string,T.Texture>()
 export async function preparePhotos(){
   await Promise.all(['oneglia','maurizio','dante','oneglia-port','hills','beach','coppi','shutter','colombo','calata','setts','setts-normal','enamel','rubber'].map(async name=>{
     if(sources.has(name))return
-    const map:T.Texture<HTMLImageElement|HTMLCanvasElement>=await new T.TextureLoader().loadAsync('/materials/'+name+'.jpg')
+    const map:T.Texture<HTMLImageElement|HTMLCanvasElement>=await new T.TextureLoader().loadAsync('./materials/'+name+'.jpg')
     if(name==='calata'){
       // Upload only the two sampled floors. Keep control points in the
       // reference frame used by the other photos.
