@@ -6,6 +6,14 @@ Drive the Lampo from Borgo Marina or stop and press **E** to walk. Press **M** o
 
 Imperia is the only playable map. Pause to save locally. Continue restores your position in the same browser and profile. Older profiles with no Imperia visit start at the marina.
 
+## Vehicles
+
+Open **Pause → Vehicles** to choose from 24 vehicles or return to the original Lampo. Switching clears the current route. Use **W/S** to accelerate and brake, **A/D** to steer, or the on-screen controls. Stop and press **E** to leave a car, motorbike or bicycle.
+
+Boats launch off Borgo Marina. Planes start in flight and keep moving, while helicopters can hover. Aircraft follow the terrain automatically. Press **E** or tap **Back to road** to return to the Lampo on a nearby road. Map travel also returns boats and aircraft to the road.
+
+With the production preview running, use `node tests/fleet.mjs` to check vehicle selection, movement, steering, save restoration and the touch menu in Chrome.
+
 ## Ultra graphics
 
 On a high-end desktop, enable **Settings → Performance → Ultra graphics** or launch with `?quality=ultra`. The checkbox saves your preference locally. Adaptive rendering remains the default. Touch-only devices, `?low=1` and browsers without floating-point render targets or 4096-pixel texture support skip Ultra.

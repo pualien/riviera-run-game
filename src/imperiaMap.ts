@@ -1,3 +1,4 @@
+import {selected} from './fleet'
 import {walks} from './landmarkStops'
 import {roadFinish} from './streetSurvey'
 import {sights,imperia,person,type Visit,type XY,type Stop,type District,type Tile} from './imperia'
@@ -87,6 +88,8 @@ let cached:{goal:XY,from:XY,path:XY[]}|undefined
 export function traceVisit(v:Visit){
   const p=person(v)
   if(!v.goal)return []
+  const f=selected(v)
+  if(f?.air||f?.boat)return [p,v.goal]
   if(!cached||cached.goal!==v.goal||distance(p,cached.from)>12)
     cached={goal:v.goal,from:{...p},path:imperia.route(p,v.goal)}
   return cached.path

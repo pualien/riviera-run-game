@@ -1,3 +1,5 @@
+import {categories,fleet,selected} from './fleet'
+import {switchVehicle} from './imperia'
 import {imperia,travel,person} from './imperia'
 import {mapBody,mapEvents,renderMap,traceVisit} from './imperiaMap'
 import {stations} from './radio'
@@ -211,9 +213,9 @@ export class UI {
       case 'pause':
         if(s.imperia?.active){
           const v=s.imperia
-          body=heading('Imperia')+'<div class="record">Free roam · '+(v.driving?'Lampo':'On foot')+'</div>'+
+          body=heading('Imperia')+'<div class="record">Free roam · '+(v.driving?(selected(v)?.name??'Lampo'):'On foot')+'</div>'+
             '<div class="options">'+button('resume','Resume','resume','primary')+button('im-map','Map','compass')+
-            button('tune','Radio')+button('save','Save now','save')+button('recover','Back to road','recover')+
+            button('im-fleet','Vehicles')+button('tune','Radio')+button('save','Save now','save')+button('recover','Back to road','recover')+
             button('controls','Controls','controls')+button('settings','Settings','settings')+
             button('offline','Offline play','offline')+'</div>'+this.ledger()
         }
@@ -233,7 +235,7 @@ export class UI {
         break
       case 'controls':
         body = `${heading('Controls')}${this.setting('guide','Route guidance')}
-          <p>Press M or tap Map to find a street or landmark. Set a route or travel there with the Lampo. Stop before stepping out.</p>
+          <p>Press M or tap Map to find a street or landmark. Set a route or travel there by road. Stop before stepping out.</p>
           <dl>${[
             ['Move · steer','WASD / arrows or pad'],['Run','Shift or pad edge'],
             ['Accelerate','W / ↑ or Drive'],['Brake','S / ↓ or Brake'],['Firm brake','Space'],
@@ -277,7 +279,22 @@ export class UI {
     }
     const v=s.imperia
     if(!v?.active)return
-    if(key==='clear'){delete v.goal;play()}
+    if(key==='fleet'){
+      const cards=categories.map(category=>{
+        const url=new URL(`../assets/vehicles/${category.toLowerCase()}.png`,import.meta.url)
+        return '<h3>'+category+'</h3><div class="fleet">'+fleet.filter(f=>f.category===category).map(f=>
+          `<button data-action="im-ride-${f.id}" aria-pressed="${v.vehicle===f.id}">
+            <span><img loading="lazy" src="${url}" alt="" style="transform:translate(${-50*(f.slot%2)}%,${f.slot<2?0:-50}%)"></span>${f.name}</button>`
+        ).join('')+'</div>'
+      }).join('')
+      this.activity({title:'Vehicles',body:'<p>Choose to switch and clear your route. Boats launch off Borgo Marina. Aircraft hold altitude automatically. Use Back to road to return.</p>'+button('im-ride-lampo','Original Lampo')+cards})
+    }else if(key.startsWith('ride-')){
+      const f=fleet.find(item=>item.id===key.slice(5))
+      switchVehicle(v,f)
+      this.input.recenter()
+      play()
+      this.post((f?.name??'Lampo')+(f?.air?' · Steer and adjust speed':f?.boat?' · Stay in open water':''),3)
+    }else if(key==='clear'){delete v.goal;play()}
     else if(key==='map'){
       this.activity({title:'Imperia',body:(v.goal?button('im-clear','Clear route'):'')+mapBody})
       mapEvents(this.menu,v,(stop,go)=>{
@@ -293,7 +310,7 @@ export class UI {
   private activate(action:string) {
     if(action.startsWith('im-')){this.openImperia(action.slice(3));return}
     if(action==='tune'){
-      this.activity({title:'Coast radio',body:'<p>Listen while driving the Lampo.</p>'+
+      this.activity({title:'Coast radio',body:'<p>Listen on the move.</p>'+
         stations.map((name,i)=>'<button data-action="station-'+i+'" aria-pressed="'+(i===this.settings.station)+'">'+
           (i===this.settings.station?'✓ ':'')+name+['',' · Harbor swing',' · Synth pop'][i]+'</button>').join('')+
         this.setting('music','Radio volume')+this.setting('muted','Mute all sound')+button('resume','Resume')})
@@ -425,9 +442,10 @@ export class UI {
       this.root.classList.toggle('driving',v.driving)
     }
     renderMap(get('im-map').querySelector('canvas')!,v)
-    text(get('objective'),imperia.street(p,false,!v.driving).name||'Imperia')
+    const f=selected(v)
+    text(get('objective'),f?.boat?'Ligurian Sea':f?.air?'Above Imperia':imperia.street(p,false,!v.driving).name||'Imperia')
     text(get('detail'),goal?goal.name+' · '+Math.round(distance(p,goal))+' m':
-      (v.driving?'Lampo':'On foot · Car '+Math.round(distance(p,v.car))+' m')+' · © OpenStreetMap')
+      (v.driving?(selected(v)?.name??'Lampo'):'On foot · '+(selected(v)?.name??'Car')+' '+Math.round(distance(p,v.car))+' m')+' · © OpenStreetMap')
     text(get('direction'),goal&&!traceVisit(v).length?'No road route · Map to travel':
       this.settings.guide&&!goal?'Open Map to choose a destination':'')
     text(get('kmh'),String(Math.round(Math.abs(v.car.speed)*3.6)))

@@ -1,3 +1,4 @@
+import {selected,type Vehicle} from './fleet'
 import {walks,galleryDistance} from './landmarkStops'
 import {attachStreets,streetMap} from './streetSurvey'
 import {seawall} from './colomboRoad'
@@ -11,7 +12,7 @@ import type {Input} from './types'
 export type XY={x:number,z:number}
 export type Stop=XY&{name:string}
 type Body=XY&{speed:number,heading:number}
-export type Visit={delivery?:number,deliverySpeed?:number,active:boolean,tick:number,car:Body,foot:Body,driving:boolean,travel:number,steer:number,goal?:Stop}
+export type Visit={vehicle?:string,delivery?:number,deliverySpeed?:number,active:boolean,tick:number,car:Body,foot:Body,driving:boolean,travel:number,steer:number,goal?:Stop}
 type Street=[number,number,string,number,number[]]
 type Building=[number,number,number[],string]
 type Land=[string,number[]]
@@ -229,6 +230,8 @@ export function loadImperia(){
   })().catch(e=>{loading=undefined;throw e})
 }
 export function travel(v:Visit,stop:XY & {name?:string}){
+  const f=selected(v)
+  if(f?.air||f?.boat)delete v.vehicle
   const {x,z,heading}=imperia.street(stop,true)
   // Face the cathedral on arrival at the west side of the piazza.
   const facing=distance(stop,sights[2])<1&&heading<0?heading+Math.PI:heading
@@ -243,12 +246,52 @@ export function travel(v:Visit,stop:XY & {name?:string}){
     }
   }
 }
+export function switchVehicle(v:Visit,f?:Vehicle){
+  const old=selected(v)
+  if(f?.boat){
+    v.car={x:1050,z:2860,heading:1.04,speed:0}
+  }else if(f?.air){
+    v.car={...person(v),speed:f.category==='Planes'?24:0}
+  }else if(old?.air||old?.boat||!v.driving||old?.bike){
+    travel(v,person(v))
+  }else v.car={...v.car,speed:0}
+  v.vehicle=f?.id
+  v.driving=true
+  v.steer=v.travel=0
+  delete v.goal
+}
 export function visitAction(v:Visit){
-  return v.driving?Math.abs(v.car.speed)<.35?'Exit Lampo':'':distance(v.foot,v.car)<3.4?'Drive Lampo':''
+  const f=selected(v),name=f?.name??'Lampo'
+  if(f?.boat||f?.air)return 'Back to road'
+  return v.driving?Math.abs(v.car.speed)<.35?'Exit '+name:'':distance(v.foot,v.car)<3.4?(f?.bike?'Ride ':'Drive ')+name:''
+}
+function cruise(v:Visit,f:Vehicle,i:Input){
+  const p=v.car,plane=f.category==='Planes',gas=i.forward-i.brake
+  const moving=p.speed!==0
+  const target=plane?(gas>0?f.speed:gas<0||i.hard?15:28):i.hard?0:gas<0?-5:gas*f.speed
+  p.speed=approach(p.speed,target,(i.hard?16:f.boat?5:12)/60)
+  v.steer=approach(v.steer,i.steer,.035)
+  p.heading+=v.steer*(f.boat?clamp(p.speed/5,-1,1):plane?.65:1.25)/60
+  const x=p.x+Math.sin(p.heading)*p.speed/60,z=p.z-Math.cos(p.heading)*p.speed/60
+  const edge=Math.max(Math.abs(x),Math.abs(z))>5050
+  if(edge||f.boat&&(!inside(imperia.sea,x,z)||inside(imperia.data.boundary,x,z))){
+    if(plane)p.heading+=Math.PI
+    else p.speed=0
+    if(!moving)return ''
+    return edge?'Map edge · Turn back':'Shore · Reverse to turn'
+  }
+  p.x=x;p.z=z
+  if(v.goal&&distance(p,v.goal)<35){const msg='Arrived · '+v.goal.name;delete v.goal;return msg}
+  return ''
 }
 export function move(v:Visit,i:Input,press:boolean){
   v.tick++
   const p=person(v),drive=v.driving
+  const f=selected(v)
+  if(f?.air||f?.boat){
+    if(press){travel(v,p);return 'Back on the road'}
+    return cruise(v,f,i)
+  }
   const atPort=local(p)
   if(atPort)advanceService(v)
   const truck=(x:number,z:number)=>atPort&&serviceDistance({x,z},v.delivery!)<.36
@@ -266,7 +309,7 @@ export function move(v:Visit,i:Input,press:boolean){
   }
   const gas=i.forward-i.brake
   if(drive){
-    p.speed=approach(p.speed,i.hard?0:gas<0?-7:gas*30,(i.hard?21:gas*p.speed<0?15:gas?8:3)/60)
+    p.speed=approach(p.speed,i.hard?0:gas<0?(f?.bike?-2:-7):gas*(f?.speed??30),(i.hard?21:gas*p.speed<0?15:gas?(f?.pedal?3:8):f?.pedal?1:3)/60)
     v.steer=approach(v.steer,i.steer*Math.min(.55,Math.atan(25/Math.max(1,p.speed**2))),.044)
     p.heading+=p.speed*Math.tan(v.steer)/155
   }else{
@@ -277,9 +320,9 @@ export function move(v:Visit,i:Input,press:boolean){
   if(!p.speed)return ''
   const ds=p.speed/60,s=Math.sin(p.heading),c=Math.cos(p.heading)
   const x=p.x+s*ds,z=p.z-c*ds
-  const front=drive?Math.sign(ds)*1.75:0
+  const front=drive?Math.sign(ds)*(f?.bike?.9:1.75):0
   const blocked=(xx:number,zz:number)=>truck(xx,zz)||imperia.blocked(xx,zz)||!inside(imperia.data.boundary,xx,zz)
-  if(blocked(x,z)||drive&&atPort&&serviceDistance({x,z},v.delivery!)<1.08||drive&&[-.78,.78].some(k=>blocked(x+s*front+c*k,z-c*front+s*k))||
+  if(blocked(x,z)||drive&&atPort&&serviceDistance({x,z},v.delivery!)<1.08||drive&&(f?.bike?[-.32,.32]:[-.78,.78]).some(k=>blocked(x+s*front+c*k,z-c*front+s*k))||
      !drive&&distance({x,z},v.car)<1.17){
     p.speed=0;return ''
   }

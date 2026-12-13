@@ -1,3 +1,4 @@
+import {selected} from './fleet'
 import {person} from './imperia'
 import {Radio} from './radio'
 import {rain,insideShop,marketOpen} from './life'
@@ -142,7 +143,7 @@ export class Sound {
     const listening=driving||!visit&&s.shore.ride
     this.radio.tune(c,this.master,station,listening?music*((t<this.duck||this.talking) ? .12 : .42):0)
     this.motor.frequency.setTargetAtTime(43+(v*7)%58+Math.min(v,11)*3,t,.08)
-    this.engine.gain.setTargetAtTime(driving?.071+v*.003:0,t,.08)
+    this.engine.gain.setTargetAtTime(driving&&!(visit&&selected(visit)?.pedal)?.071+Math.min(v,40)*.003:0,t,.08)
     this.road.gain.setTargetAtTime(v*.011+rain(s)*(inside?.032:.173),t,.075)
     const market=visit?false:nearest(p.x,p.z).road==='market'
     this.wind.gain.setTargetAtTime((market?.036:.13+.033*Math.sin(t*1.35))*(t<this.duck?.63:1),t,.18)

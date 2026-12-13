@@ -6,7 +6,8 @@ const paint=0xf2eee3,blue=0x143348,silver=0x9ca5a7,glass=0x172b32,red=0xe55022
 
 // Local nose points down -Z. Fuselage sections specify station, centre
 // height, beam radius and vertical radius. Wing sections taper and sweep.
-function craft(floats:boolean){
+export function craft(floats:boolean,paintColor=paint){
+  const paint=paintColor
   const parts:T.BufferGeometry[]=[]
   const color=new T.Color()
   function place(g:T.BufferGeometry,tint:number,x:number,y:number,z:number,rx=0,rz=0){

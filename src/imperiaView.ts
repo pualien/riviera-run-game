@@ -1,3 +1,5 @@
+import {selected} from './fleet'
+import {buildRide} from './fleetView'
 import {landmark,districtArt,piazzas} from './landmarkArt'
 import {walks,galleryWing} from './landmarkStops'
 import {navale} from './navale'
@@ -80,7 +82,13 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   const roadShadow=new T.Mesh(new T.PlaneGeometry(3.2,5.4).rotateX(-Math.PI/2),shade)
   roadShadow.position.y=.045;car.root.add(roadShadow)
   driver.root.position.set(-.37,.13,0);driver.root.scale.setScalar(.85);car.root.add(driver.root)
-  scene.add(car.root,walker.root)
+  const rider=models.person('courier')
+  rider.update(0,0,'seated')
+  rider.root.scale.setScalar(.9)
+  const mount=new T.Group()
+  mount.add(car.root,rider.root)
+  scene.add(mount,walker.root)
+  let ride:ReturnType<typeof buildRide>|undefined
   const shop=paint(512,256,g=>{
     g.fillStyle='#d9c6ac';g.fillRect(0,0,512,256)
     for(const x of [18,277]){
@@ -144,7 +152,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   plant(scene,island)
   const marker=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xffbd3d}))
   scene.add(marker)
-  const lights=lighting(),reflections=coachwork(scene,car.root,walker.root,marker,renderer,small)
+  const lights=lighting(),reflections=coachwork(scene,mount,walker.root,marker,renderer,small)
   vehicleImages(car.root,false,lights,tex.clouds)
   const height=(x:number,z:number)=>imperia.height(x,z)
   // Avoid repeating a single photo at the same brightness on every block.
@@ -512,12 +520,38 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     }
     promenade?.(v,dt,low,s.dusk)
     clock.value=v.tick/60;bob(clock.value,s.dusk);fountain(clock.value);wind(clock.value,p.x,p.z)
-    const y=height(p.x,p.z),sin=Math.sin(c.heading),cos=Math.cos(c.heading)
-    car.root.position.set(c.x,height(c.x,c.z)+.04,c.z)
-    const pitch=Math.atan((height(c.x+sin*1.5,c.z-cos*1.5)-height(c.x-sin*1.5,c.z+cos*1.5))/3)
-    const roll=Math.atan((height(c.x+cos,c.z+sin)-height(c.x-cos,c.z-sin))/2)
-    car.root.rotation.set(pitch,-c.heading,roll,'YXZ')
-    car.update(v.travel,v.steer,c.speed<0,0,s.dusk,v.tick)
+    const f=selected(v)
+    if(ride?.root.name!==f?.name){
+      ride?.dispose()
+      ride=f?buildRide(f):undefined
+      if(ride)mount.add(ride.root)
+    }
+    car.root.visible=!f
+    const lift=f?.air?(f.category==='Planes'?105:65):0
+    const y=height(p.x,p.z)+lift,sin=Math.sin(c.heading),cos=Math.cos(c.heading)
+    const bobbing=f?.boat?Math.sin(v.tick*.04)*.065:0
+    mount.position.set(c.x,height(c.x,c.z)+.04+lift+bobbing,c.z)
+    const pitch=f?.air?0:f?.boat?bobbing*.28:Math.atan((height(c.x+sin*1.5,c.z-cos*1.5)-height(c.x-sin*1.5,c.z+cos*1.5))/3)
+    const roll=f?.air?-v.steer*.42:f?.boat?-v.steer*.09:
+      Math.atan((height(c.x+cos,c.z+sin)-height(c.x-cos,c.z-sin))/2)-(f?.bike?v.steer*Math.min(1,Math.abs(c.speed)/6):0)
+    mount.rotation.set(pitch,-c.heading,roll,'YXZ')
+    if(ride)ride.animate(v,s.dusk)
+    else car.update(v.travel,v.steer,c.speed<0,0,s.dusk,v.tick)
+    rider.root.visible=!!f?.bike&&v.driving
+    if(rider.root.visible){
+      rider.jacket(fabrics[s.life.outfit])
+      rider.root.position.set(0,f?.pedal?.45:.31,.16)
+      const joint=(name:string)=>rider.root.getObjectByName(name)!
+      joint('Spine').rotation.x=-.22
+      for(const side of [-1,1]){
+        const n=side>0?'R':'L'
+        const stroke=f?.pedal?Math.sin(v.travel*1.55)*side:0
+        joint('Thigh'+n).rotation.set(1.09+stroke*.4,0,side*.19)
+        joint('Shin'+n).rotation.x=-1.24-stroke*.56
+        joint('Arm'+n).rotation.set(.97,0,.1*side)
+        joint('Forearm'+n).rotation.x=.64
+      }
+    }
     driver.root.visible=v.driving
     if(v.driving){driver.jacket(fabrics[s.life.outfit]);driver.update(dt,0,'seated')}
     walker.root.position.set(p.x,y+.04,p.z);walker.root.rotation.y=-p.heading
@@ -546,11 +580,11 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     else if(v.driving&&Math.abs(c.speed)>.12){
       yaw+=angle(c.heading-yaw)*(1-Math.exp(-dt*7));tilt*=Math.exp(-dt*3)
     }
-    const vertical=camera.aspect<.86,back=(v.driving?7.3:4)*(vertical?1.26:1)
-    aim.set(p.x,y+1.48,p.z)
-    arm.set(-Math.sin(yaw),(v.driving?.26:.17)-tilt-(v.driving?pitch:0),Math.cos(yaw))
+    const vertical=camera.aspect<.86,back=(v.driving?f?.back??7.3:4)*(vertical?(f?.air?1.95:1.26):1)
+    aim.set(p.x,y+(f?.air?0:f?.bike&&v.driving?1.08:1.48),p.z)
+    arm.set(-Math.sin(yaw),(f?.air?.39:v.driving?.26:.17)-tilt-(v.driving?pitch:0),Math.cos(yaw))
     let len=back
-    for(let d=.4;d<back;d+=.22)if(imperia.blocked(p.x+d*arm.x,p.z+d*arm.z)){len=Math.max(.14,d-.52);break}
+    if(!lift)for(let d=.4;d<back;d+=.22)if(imperia.blocked(p.x+d*arm.x,p.z+d*arm.z)){len=Math.max(.14,d-.52);break}
     walker.root.visible=!v.driving&&len>.8
     camera.position.copy(aim).addScaledVector(arm,len)
     camera.position.y=Math.max(camera.position.y,height(camera.position.x,camera.position.z)+.55)
@@ -563,5 +597,5 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     reflections.update(v,s.dusk,s.wet)
     return yaw
   }
-  return {scene,view,dispose:reflections.dispose,reset(){previous='';lastDrive=!lastDrive}}
+  return {scene,view,dispose(){ride?.dispose();reflections.dispose()},reset(){previous='';lastDrive=!lastDrive}}
 }

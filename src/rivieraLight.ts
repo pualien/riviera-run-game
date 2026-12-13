@@ -1,3 +1,4 @@
+import {selected} from './fleet'
 import * as T from 'three'
 import {headlights} from './headlights'
 import {imperia,type Visit} from './imperia'
@@ -74,7 +75,9 @@ export function coachwork(scene:T.Scene,root:T.Group,walker:T.Object3D,marker:T.
   let evening=false,wet=false
   return {
     update(v:Visit,dusk:boolean,rain:boolean){
-      lamps.update(root,false,v.driving&&dusk)
+      const f=selected(v)
+      lamps.update(root,!!f?.bike,v.driving&&dusk&&!f?.air&&!f?.boat&&!f?.pedal)
+      if(f)return
       if(!camera||!probe||!v.driving||Math.abs(v.car.speed)>.15)return
       if(last.distanceTo(root.position)<65&&evening===dusk&&rain===wet)return
       const old=renderer.shadowMap.autoUpdate,visible=marker.visible
