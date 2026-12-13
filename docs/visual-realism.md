@@ -60,11 +60,18 @@ Temporal filtering uses an eight-position subpixel sequence and two half-float h
 
 Run `node tests/lighting.mjs`, `node tests/ultra.mjs` and `node tests/lampo.mjs` separately. The lighting check samples the quay through the day, then drives from Calata Cuneo into Via Andrea Doria. Inspect `output/playwright/lighting`. In Chrome on an M1 Pro, the stationary Ultra median render/readback time rose from 16.3 to 17.6 ms. These stationary samples reuse the outer shadow map. The Lampo close-up over 60 advancing frames measured 19.5 ms median and 22.1 ms p95. Sustained driving and physical phone performance need separate measurement.
 
+## Sea and water milestone
+
+Three offshore wave trains grow with wind and exposure, on top of two small harbour swells. Hulls, swimmers, buoys and wakes sample the same linearly filtered shore field as the surface shader. Raised crests and breaking foam follow a 2 MiB mask generated from sandy edges that meet the sea. The beach wash follows the incoming wave phase. Spray leaves the moving hull in world space, driven by speed, steering and bow rise. Reduced motion removes spray and camera pitch and heave while the boat keeps following the surface.
+
+The hull response uses five waterline samples with damped pitch and roll. The game still uses its existing steering, speed and shoreline collision rules. The waves are procedural and the steering model does not simulate hydrodynamic forces. In a 60-second stationary simulation, root-mean-square vertical displacement at maximum wind was 5.9 cm in the Calata Cuneo harbour and 30.5 cm offshore. The open-water sample at zero wind was 16.6 cm. These figures describe the game model.
+
+Run `node tests/sea.mjs` to compare sandy beach wash, sheltered water, clear and rainy offshore turns, reduced motion and four vessels in `output/playwright/sea`. In Chrome on an M1 Pro, the Ultra stationary quay median measured 17.5 ms compared with 17.6 ms previously, with one additional texture. The stationary view excludes active bow spray. The 30 advancing offshore samples in rain measured 11.6 ms median and 13.9 ms p95 including render and readback. Sustained performance on a physical phone remains unverified.
+
 ## Remaining production work
 
 | Area | Next visible result | Check |
 | --- | --- | --- |
-| Sea | Couple wind-driven surface motion with hull response, spray and shore-specific breaking waves. | Compare sheltered berths with offshore water and check transitions at the beach. |
 | Streaming and rollout | Budget texture memory, compressed assets and levels of detail before extending authored blocks across Imperia. | Replay the same drive on desktop and a physical phone, recording frame intervals, uploads, loading and memory after returning to the start. |
 
 ## Repeating the checks

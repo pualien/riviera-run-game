@@ -1,3 +1,4 @@
+import type {Level} from './boatMotion'
 import {apronHeight} from './surfaceWeather'
 import {quayCrew} from './quayCrew'
 import {conversation,locals,promenadeStyle} from './residents'
@@ -244,12 +245,12 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
   return (x:number,low:boolean)=>{for(const a of areas)a.near.visible=Math.abs(a.x-x)<(low?57:96)}
 }
 
-export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material,lights:Lighting,bounce:ReturnType<typeof districtBounce>){
+export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material,lights:Lighting,bounce:ReturnType<typeof districtBounce>,level:Level){
   const root=new T.Group()
   scene.add(root)
   const details=architecture(root,tex,lights)
   bounce.attach(pavement(root,tex,lights))
-  const bob=fishingBerths(root,lip)
+  const bob=fishingBerths(root,lip,level)
   const contact=new T.InstancedMesh(new T.PlaneGeometry(4.5,2.65).rotateX(-Math.PI/2),shade,cafes.length)
   cafes.forEach(({x,z},i)=>contact.setMatrixAt(i,new T.Matrix4().makeTranslation(x,1.235,z)))
   root.add(contact)

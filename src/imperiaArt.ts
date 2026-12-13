@@ -1,3 +1,4 @@
+import type {Level} from './boatMotion'
 import {survey,cathedral} from './imperiaSurvey'
 import {roadLighting,type Lighting} from './rivieraLight'
 import {cafes} from './calata'
@@ -8,7 +9,7 @@ import {imperia,inside} from './imperia'
 import {berthFleet} from './marina'
 
 const cream=0xf6e6c6,ochre=0xdba671,copper=0x5c786f,stone=0xb6aea1,slate=0x565e65
-export function waterfront(scene:T.Scene){
+export function waterfront(scene:T.Scene,level:Level){
   const berths:number[][]=[]
   // Hand-placed runs along the inner edges of the two ports.
   for(const [x,z,u,v,count] of [
@@ -22,7 +23,7 @@ export function waterfront(scene:T.Scene){
       if(!inside(imperia.data.boundary,a,b))berths.push([a,-.02,b,Math.atan2(z-v,u-x)])
     }
   }
-  const bob=berthFleet(scene,berths)
+  const bob=berthFleet(scene,berths,level)
   const quay=batch(),lamps=batch()
   for(let n=0;n<29;n++){
     const x=788+n*3.65,z=x<824?2587-(x-796)*.09:2584-(x-824)*.458

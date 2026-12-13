@@ -16,7 +16,6 @@ export async function makeView(canvas:HTMLCanvasElement){
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
   const camera=new T.PerspectiveCamera(55,1,.085,840)
-  const post=finish(renderer,camera)
   const lowTier=new URLSearchParams(location.search).get('low')==='1'
   const [m,tex]=await Promise.all([loadPeople(),surfaces()])
   const small=lowTier||navigator.maxTouchPoints>0&&!matchMedia('(any-pointer: fine)').matches
@@ -38,6 +37,7 @@ export async function makeView(canvas:HTMLCanvasElement){
   })
   const contactMat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:blob})
   const riviera=imperiaView(camera,m,tex,contactMat,renderer,small)
+  const post=finish(renderer,camera,riviera)
   riviera.scene.environment=map
   let garage:ReturnType<typeof officina>|undefined
   let scale=1,yaw=0,first=true

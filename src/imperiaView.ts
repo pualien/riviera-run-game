@@ -1,3 +1,4 @@
+import {windClock} from './seaState'
 import {daylight} from './daylight'
 import {shopEdge} from './quayShops'
 import {sundayView} from './sundayView'
@@ -80,7 +81,10 @@ function facade(){
 }
 
 export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType<typeof loadPeople>>,tex:Awaited<ReturnType<typeof surfaces>>,shade:T.Material,renderer:T.WebGLRenderer,small:boolean){
-  const scene=new T.Scene(),sky=atmosphere(scene,tex.clouds,survey)
+  const scene=new T.Scene(),clock={value:0},windForce={value:0},seaWind=windClock()
+  const beaches=foreshore(scene,clock,tex.wet,windForce)
+  const sky=atmosphere(scene,tex.clouds,{...survey,windForce,beaches})
+  const level=(x:number,z:number,t:number)=>seaLevel(survey.shore,x,z,t,windForce.value,beaches)
   const rain=coastalRain(scene),story=sundayView(scene)
   const buoys=docks.map(({x,z})=>{
     const buoy=new T.Group()
@@ -92,12 +96,12 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     buoy.add(base,band,light);buoy.position.set(x,0,z);scene.add(buoy)
     return buoy
   })
-  const afloat=boatMotion(scene,survey.shore)
+  const afloat=boatMotion(scene,survey.shore,windForce,beaches)
   const residents=districtLife(scene,models,shade)
   const closeUp=streetDetails(scene,small)
-  const clock={value:0},bob=waterfront(scene)
+  const bob=waterfront(scene,level)
   colombo(scene)
-  hinterland(scene);foreshore(scene,clock,tex.wet)
+  hinterland(scene)
   const fountain=landmarks(scene),wind=beach(scene,tex)
   const car=makeLampo(),walker=models.person('courier'),driver=models.person('courier')
   const footShadow=new T.Mesh(new T.PlaneGeometry(1.03,.82).rotateX(-Math.PI/2),shade)
@@ -577,6 +581,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   const aim=new T.Vector3(),arm=new T.Vector3()
   function view(s:State,dt:number,look:{x:number,y:number,center:boolean},low:boolean,reset:boolean,ultra:boolean,showers=false,reduced=false,night=0,cycle=false){
     const v=s.imperia!,p=person(v),c=v.car
+    const intensity=showers?showerStrength(v.tick/60):0
+    windForce.value=seaWind(v.tick,intensity)
     load(v)
     const light=daylight(v.tick/60,s.dusk,cycle)
     warmth=light.amber
@@ -584,7 +590,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     survey.light.move(p.x,p.z)
     closeUp(p,chunks.values(),s.dusk)
     if(!promenade&&p.x>2160&&p.x<3080&&p.z>1050&&p.z<1710){
-      promenade=calata(scene,tex,models,shade,lights,bounce)
+      promenade=calata(scene,tex,models,shade,lights,bounce,level)
       const pots:Plant[]=[]
       for(const [i,[x,z,u,w]] of blocks.entries()){
         if(u-x<8)continue
@@ -626,12 +632,12 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     const lift=f?.air?v.altitude??(f.category==='Planes'?105:65):0
     for(const buoy of buoys){
       buoy.visible=!!f?.boat
-      if(buoy.visible)buoy.position.y=.22+seaLevel(survey.shore,buoy.position.x,buoy.position.z,v.tick/60)
+      if(buoy.visible)buoy.position.y=.22+level(buoy.position.x,buoy.position.z,v.tick/60)
     }
-    const boat=afloat(v,f?.boat?f:undefined,s.dusk)
+    const boat=afloat(v,f?.boat?f:undefined,s.dusk,reduced)
     const climb=v.climb?v.climb.tick/48:0
     const jump=Math.sin(Math.PI*(v.jump??0)/42)*.88+Math.sin(climb*Math.PI)*.65
-    const waterY=v.swimming?seaLevel(survey.shore,p.x,p.z,v.tick/60):0
+    const waterY=v.swimming?level(p.x,p.z,v.tick/60):0
     const floor=v.swimming?imperia.beachFloor(p):-Infinity
     const swim=v.swimming?clamp((waterY-floor-.35)/.89,0,1)*(1-climb):0
     const swimY=Math.max(floor,waterY-1.24+climb*2.4)
@@ -730,8 +736,9 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       yaw+=angle(c.heading-yaw)*(1-Math.exp(-dt*7));tilt*=Math.exp(-dt*3)
     }
     const vertical=camera.aspect<.86,back=(v.driving?f?.back??7.3:4)*(vertical?(f?.air?1.95:1.26):1)
-    aim.set(p.x,y+(v.swimming?1.64:f?.air?0:f?.bike&&v.driving?1.08:1.48),p.z)
-    arm.set(-Math.sin(yaw),(f?.air?.39:v.driving?.26:.17)-tilt-(v.driving?pitch:0),Math.cos(yaw))
+    const cameraPitch=boat?(reduced?0:pitch*.45):pitch
+    aim.set(p.x,(boat&&reduced?0:y)+(v.swimming?1.64:f?.air?0:f?.bike&&v.driving?1.08:1.48),p.z)
+    arm.set(-Math.sin(yaw),(f?.air?.39:v.driving?.26:.17)-tilt-(v.driving?cameraPitch:0),Math.cos(yaw))
     let len=back
     if(!lift)for(let d=.4;d<back;d+=.22)if(imperia.blocked(p.x+d*arm.x,p.z+d*arm.z)){len=Math.max(.14,d-.52);break}
     // Retract at once to clear masonry. Ease out once the street opens up.
@@ -745,10 +752,9 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       camera.position.y=Math.max(camera.position.y,land?height(camera.position.x,camera.position.z)+2.8:2.55)
     }else camera.position.y=Math.max(camera.position.y,(boat?0:height(camera.position.x,camera.position.z))+.55)
     aim.y+=tilt*2-.18
-    if(v.driving)aim.addScaledVector(new T.Vector3(Math.sin(yaw),pitch,-Math.cos(yaw)),3)
+    if(v.driving)aim.addScaledVector(new T.Vector3(Math.sin(yaw),cameraPitch,-Math.cos(yaw)),3)
     camera.lookAt(aim);camera.far=4900;camera.fov=vertical?68+wide*.7:58+wide;camera.updateProjectionMatrix()
     const wet=showers||s.wet,time=v.tick/60
-    const intensity=showers?showerStrength(time):0
     const shelteredView=sheltered(p.x,p.z)||sheltered(camera.position.x,camera.position.z)
     lights.late.value=cycle?T.MathUtils.smoothstep(warmth,.78,1):+s.dusk
     lights.wet.value=tex.wet.value=moisture(v.tick,wet)
@@ -761,11 +767,12 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     rain.update(time,reduced||shelteredView?0:intensity,s.dusk,low,ultra)
     return yaw
   }
-  return {scene,view,footprint,get warmth(){return warmth},dispose(){
+  return {scene,view,footprint,windForce,shore:survey.shore,get warmth(){return warmth},dispose(){
     for(const buoy of buoys)for(const part of buoy.children)if(part instanceof T.Mesh){
       part.geometry.dispose();part.material.dispose()
     }
     for(const cell of chunks.values())cell.dispose()
+    beaches.dispose();afloat.dispose()
     chunks.clear();foliage.dispose();verges.dispose()
     story.dispose();rain.dispose();bounce.dispose();car.body.add(driver.root);car.root.add(roadShadow)
     footprint.dispose();roadShadow.geometry.dispose();roadShadow.material.dispose()

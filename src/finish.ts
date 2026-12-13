@@ -1,3 +1,4 @@
+import {offshoreGLSL} from './seaState'
 import {temporal} from './temporal'
 import {lightMeter} from './meter'
 import {wavesGLSL} from './tide'
@@ -44,7 +45,7 @@ function scatter(source:T.Texture,horizontal:boolean){
 }
 
 // One depth buffer serves contact occlusion and reflections. No duplicate scene renders.
-export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
+export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,sea:{shore:T.DataTexture,windForce:{value:number}}){
   const capable=renderer.extensions.has('EXT_color_buffer_float')
   const target=new T.WebGLRenderTarget(1,1,{
     type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1),samples:2,
@@ -54,6 +55,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
   const meter=lightMeter(target.texture,vertexShader)
   const glowX=scatter(target.texture,true),glowY=scatter(glowX.target.texture,false)
   const uniforms={
+    shore:{value:sea.shore},windForce:sea.windForce,
     exposureMap:{value:null as T.Texture|null},automatic:{value:false},rainCloud:{value:0},
     glow:{value:glowY.target.texture},sunView:{value:new T.Vector3()},
     eye:{value:camera.position},worldView:{value:camera.matrixWorldInverse},
@@ -77,6 +79,9 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
     uniform sampler2D exposureMap;
     uniform float rainCloud;
     uniform float wetness;
+    uniform sampler2D shore;
+    uniform float windForce;
+    ${offshoreGLSL}
     ${wavesGLSL}
     float zAt(vec2 uv){
       return -proj[3][2]/(2.*texture2D(zTex,uv).r-1.+proj[2][2]);
@@ -172,6 +177,8 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
         vec2 st=world.xz*vec2(2.4,6.);
         vec2 wave=vec2(cos(st.x+sin(st.y*2.+time)+time),sin(st.y+st.x*.15+time*.91));
         vec2 slope=swellNormal(world.xz,time)+wave*vec2(.041,.038)/(1.+footprint*5.);
+        vec2 coast=texture2D(shore,seaUV(world.xz)).rg;
+        slope+=fetchGain(coast,windForce)*offshoreSlope(world.xz,time);
         n=normalize(mat3(worldView)*vec3(slope.x,1.,slope.y));
         vec3 reflectionColor=reflection(p,n,col);
         float glancing=pow(1.-clamp(dot(n,-ray),0.,1.),2.);

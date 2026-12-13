@@ -224,7 +224,7 @@ const afternoon=new T.Vector3(-.21,.39,-.91).normalize()
 // The district uses north at -Z. Light the south-facing port from the sea.
 const sunset=new T.Vector3(.39,.149,-1).normalize()
 export const sunDir=afternoon.clone()
-export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Texture,satellite:T.Texture}){
+export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Texture,satellite:T.Texture,windForce?:{value:number},beaches?:T.Texture}){
   const clock={value:0}, evening={value:0}
   const overcast={value:0}
   const uniforms={cloudTime:{value:0},volume:{value:false},east:{value:0},night:{value:0},overcast,t:clock,dusk:evening,sun:{value:sunDir},clouds:{value:clouds}}

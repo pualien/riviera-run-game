@@ -1,3 +1,4 @@
+import {hullPose,type Level} from './boatMotion'
 import * as T from 'three'
 import {roads,side} from './roads'
 import type {State} from './types'
@@ -159,8 +160,14 @@ class Yard {
     this.positions=[];this.normals=[];this.colors=[];this.indices=[];this.distant=[]
     return levels
   }
-  animate(time:number){
+  animate(time:number,level?:Level){
     for(const {root,y,phase,secondary} of this.boats){
+      if(level){
+        const pose=hullPose(level,root.position.x,root.position.z,0,time,2.4,2.4)
+        root.position.y=y+pose.y
+        root.rotation.set(pose.pitch,0,pose.roll)
+        continue
+      }
       // Two crossing trains of small waves, in world space. Keep the
       // contact mask under the hull, even at full swell.
       const a=time*1.52+phase,b=time*1.08+secondary
@@ -624,7 +631,7 @@ function service(y:Yard){
 }
 
 // Share the harbor hulls and rigging across Imperia's moorings.
-export function berthFleet(scene:T.Scene,berths:number[][]){
+export function berthFleet(scene:T.Scene,berths:number[][],level:Level){
   const yard=new Yard(scene)
   const fleet=[0x235061,0x904137,0x205d61,0x2a455c].map((cover,i)=>{
     yard.pivot(0,0,0,1,0)
@@ -643,14 +650,16 @@ export function berthFleet(scene:T.Scene,berths:number[][]){
   return (time:number)=>{
     for(let i=0;i<craft.length;i++){
       const b=craft[i]
-      b.position.y=berths[i][1]+.045*Math.sin(time*1.39+i)
-      b.rotation.z=.013*Math.sin(time+i)
+      const [x,y,z,yaw]=berths[i]
+      const pose=hullPose(level,x,z,-yaw,time,3.8*b.scale.x,1.3*b.scale.x)
+      b.position.y=y+pose.y
+      b.rotation.set(pose.pitch,yaw,pose.roll,'YXZ')
     }
   }
 }
 
 // Broad-sterned working boats moored parallel to the Calata Cuneo quay.
-export function fishingBerths(parent:T.Group,lip:(x:number)=>number){
+export function fishingBerths(parent:T.Group,lip:(x:number)=>number,level:Level){
   const yard=new Yard(parent)
   for(const [i,x] of [2495,2513,2551,2571,2607,2623,2643,2663,2699,2718].entries()){
     const color=[0x287d86,0x944333,0x1d4b68,0x33765c][i%4]
@@ -712,5 +721,5 @@ export function fishingBerths(parent:T.Group,lip:(x:number)=>number){
     yard.finish('Mooring lines')
   }
   yard.waterline()
-  return (time:number)=>yard.animate(time)
+  return (time:number)=>yard.animate(time,level)
 }

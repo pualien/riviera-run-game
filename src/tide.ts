@@ -1,3 +1,4 @@
+import {offshoreGLSL} from './seaState'
 import * as T from 'three'
 
 // Sample the rendered swell at a mooring or wake in world coordinates.
@@ -48,26 +49,32 @@ function ripple(){
   return texture
 }
 
-export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vector3,coast?:{shore:T.Texture,satellite:T.Texture,clouds:T.Texture,cloudTime?:{value:number},night:{value:number},overcast:{value:number}}){
+export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vector3,coast?:{shore:T.Texture,beaches?:T.Texture,windForce?:{value:number},satellite:T.Texture,clouds:T.Texture,cloudTime?:{value:number},night:{value:number},overcast:{value:number}}){
   const field=ripple()
   const mat=new T.ShaderMaterial({
     defines:coast?{LIGURIA:1}:{},
-    uniforms:{cloudTime:coast?.cloudTime??t,night:coast?.night??{value:0},overcast:coast?.overcast??{value:0},shore:{value:coast?.shore},satellite:{value:coast?.satellite},cloudSheet:{value:coast?.clouds},t,dusk,sun:{value:sun},waves:{value:field},reef:{value:reef}},
+    uniforms:{beaches:{value:coast?.beaches??null},windForce:coast?.windForce??{value:0},cloudTime:coast?.cloudTime??t,night:coast?.night??{value:0},overcast:coast?.overcast??{value:0},shore:{value:coast?.shore},satellite:{value:coast?.satellite},cloudSheet:{value:coast?.clouds},t,dusk,sun:{value:sun},waves:{value:field},reef:{value:reef}},
     vertexShader:`
       varying vec3 pt;
       uniform float t;
       #ifdef LIGURIA
-        uniform sampler2D shore;
+        uniform sampler2D shore,beaches;
+        uniform float windForce;
+        ${offshoreGLSL}
       #endif
       ${wavesGLSL}
       void main(){
         pt=(modelMatrix*vec4(position,1.)).xyz;
         pt.y+=dot(vec2(.037,.016),sin(phaseAt(pt.xz,t)));
         #ifdef LIGURIA
-          vec2 coastUV=(pt.xz-vec2(-3456.,768.))/vec2(8704.,4096.);
-          vec2 fetchInfo=texture2D(shore,coastUV).rg;
-          float seaState=smoothstep(.06,.68,fetchInfo.r)*fetchInfo.g;
-          pt.y+=seaState*(.18*sin(dot(pt.xz,vec2(.073,.242))+1.57*t)+.079*sin(dot(pt.xz,vec2(-.35,.17))+1.96*t));
+          vec2 fetchInfo=texture2D(shore,seaUV(pt.xz)).rg;
+          pt.y+=fetchGain(fetchInfo,windForce)*offshoreHeight(pt.xz,t);
+          if(fetchInfo.r<.17){
+            float metres=fetchInfo.r*127.5;
+            float sand=texture2D(beaches,seaUV(pt.xz)).r;
+            float front=breakerPhase(pt.xz,metres,t);
+            pt.y+=sand*fetchInfo.g*exp(-.108*metres)*(.14+.12*windForce)*(cos(front)+.24*cos(2.*front));
+          }
         #endif
         gl_Position=projectionMatrix*viewMatrix*vec4(pt,1.);
       }`,
@@ -78,7 +85,9 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
       uniform vec2 reef;
       uniform sampler2D waves;
       #ifdef LIGURIA
-        uniform sampler2D shore,satellite,cloudSheet;
+        uniform sampler2D shore,satellite,cloudSheet,beaches;
+        uniform float windForce;
+        ${offshoreGLSL}
         uniform float night,overcast,cloudTime;
       #endif
       ${wavesGLSL}
@@ -96,14 +105,22 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
         // Longer waves have the frequencies used for hull roll and heave.
         vec2 slope=.23*wind.rg+.31*a.rg+.21*(b.rg*turn)+.13*c.gr+swellNormal(p,t);
         #ifdef LIGURIA
-          vec2 coastUV=(p-vec2(-3456.,768.))/vec2(8704.,4096.);
+          vec2 coastUV=seaUV(p);
           vec2 sea=texture2D(shore,coastUV).rg;
           float shoreDist=sea.r*127.5;
           float exposed=sea.g;
-          float seaState=smoothstep(.06,.68,sea.r)*exposed;
-          slope*=.58+.46*exposed+overcast*.24;
-          slope-=seaState*(.18*vec2(.073,.242)*cos(dot(p,vec2(.073,.242))+1.57*t)
-                         +.079*vec2(-.35,.17)*cos(dot(p,vec2(-.35,.17))+1.96*t));
+          float seaState=fetchGain(sea,windForce);
+          float sand=texture2D(beaches,coastUV).r;
+          float front=breakerPhase(p,shoreDist,t);
+          slope*=.51+.51*exposed+windForce*(.14+.26*exposed);
+          slope+=seaState*offshoreSlope(p,t);
+          float steep=sand*exposed*exp(-.108*shoreDist);
+          vec2 shoreGradient=vec2(dFdx(shoreDist),dFdy(shoreDist));
+          vec2 dx=dFdx(p),dy=dFdy(p);
+          float det=dx.x*dy.y-dx.y*dy.x;
+          vec2 across=vec2(dy.y*shoreGradient.x-dx.y*shoreGradient.y,dx.x*shoreGradient.y-dy.x*shoreGradient.x);
+          across=clamp(across/(abs(det)>.000001?det:1.),vec2(-1.),vec2(1.));
+          slope+=steep*(.14+.12*windForce)*.86*(sin(front)+.48*sin(2.*front))*across;
         #endif
         vec3 normal=normalize(vec3(slope.x,1.,slope.y));
         vec3 r=reflect(ray,normal);
@@ -156,7 +173,9 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
         // A sparse whitecap breaks the smooth sky response at wave crests.
         float crest=smoothstep(.34,.59,a.b+.67*b.b+.36*c.b);
         #ifdef LIGURIA
-          crest*=.14+.72*exposed;
+          float ridge=smoothstep(.04,.31,pt.y);
+          crest*=exposed*(.23+.72*ridge+windForce*.52);
+          crest+=seaState*ridge*smoothstep(.17,.5,b.b+.51*a.b)*(.18+.21*windForce);
           col*=.94+.08*wind.b;
         #endif
         col+=crest*mix(vec3(.48,.57,.61),vec3(.11,.057,.086),dusk);
@@ -170,12 +189,14 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
         col+=glare*(pow(mu,180.-rough*113.)*(1.5-rough)+pow(mu,831./spread)*10./spread);
         #ifdef LIGURIA
           // The moving breaker follows the local shore instead of a fixed axis.
+          float lace=smoothstep(-.31,.36,b.b+.59*c.r+.54*a.b);
           float run=shoreDist+1.6*wind.b+.85*b.b+.36*c.b;
-          float crestLine=cos(run*1.14+t*1.42+wind.b*1.7);
-          float lace=smoothstep(-.25,.36,b.b+.59*c.r+.54*a.b);
-          float rush=(1.-smoothstep(.26,2.1,run-.58*sin(t*1.42)))*(.22+.78*lace);
-          float breakers=smoothstep(.55,.995,crestLine)*exp(-.189*shoreDist)*lace;
-          float foam=(rush+breakers)*(.12+.88*exposed)*(1.-smoothstep(80.,225.,d));
+          float surge=cos(front+1.34*wind.b+.67*b.b);
+          float lip=smoothstep(.66,.993,surge);
+          float backwash=smoothstep(.1,.93,cos(front-1.08+wind.b*2.));
+          float breakers=(lip*(.5+.72*lace)+backwash*.38*lace)*steep*(1.56+windForce);
+          float rush=(1.-smoothstep(.26,2.35,run-.58*sin(t*1.42)))*(.22+.78*lace);
+          float foam=(breakers+rush*mix(.09,.94,sand)*(.29+.71*exposed))*(1.-smoothstep(80.,225.,d));
           col=mix(col,mix(vec3(.68,.81,.8),vec3(.28,.155,.13),dusk),clamp(foam,0.,.93));
           col=mix(col,air,.88*smoothstep(90.,1380.,d));
           col=mix(col,col*vec3(.035,.07,.19)+vec3(.002,.005,.015),night);
