@@ -157,3 +157,29 @@ test('All thirty piers block movement and leave all 27 arcade bays open',()=>{
     }
   }
 })
+
+import {Vector2} from 'three'
+import {houses as parasio,parasioWall} from '../src/parasio'
+
+test('Parasio replaces twelve distinct street edges, with all openings facing out',()=>{
+  const walls=[]
+  for(const [,,path] of city.data.buildings)for(let k=0;k<path.length-2;k+=2){
+    const a=new Vector2(path[k],path[k+1]),b=new Vector2(path[k+2],path[k+3])
+    const match=parasioWall(a,b)
+    if(match){
+      assert.equal(parasioWall(b,a),match)
+      walls.push(match)
+    }
+  }
+  assert.equal(walls.length,12)
+  assert.deepEqual(new Set(walls),new Set(parasio))
+  for(const {x,z,u,v,width,count} of walls){
+    const dx=(u-x)/width,dz=(v-z)/width
+    assert.ok(width/count>2.65)
+    for(let i=0;i<count;i++){
+      const along=width*(i+.5)/count,a=x+dx*along,b=z+dz*along
+      assert.ok(city.blocked(a+dz*.4,b-dx*.4))
+      assert.ok(!city.blocked(a-dz*.4,b+dx*.4))
+    }
+  }
+})

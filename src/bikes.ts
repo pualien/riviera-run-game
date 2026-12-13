@@ -41,7 +41,8 @@ export function batch(){
     parent.add(mesh)
     return mesh
   }
-  return {append,box,oval,rail,add}
+  const vertexCount=()=>parts.reduce((n,g)=>n+g.attributes.position.count,0)
+  return {append,box,oval,rail,add,vertexCount}
 }
 
 export function wheel(bike:boolean){

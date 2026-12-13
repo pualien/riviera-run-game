@@ -1,3 +1,4 @@
+import type {Plant} from './rivieraLandscape'
 import {streetReflection} from './streetLight'
 import type {Arcade} from './dante'
 import * as T from 'three'
@@ -13,7 +14,7 @@ const vec=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 
 // Model in metres, with +Z toward the visitor. Keep meshes directly under the
 // streaming cell so the cell's normal disposal path owns geometry and materials.
-function frontage(group:T.Group,x:number,z:number,yaw:number,grade=imperia.height(x,z)){
+export function frontage(group:T.Group,x:number,z:number,yaw:number,grade=imperia.height(x,z)){
   const b=batch(),sin=Math.sin(yaw),cos=Math.cos(yaw)
   const world=(u:number,y:number,d:number)=>vec(x+u*cos+d*sin,grade+y,z-u*sin+d*cos)
   function finish(plaster?:T.MeshStandardMaterial,evening?:{value:number},field?:T.Texture){
@@ -621,7 +622,7 @@ function quay(group:T.Group,x:number,z:number,u:number,v:number,n:number,port=fa
   f.finish()
 }
 
-export function districtArt(group:T.Group,key:number){
+export function districtArt(group:T.Group,key:number,pots:Plant[]){
   const owns=(x:number,z:number)=>tileKey(x,z)===key
   if(owns(342,2986))logge(group)
   if(owns(2609,1272)){
@@ -665,23 +666,13 @@ export function districtArt(group:T.Group,key:number){
       if(i%3===0)lamp(lane,a,y+.6,d)
       else if(i%2===0){
         lane.drum(a,y+.85,d,.21,.53,rose,.32)
-        lane.oval(0x446636,.44,.28,.34,a,y+1.15,d)
-        for(let k=0;k<8;k++)lane.oval(k%3?0xb52f42:ivory,.082,.081,.09,a+Math.cos(k)*.32,y+1.33,d+.2*Math.sin(k))
+        lane.drum(a,y+1.07,d,.34,.102,0xb35e41)
+        lane.drum(a,y+1.13,d,.292,.035,0x513b2b)
+        const pot=lane.world(a,y+1.12,d)
+        pots.push([pot.x,pot.y,pot.z,.34,.47+.065*Math.sin(a),'flowers'])
       }
     }
     lane.finish()
-  }
-  if(owns(390,2901)){
-    const f=frontage(group,390,2901,0,0)
-    for(const [x,z] of [[389,2901],[402,2895],[413,2890],[424,2886]]){
-      const y=imperia.height(x,z)+6
-      f.rail(iron,.025,vec(x-393,y,z-2908),vec(x-387,y,z-2894))
-      for(let i=-2;i<=2;i++){
-        const u=x-390+i*.41,d=z-2901+i*.96
-        f.append(new T.BoxGeometry(.046,1.08,.87).rotateY(.4),[ivory,rose,0x93abb7,ivory,0xd1ae85][i+2],u,y-.53,d)
-      }
-    }
-    f.finish()
   }
   if(owns(2852,1365))quay(group,2838,1369,2968,1372,48)
   if(owns(1040,2440))quay(group,1053,2501,1003,2299,48,true)

@@ -108,11 +108,26 @@ Matched west view, Chrome on Apple M1 Pro, 30 warm render and readback samples o
 | Desktop Ultra | 202 → 204 | 1,039,553 → 1,088,909 | 134 → 137 | 14.2 → 14.9 ms |
 | Touch emulation | 227 → 229 | 1,076,455 → 1,114,787 | 100 → 103 | 6.4 → 7.3 ms |
 
+## Porto Maurizio milestone
+
+Via Parasio and the pedestrian approach to Borgo Parasio now have twelve modelled residential façades covering 133 m of mapped edges. The buildings retain their footprint and roof height. The limewash, woodwork, window spacing, awnings and household details are artistic interpretations. Entrances follow the local elevation. Laundry hangs from wall brackets, with folds modelled into the static fabric. Flower boxes and terracotta planters use the shared wind-driven foliage.
+
+The main mesh keeps its recessed upper windows, balconies and shutters at distance. A shorter draw range omits the drying racks, shutter details and intercom buttons beyond 65 m on desktop or 38 m on touch, with 6 m of hysteresis. Touch also skips individual upper shutter slats. A unit test checks every bay against the mapped interior and the open street.
+
+Run `node tests/parasio.mjs` for matching views on both tiers, including dusk, the reverse approach and a return from Piazza Dante. Check `output/playwright/parasio`. The Via Parasio view on an M1 Pro in Chrome gave these results on the development server. Times are medians of 30 stationary render and readback samples after five warm-up frames.
+
+| Tier | Draw calls before → after | Triangles before → after | Textures before → after | Time before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop Ultra | 341 → 371 | 1,558,349 → 1,659,963 | 142 → 145 | 15.2 → 16.3 ms |
+| Touch emulation | 334 → 364 | 1,273,979 → 1,321,905 | 107 → 110 | 7.0 → 7.3 ms |
+
+The production package grew by 5,439 bytes to 32,748,709 bytes. The fixed camera results leave little room in a 16.7 ms desktop frame. Profile the moving approach and the cost of the new foliage and façade draws before adding more streets.
+
 ## Remaining production work
 
 | Area | Next visible result | Check |
 | --- | --- | --- |
-| Physical phone and wider rollout | Check ground markings, distant geometry and frame pacing on the quay and at Piazza Dante before expanding to another district. | Replay on a physical Android phone with a fresh test origin. Record device and browser, frame intervals, uploads and memory over longer sessions. |
+| Physical phone and wider rollout | Check ground markings, distant geometry and frame pacing on the quay, at Piazza Dante and in Parasio. | Replay on a physical Android phone with a fresh test origin. Record device and browser, frame intervals, uploads and memory over longer sessions. |
 
 For a connected test phone with Chrome debugging already forwarded to a local port, use `PHONE_CDP=http://127.0.0.1:9222 BASE_URL=http://127.0.0.1:4173 node tests/streaming.mjs` with the preview port reverse-forwarded to the phone. This uses a new tab in the phone's existing Chrome profile. Use a dedicated test origin with no saved game. Only the desktop and touch-emulation paths have been verified.
 
