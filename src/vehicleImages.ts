@@ -59,6 +59,9 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
     float dust=(1.-smoothstep(.19,.62,part.y))*(1.-rain*.8);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.29,.215,.142),dust*scuff*.57);
     roughnessFactor=clamp(roughnessFactor+(scuff-.27)*.62+dust*.16-rain*.08,.1,.79);
+    // Separate rubber, metal and paint finishes within the batched shell.
+    float trim=1.-smoothstep(.012,.054,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));
+    roughnessFactor=mix(roughnessFactor*.78,.64,trim);
     vec2 badgeUV=vec2(part.x,part.y-plateY.y-.112)/vec2(.332,.05)+.5;
     float chrome=texture2D(badge,badgeUV).a;
     if(part.z>2.029 && all(lessThan(abs(badgeUV-.5),vec2(.5)))){
@@ -90,8 +93,8 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
     vec3 cloud=texture2D(skyPhoto,skyUV).rgb*mix(vec3(.82,.94,1.),vec3(.42,.21,.23),evening);
     float fresnel=pow(1.-clamp(dot(eye,normal),0.,1.),3.);
     totalEmissiveRadiance+=localReflection(ray)*(.23+.52*fresnel)*(1.-evening*.87);
-    diffuseColor.a=mix(.33,.86,fresnel);
-    totalEmissiveRadiance+=cloud*(.1+.38*fresnel)*smoothstep(.0,.32,ray.y);
+    diffuseColor.a=mix(.52,.92,fresnel);
+    totalEmissiveRadiance+=cloud*(.057+.35*fresnel)*smoothstep(.0,.32,ray.y);
     
     if(part.z>.42 && abs(part.x)<.8){
       float line=abs(fract(part.y*23.)-.5);

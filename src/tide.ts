@@ -48,11 +48,11 @@ function ripple(){
   return texture
 }
 
-export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vector3,coast?:{shore:T.Texture,satellite:T.Texture,clouds:T.Texture}){
+export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vector3,coast?:{shore:T.Texture,satellite:T.Texture,clouds:T.Texture,night:{value:number},overcast:{value:number}}){
   const field=ripple()
   const mat=new T.ShaderMaterial({
     defines:coast?{LIGURIA:1}:{},
-    uniforms:{shore:{value:coast?.shore},satellite:{value:coast?.satellite},cloudSheet:{value:coast?.clouds},t,dusk,sun:{value:sun},waves:{value:field},reef:{value:reef}},
+    uniforms:{night:coast?.night??{value:0},overcast:coast?.overcast??{value:0},shore:{value:coast?.shore},satellite:{value:coast?.satellite},cloudSheet:{value:coast?.clouds},t,dusk,sun:{value:sun},waves:{value:field},reef:{value:reef}},
     vertexShader:`
       varying vec3 pt;
       uniform float t;
@@ -79,6 +79,7 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
       uniform sampler2D waves;
       #ifdef LIGURIA
         uniform sampler2D shore,satellite,cloudSheet;
+        uniform float night,overcast;
       #endif
       ${wavesGLSL}
       void main(){
@@ -100,7 +101,7 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
           float shoreDist=sea.r*127.5;
           float exposed=sea.g;
           float seaState=smoothstep(.06,.68,sea.r)*exposed;
-          slope*=.58+.46*exposed;
+          slope*=.58+.46*exposed+overcast*.24;
           slope-=seaState*(.18*vec2(.073,.242)*cos(dot(p,vec2(.073,.242))+1.57*t)
                          +.079*vec2(-.35,.17)*cos(dot(p,vec2(-.35,.17))+1.96*t));
         #endif
@@ -136,6 +137,8 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
                           asin(clamp(r.y,0.,.999))*.63662);
           vec3 cloud=texture2D(cloudSheet,skyUV).rgb;
           vec3 vault=cloud*mix(vec3(.77,.96,1.22),vec3(.31,.18,.23),dusk);
+          vault=mix(vault,vec3(.27,.336,.41)*(.56+.87*cloud.g)*(1.-dusk*.59),overcast*.92);
+          blue*=1.-overcast*.54;
           reflected=mix(air*.31,mix(sky,vault,.77),smoothstep(.0,.145,r.y));
           fr=.021+.979*pow(1.-clamp(dot(-ray,normal),0.,1.),5.);
         #else
@@ -159,6 +162,9 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
         col+=crest*mix(vec3(.48,.57,.61),vec3(.11,.057,.086),dusk);
         float rough=smoothstep(18.,125.,d);
         vec3 glare=mix(vec3(1.,.79,.49),vec3(.38,.14,.054),dusk);
+        #ifdef LIGURIA
+          glare*=1.-overcast*.94;
+        #endif
         // Broaden the hot spot as a pixel spans more than one wavelet.
         float spread=1.+min(7.,length(fwidth(slope))*28.);
         col+=glare*(pow(mu,180.-rough*113.)*(1.5-rough)+pow(mu,831./spread)*10./spread);
@@ -172,6 +178,7 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
           float foam=(rush+breakers)*(.12+.88*exposed)*(1.-smoothstep(80.,225.,d));
           col=mix(col,mix(vec3(.68,.81,.8),vec3(.28,.155,.13),dusk),clamp(foam,0.,.93));
           col=mix(col,air,.88*smoothstep(90.,1380.,d));
+          col=mix(col,col*vec3(.035,.07,.19)+vec3(.002,.005,.015),night);
         #else
         // Pale broken water on the reef. Echo the lighthouse in the bay
         // beyond the 125 m range of the scene's screen-space reflection.

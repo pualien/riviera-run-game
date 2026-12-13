@@ -1,3 +1,6 @@
+import {houses,frontage,fittings} from './quayHouses'
+import {furnish,portGlass} from './quayShops'
+import type {districtBounce} from './districtBounce'
 import {vehicleImages} from './vehicleImages'
 import {roadLighting,type Lighting} from './rivieraLight'
 import {fishingBerths} from './marina'
@@ -26,20 +29,28 @@ function arch(){
 }
 function architecture(parent:T.Group,tex:Textures,lights:Lighting){
   const box=new T.BoxGeometry(),vault=arch(),plane=new T.PlaneGeometry()
+  const pipe=new T.CylinderGeometry(.5,.5,1,8),bloom=new T.IcosahedronGeometry(.55,0)
   const finish=new T.MeshStandardMaterial({roughness:.79})
   const glass=new T.MeshStandardMaterial({roughness:.24,metalness:.15,emissive:0x14252a})
   glass.onBeforeCompile=s=>{
     s.uniforms.rvLate=lights.late
-    s.vertexShader='varying float occupancy;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    s.vertexShader='varying float occupancy; varying vec2 curtain;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      occupancy=fract(dot(instanceMatrix[3].xyz,vec3(.173,.127,.326)));
+      occupancy=fract(sin(dot(instanceMatrix[3].xyz,vec3(.173,.127,.326)))*87.1);
+      curtain=position.xy+.5;
     `)
-    s.fragmentShader='varying float occupancy;uniform float rvLate;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`
-      totalEmissiveRadiance+=rvLate*step(.68,occupancy)*vec3(1.06,.53,.17);
+    s.fragmentShader='varying float occupancy; varying vec2 curtain;uniform float rvLate;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`
+      vec2 q=curtain;
+      float folds=.69+.18*cos(q.x*62.)+.09*cos(q.x*96.);
+      float cloth=smoothstep(.15,.19,abs(q.x-.5)+.07*sin(4.*q.y+occupancy)) * step(.37,occupancy);
+      float blind=step(.16,occupancy)*step(q.y,.94)*step(.89-.29*occupancy,q.y);
+      vec3 room=mix(vec3(.015,.023,.027),vec3(.32,.23,.14)*folds,max(cloth,blind));
+      float grazing=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+      totalEmissiveRadiance+=room*(.4+rvLate*step(.68,occupancy)*3.)*(1.-grazing);
     `)
   }
   const image=photograph('oneglia')
-  const windows=shopGlass(lights)
+  const windows=shopGlass(lights),clearPane=portGlass(lights),sheet=new T.PlaneGeometry()
   // Window with a balcony on the yellow house in the photograph.
   const uv=plane.attributes.uv
   for(let k=0;k<4;k++){
@@ -78,20 +89,37 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
         trim(0x503425,edge,.55,1.6,.53,.04,.53)
       }
       const height=4.4+floors*3.23,count=Math.max(1,Math.round(width/3.5)),span=width/count
-      const shade=shutters[id%4]
-      put(tex.wall,box,color,width/2,(height+4.18)/2,-.26,width,height-4.18,2.1)
+      const shop=id===10||id===11
+      if(shop)furnish(parent,frame,width,count,id===10,lights)
+      const house=houses.get(id),shade=house?.shutter??shutters[id%4]
+      if(house){
+        frontage(house,width,height,trim)
+        fittings(near,frame,house,width,id)
+      }
+      put(tex.wall,box,house?.paint??color,width/2,(height+4.18)/2,house?-.64:-.26,width,height-4.18,2.1)
       trim(0xb7a189,width/2,4.23,.99,width,.26,.45)
       trim(marble,width/2,4.41,1.02,width,.13,.54)
       trim(marble,width/2,height,0,width+.1,.32,2.3)
       trim(0x9b593d,width/2,height+.46,-2,width+.15,.23,6.6,.12)
       trim(0x665544,width/2,height-.26,1.06,width,.095,.15)
+      // Downpipes follow party walls, with iron shoes and retaining straps.
+      if(width>7){
+        put(finish,pipe,id%2?0x536054:0x73554a,.045,height/2,1.18,.115,height,.115)
+        put(finish,pipe,iron,.045,.93,1.18,.15,1.86,.15)
+        for(let t=1.8;t<height;t+=2.6)trim(iron,.045,t,1.09,.17,.052,.36)
+      }
       for(let j=0;j<count;j++){
         const u=(j+.5)*span
-        put(finish,vault,color,u,2.52,.05,span,1.51,1.06)
+        put(finish,vault,house?.paint??color,u,2.52,.05,span,1.51,1.06)
         put(tex.stone,box,marble,u-span*.5,1.28,.6,.36,2.62,1.08)
         trim(marble,u-span*.5,2.5,.65,.52,.17,1.15)
         trim(0x716456,u-span*.5,.23,.65,.51,.5,1.1)
-        put(windows,box,0xffffff,u,1.96,.14,span-.13,4,.12)
+        // Encode the window display in the instance colour, independent of street orientation.
+        if(shop){
+          put(clearPane,sheet,0xffffff,u,1.34,.197,span-.13,2.61,1)
+          trim(umber,u,.108,.23,span-.12,.155,.14)
+          trim(umber,u,2.55,.23,span-.12,.103,.15)
+        }else put(windows,box,[0xffdddd,0x55ffff,0xccffff][(id+j)%3],u,1.96,.14,span-.13,4,.12)
         for(const s of [-1,0,1])trim(umber,u+s*span*.27,1.4,.225,.07,2.8,.12)
         trim(0x92816a,u,.33,.23,span-.26,.18,.11)
         trim(0xdac392,u,2.52,.23,span-.26,.055,.11)
@@ -99,7 +127,13 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
           trim(0xe4cc94,u+side*.22,1.3,.31,.036,.4,.055)
           trim(0xfde5b1,u+side*.67,2.23,.29,.25,.085,.08)
         }
-        trim(0x51372d,u,2.87,.26,span-.25,.57,.16)
+        const lettered=!shop||j===Math.floor((count-1)/2)
+        if(lettered)trim(0x51372d,u,2.87,.26,span-.25,.57,.16)
+        else{
+          trim(id===10?0x23473e:0x432328,u,2.87,.26,span-.25,.57,.16)
+          for(const y of [2.64,3.10])trim(0xd0a361,u,y,.352,span-.29,.028,.03)
+          for(let k=-3;k<=3;k++)trim(0xb28852,u+k*(span-.31)/7,2.87,.35,.027,.46,.03)
+        }
         // Enamel menu, brass frame and a projecting ledge on alternate piers.
         if(j===0&&id%2===0){
           trim(0xb3945c,u-span*.5,1.52,1.166,.315,.47,.045)
@@ -108,41 +142,78 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
           trim(umber,u-span*.5,1.26,1.211,.361,.035,.16)
         }
         const sign=id%shops.length
-        for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+        if(lettered)for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
           const p=new T.Vector3(u+(a-.5)*(span-.54),2.62+b*.49,.35).applyMatrix4(frame)
           vertices.push(p.x,p.y,p.z);coords.push(a,1-(sign+1-b)/shops.length)
         }
         if((id+j)%3===1){
+          if(id%2===0){
+            for(let k=-4;k<=4;k++){
+              const stripe=u+k*(span-.3)/9
+              trim(0xf0dcad,stripe,3.101,1.94,(span-.3)/18,.01,1.85,.29)
+              trim(0xf0dcad,stripe,2.69,2.837,(span-.3)/18,.24,.012)
+            }
+          }
           trim(canvas[id%4],u,3.06,1.94,span-.3,.07,1.85,.29)
           trim(canvas[id%4],u,2.69,2.8,span-.3,.24,.065)
           for(const s of [-1,1])trim(iron,u+s*(span/2-.23),2.69,1.9,.05,.05,1.85)
         }
         for(let f=0;f<floors;f++){
-          const y=4.52+f*3.23,balcony=(j+id)%3===0&&f<2||f===0&&id%4===0
+          const y=4.52+f*3.23,terrace=house?.terrace===f
+          const balcony=terrace||((j+id)%3===0&&f<2||f===0&&id%4===0)
           const base=y+(balcony?.04:.59),h=y+2.6-base
-          trim(marble,u,base+h/2,.83,1.49,h+.25,.13)
-          put(glass,box,0x233d47,u,base+h/2,.91,1.26,h,.06)
-          if((id+j+f)%4===0)put(image,plane,0xffffff,u,base+h/2,.955,1.24,h,1)
+          const paneDepth=house ? .482 : .91
+          if(house){
+            // Build the plaster around a 31 cm deep opening. The reveals
+            // and lintel occlude the recessed glass at grazing angles.
+            const wall=(x:number,bottom:number,w:number,tall:number)=>{
+              put(tex.wall,box,house.paint,x,bottom+tall/2,.591,w,tall,.398)
+            }
+            const side=(span-1.29)/2
+            for(const sign of [-1,1]){
+              wall(u+sign*(span-side)/2,y-.12,side,3.23)
+              trim(house.trim,u+sign*.694,base+h/2,.814,.099,h+.18,.086)
+            }
+            wall(u,y-.12,1.29,base-y+.12)
+            wall(u,base+h,1.29,y+3.11-base-h)
+            trim(house.trim,u,base+h+.074,.851,1.57,.148,.16)
+            trim(house.trim,u,base-.077,.73,1.54,.15,.65)
+          }else trim(marble,u,base+h/2,.83,1.49,h+.25,.13)
+          put(glass,box,0x233d47,u,base+h/2,paneDepth,1.29,h,.06)
+          if(!house&&(id+3*j+5*f)%13===0)put(image,plane,0xffffff,u,base+h/2,.955,1.24,h,1)
           else{
-            trim(0xe4ddca,u,base+h/2,.96,.048,h,.05)
-            trim(0xe4ddca,u,base+h*.64,.96,1.24,.05,.05)
+            trim(0xe4ddca,u,base+h/2,paneDepth+.05,.048,h,.05)
+            trim(0xe4ddca,u,base+h*.64,paneDepth+.05,1.24,.05,.05)
           }
-          const closed=(j*7+id+f*3)%6===1
+          const seed=(id*113+j*31+f*17+j*f*11)%47
+          const closed=seed<9
+          if(!closed&&seed>34){
+            const drop=.18+(seed-35)*.076
+            trim(canvas[(id+f)%4],u,base+h-drop/2,1.013,1.255,drop,.055)
+            trim(marble,u,base+h-drop,1.047,1.28,.034,.064)
+          }
           for(const s of [-1,1]){
             const a=u+s*(closed?.31:.99)
             trim(shade,a,base+h/2,1.01,.61,h,.092)
-            for(let k=1;k<9;k++)trim(0x192f2a,a,base+k*h/9,1.065,.51,.034,.024)
+            for(let k=1;k<13;k++)trim(0x192f2a,a,base+k*h/13,1.065,.51,.034,.036,.35)
+            for(const edge of [-.27,.27])trim(shade,a+edge,base+h/2,1.066,.062,h,.053)
           }
-          trim(marble,u,base-.09,1,1.63,.13,.49)
+          if(!house)trim(marble,u,base-.09,1,1.63,.13,.49)
           if(!balcony)continue
           const w=Math.min(span-.32,2.88)
-          trim(marble,u,base-.11,1.44,w,.18,1.35)
-          for(const dh of [.08,.88,.99])trim(iron,u,base+dh,2.05,w,.042,.044)
-          for(let k=0;k<=16;k++)trim(iron,u+w*(k/16-.5),base+.48,2.05,.026,1,.026)
-          for(const s of [-1,1])trim(iron,u+s*w/2,base+.99,1.48,.05,.05,1.18)
-          if((id+j)%2===0){
-            trim(0x8e482f,u,base+.89,2.11,1.2,.23,.29)
-            for(let k=0;k<8;k++)trim(k%3?0x385635:0xad2927,u-.5+k*.14,base+1.06+.05*Math.sin(k),2.15,.16,.17,.22)
+          if(!terrace){
+            trim(marble,u,base-.11,1.44,w,.18,1.35)
+            for(const dh of [.08,.88,.99])trim(iron,u,base+dh,2.05,w,.042,.044)
+            for(let k=0;k<=16;k++)trim(iron,u+w*(k/16-.5),base+.48,2.05,.026,1,.026)
+            for(const s of [-1,1])trim(iron,u+s*w/2,base+.99,1.48,.05,.05,1.18)
+          }
+          if(seed%3!==0){
+            trim(0x8e482f,u,base+.89,terrace?2.3:2.11,1.2,.23,.29)
+            for(let k=0;k<10;k++){
+              const a=u-.53+k*.117,b=base+1.04+.065*Math.sin(seed+k*2.7)
+              put(finish,bloom,k%2?0x355429:0x567439,a,b,terrace?2.36:2.17,.29,.29,.32)
+              if(k%3)put(finish,bloom,seed%2?0xcb324a:0xf9bd93,a,b+.067,terrace?2.48:2.29,.115,.12,.1)
+            }
           }
         }
       }
@@ -170,11 +241,11 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
   return (x:number,low:boolean)=>{for(const a of areas)a.near.visible=Math.abs(a.x-x)<(low?57:96)}
 }
 
-export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material,lights:Lighting){
+export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material,lights:Lighting,bounce:ReturnType<typeof districtBounce>){
   const root=new T.Group()
   scene.add(root)
   const details=architecture(root,tex,lights)
-  pavement(root,tex,lights)
+  bounce.attach(pavement(root,tex,lights))
   const bob=fishingBerths(root,lip)
   const contact=new T.InstancedMesh(new T.PlaneGeometry(4.5,2.65).rotateX(-Math.PI/2),shade,cafes.length)
   cafes.forEach(({x,z},i)=>contact.setMatrixAt(i,new T.Matrix4().makeTranslation(x,1.235,z)))
@@ -191,7 +262,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
   const styles=['Emi','Teo','vendor','walker','Nico','Lina'] as const
   const walkers=new Map<number,ReturnType<Models['person']>>()
   const guests:ReturnType<Models['person']>[]=[]
-  return (v:Visit,dt:number,low:boolean,dusk:boolean)=>{
+  return (v:Visit,dt:number,low:boolean,dusk:boolean,reduced:boolean)=>{
     const p=person(v)
     root.visible=p.x>2160&&p.x<3080&&p.z>1050&&p.z<1710
     if(!root.visible)return
@@ -221,6 +292,14 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
         model.root.visible=true;model.root.rotation.y=side*Math.PI/2
         model.root.position.set(x+side*1.04,1.23,z)
         model.update(dt,0,'seated')
+        // Opposite diners take turns speaking. Pose from absolute simulation
+        // time because this pool is reassigned as the camera passes each table.
+        const time=v.tick/60+i*2.7
+        const speaking=reduced?0:Math.max(0,side*Math.sin(time*.93))
+        const head=model.root.getObjectByName('Head')!
+        head.rotation.x=-.07+speaking*.104*Math.sin(time*5)
+        head.rotation.y=reduced?0:.18*Math.sin(time*.8+side)+.08*Math.sin(time*2.2)
+        model.root.getObjectByName('ForearmR')!.rotation.x=.79+speaking*(.29+.17*Math.sin(time*4))
       }
     }
     for(;seat<guests.length;seat++)guests[seat].root.visible=false
@@ -254,11 +333,12 @@ function pavement(parent:T.Group,tex:Textures,lights:Lighting){
   const mat=new T.MeshStandardMaterial({map:tex.road.map,normalMap:tex.road.normalMap,roughness:.94})
   mat.onBeforeCompile=s=>{
     s.uniforms.stoneMap={value:tex.stone.map}
+    s.uniforms.stoneNR={value:tex.stone.normalMap}
     s.vertexShader='varying vec2 street;\n'+s.vertexShader.replace('#include <uv_vertex>',`
       #include <uv_vertex>
       street=vec2(position.x-2465.,1403.9-(position.x-2465.)*.069-position.z);
       vMapUv=street*.24;vNormalMapUv=vMapUv;`)
-    s.fragmentShader='varying vec2 street;uniform sampler2D stoneMap;\n'+s.fragmentShader
+    s.fragmentShader='varying vec2 street;uniform sampler2D stoneMap,stoneNR;\n'+s.fragmentShader
       .replace('#include <map_fragment>',`
         #include <map_fragment>
         float d=street.y;
@@ -266,28 +346,43 @@ function pavement(parent:T.Group,tex:Textures,lights:Lighting){
         float lane=abs(d-12.4);
         float seam=abs(fract(street.x*.17)*5.88-2.94);
         float tar=texture2D(map,street*.039).r;
-        vec3 road=diffuseColor.rgb*(.62+1.6*tar);
+        // Two worn tracks per lane, patched trenches and grit along the gutters.
+        float grit=texture2D(map,street*.83).g;
+        float wear=rvNoise(street*vec2(.16,1.2));
+        float rut=abs(abs(lane-2.67)-.78+.12*(wear-.5));
+        float tire=1.-smoothstep(.06,.41+aa,rut);
+        float gutter=1.-smoothstep(.06,.72+wear*.34,abs(lane-5.86));
+        float trench=abs(d-15.72+.08*(wear-.5));
+        float repair=(1.-smoothstep(.32,.35+aa,trench))*smoothstep(.46,.51,rvNoise(vec2(street.x*.096,4.)));
+        vec3 road=diffuseColor.rgb*(.45+1.24*tar);
+        road*=1.-.19*tire-.33*repair-.32*gutter;
+        road+=vec3(.063,.05,.028)*gutter*smoothstep(.33,.56,grit);
         road*=1.-.095*exp(-pow(abs(lane-2.1)*1.8,2.));
         float lines=1.-smoothstep(.049,.05+aa,min(abs(lane-4.45),abs(lane-4.75)));
         float dash=(1.-smoothstep(.055,.058+aa,lane))*smoothstep(1.34,1.49,seam);
         vec3 pavement=texture2D(stoneMap,street*.44).rgb*vec3(1.16,1.12,1.02);
-        vec2 joint=abs(fract(street*vec2(.95,1.6))-.5);
+        vec2 slab=street*vec2(.95,1.6);
+        slab.x+=.5*mod(floor(slab.y),2.);
+        vec2 joint=abs(fract(slab)-.5);
+        pavement*=.73+.24*rvHash(floor(slab));
         pavement*=.78+.22*smoothstep(.0,.034,.5-max(joint.x,joint.y));
-        road=mix(road,vec3(.88,.61,.18),lines*clamp(tar*3.4,.31,.89));
-        road=mix(road,vec3(.85,.79,.64),dash*.65);
+        float paintWear=smoothstep(.055,.28,grit+.18*wear);
+        road=mix(road,vec3(.88,.61,.18),lines*paintWear*clamp(tar*3.4,.31,.89));
+        road=mix(road,vec3(.85,.79,.64),dash*.76*paintWear);
         float edge=smoothstep(5.96,6.+aa,lane);
         diffuseColor.rgb=mix(road,pavement,edge);
         diffuseColor.rgb*=1.-.35*smoothstep(20.,23.,d);
         diffuseColor.rgb*=1.-.45*exp(-abs(lane-6.)*6.);
         diffuseColor.rgb*=1.-.21*exp(-abs(lane-5.62)*35.);`)
       .replace('#include <roughnessmap_fragment>',`
-        vec3 surfaceNR=texture2D(normalMap,vNormalMapUv).rgb;
-        float roughnessFactor=clamp(surfaceNR.b,.61,.99);`)
+        vec3 surfaceNR=mix(texture2D(normalMap,vNormalMapUv).rgb,texture2D(stoneNR,street*.44).rgb,edge);
+        float roughnessFactor=clamp(surfaceNR.b-(.14*tire+.08*repair)*(1.-edge),.49,.99);`)
       .replace('#include <normal_fragment_maps>',perturb)
     roadLighting(s,lights,true)
   }
   const mesh=new T.Mesh(g,mat)
   mesh.receiveShadow=true;parent.add(mesh)
+  return mat
 }
 
 // Reflected Oneglia over a virtual room. The lower atlas row contains
@@ -319,7 +414,7 @@ function shopGlass(lights:Lighting){
     for(let i=0;i<2;i++){
       const x=256+i*512
       const light=g.createRadialGradient(x,158,10,x,224,310)
-      light.addColorStop(0,i?'#c2cac2':'#ffce87')
+      light.addColorStop(0,i?'#fbd99d':'#ffce87')
       light.addColorStop(1,i?'#244441':'#49261b')
       g.fillStyle=light;g.fillRect(x-256,0,512,512)
       g.fillStyle='#281e19';g.fillRect(x-2,0,4,144)
@@ -330,9 +425,9 @@ function shopGlass(lights:Lighting){
     g.fillStyle='#202e26';g.fillRect(129,189,254,161)
     g.fillStyle='#ebdfbd';g.textAlign='center';g.font='italic 22px Georgia'
     g.fillText('Del giorno',256,222)
-    for(let j=0;j<5;j++){
-      g.fillRect(166,240+j*20,94+30*Math.cos(j*2.3),2)
-      g.fillRect(318,240+j*20,24,2)
+    g.font='italic 16px Georgia'
+    for(const [j,dish] of ['Trofie al pesto','Acciughe','Farinata','Coniglio ligure','Torta verde'].entries()){
+      g.fillText(dish,254,248+j*21)
     }
     g.fillStyle='#304f5066'
     for(let k=0;k<16;k++){
@@ -340,11 +435,23 @@ function shopGlass(lights:Lighting){
     }
     for(let row=0;row<2;row++){
       const y=248+86*row
-      g.fillStyle='#46362a';g.fillRect(555,y,426,9)
-      for(let j=0;j<8;j++){
-        g.fillStyle=['#7a5137','#384c3a','#bb9358','#603628'][(row+j)%4]
-        g.fillRect(574+j*50,y-44,32,44)
-        g.fillStyle='#e7d7ac';g.fillRect(574+j*50,y-48,32,5)
+      const shadow=g.createLinearGradient(0,y,0,y+33)
+      shadow.addColorStop(0,'#1d100adc');shadow.addColorStop(1,'#1d100a00')
+      g.fillStyle=shadow;g.fillRect(555,y,426,33)
+      g.fillStyle='#593822';g.fillRect(555,y,426,9)
+      g.fillStyle='#bb8a4c';g.fillRect(555,y,426,2)
+      for(let j=0;j<11;j++){
+        const seed=j*31+row*13,x=570+j*37,h=29+seed%35,w=20+seed%11
+        const glass=g.createLinearGradient(x,0,x+w,0)
+        glass.addColorStop(0,'#392318')
+        glass.addColorStop(.24,['#aa5226','#59683c','#c68e47','#703529'][seed%4])
+        glass.addColorStop(1,'#241916')
+        g.fillStyle=glass
+        g.beginPath();g.roundRect(x,y-h,w,h,5);g.fill()
+        g.fillStyle='#ceb177';g.fillRect(x+2,y-h-3,w-4,5)
+        g.fillStyle='#e7d7ac';g.fillRect(x+3,y-h*.69,w-6,h*.38)
+        g.fillStyle='#744225';g.fillRect(x+6,y-h*.54,w-12,3)
+        g.fillStyle='#ffefd390';g.fillRect(x+4,y-h+5,2,h-10)
       }
     }
   })
@@ -359,7 +466,7 @@ function shopGlass(lights:Lighting){
       vec3 direction=shopPoint-cameraPosition;
       localRay=vec3(dot(direction,normalize(frame[0].xyz)),direction.y,dot(direction,normalize(frame[2].xyz)));
       pane=position.xy+.5;
-      roomSeed=fract(frame[3].x*.351);
+      roomSeed=instanceColor.r;
     `)
     s.fragmentShader='varying vec3 shopPoint,localRay; varying vec2 pane; varying float roomSeed; uniform float shopDusk; uniform sampler2D display;\n'+s.fragmentShader
       .replace('#include <map_fragment>',`
@@ -377,7 +484,9 @@ function shopGlass(lights:Lighting){
         vec3 shelves=texture2D(display,wallUV).rgb;
         if(depth<1.){
           if(travelToWall.x<travelToWall.y){
-            shelves=texture2D(display,vec2(depth*.38+.58,.5+hit.y*.5)).rgb*.26;
+            vec2 sideUV=roomSeed<.41?vec2(depth*.38+.58,.5+hit.y*.5)
+              :vec2(.52+depth*.45,hit.y*.5);
+            shelves=texture2D(display,sideUV).rgb*(.22+.24*depth);
           }else{
             vec2 tile=fract(vec2(hit.x,depth)*8.);
             float grout=smoothstep(.0,.055,min(tile.x,tile.y));
@@ -385,10 +494,12 @@ function shopGlass(lights:Lighting){
           }
         }
         vec2 counter=pane+shift*.38;
-        if(roomSeed<.41&&counter.x>.08&&counter.x<.92&&counter.y>.01&&counter.y<.29&&depth>.38){
+        if((roomSeed<.41||roomSeed>.73)&&counter.x>.08&&counter.x<.92&&counter.y>.01&&counter.y<.29&&depth>.38){
           float groove=smoothstep(.04,.09,fract(counter.x*18.));
           shelves=counter.y>.267?vec3(.46,.29,.135):mix(vec3(.041,.02,.014),vec3(.16,.073,.035),groove);
         }
+        // Warm display lighting falls away at the ends of the bay.
+        shelves*=mix(vec3(.48,.39,.33),vec3(1.13,.94,.76),smoothstep(.0,.32,min(pane.x,1.-pane.x)));
         diffuseColor.rgb=vec3(.021,.034,.037);
       `).replace('#include <emissivemap_fragment>',`
         totalEmissiveRadiance=port*(.42+edge*.54)*(1.-shopDusk*.82)

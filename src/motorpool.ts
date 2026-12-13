@@ -187,15 +187,37 @@ export function makeCar(kind:CarKind,paint=finishes[kind]){
     const delta=Math.abs(Math.abs(z)-1.31)
     const low=delta<=arch+.00001?wheels.r+Math.sqrt(Math.max(0,arch*arch-delta*delta)):sill
     const w=widthAt(z),h=heightAt(z)
+    if(sport){
+      // A convex door skin rolls out into the wheel shoulders. Hold the
+      // window rail and bottom sill at their original attachment points.
+      const flare=.052*Math.exp(-((delta/.42)**2))
+      const profile=[[0,0],[.23,.003],[.51,.012],[.73,.014],[.84,.022],
+        [.91,.017],[.96,-.001],[.993,-.038],[1,-.082]]
+      return profile.map(([t,offset])=>v(side*(w+offset+flare*Math.sin(Math.PI*t)),low+(h-low)*t,z))
+    }
     const upper=h-.083
     return [v(side*w,low,z),v(side*(w+.007),upper,z),v(side*(w+.003),h-.048,z),
       v(side*(w-.014),h-.02,z),v(side*(w-.045),h-.004,z),v(side*(w-.082),h,z)]
+  }
+  // Share vertices along the skin so a moving highlight crosses the
+  // wheel arches continuously. Keep hard edges at the lips and deck.
+  if(sport)for(const side of sides){
+    const rows=stations.map(z=>section(z,side)),stride=rows[0].length
+    const skin=new T.BufferGeometry().setFromPoints(rows.flat())
+    const indices:number[]=[]
+    for(let i=1;i<rows.length;i++)for(let j=1;j<stride;j++){
+      const a=(i-1)*stride+j-1,b=a+stride
+      indices.push(a,b,a+1,b,b+1,a+1)
+    }
+    skin.setIndex(indices)
+    skin.computeVertexNormals()
+    p.append(skin,paint)
   }
   for(let i=1;i<stations.length;i++){
     const a=stations[i-1],b=stations[i]
     for(const s of sides){
       const left=section(a,s),right=section(b,s)
-      for(let j=0;j<left.length-1;j++)quad(p,paint,left[j],right[j],right[j+1],left[j+1])
+      if(!sport)for(let j=0;j<left.length-1;j++)quad(p,paint,left[j],right[j],right[j+1],left[j+1])
       if(Math.abs(Math.abs((a+b)*.5)-1.31)<arch){
         const inner=(point:T.Vector3)=>v(s*.59,point.y-.012,point.z)
         quad(p,dark,left[0],inner(left[0]),inner(right[0]),right[0])
@@ -203,7 +225,10 @@ export function makeCar(kind:CarKind,paint=finishes[kind]){
         quad(p,lip,left[0],right[0],edge(right[0]),edge(left[0]))
       }
     }
-    if(!pickup||b<=.53)quad(p,paint,section(a,-1)[5],section(b,-1)[5],section(b,1)[5],section(a,1)[5])
+    if(!pickup||b<=.53){
+      const deck=(z:number,side:number)=>section(z,side).at(-1)!
+      quad(p,paint,deck(a,-1),deck(b,-1),deck(b,1),deck(a,1))
+    }
   }
   p.box(dark,1.37,.17,3.83,0,sill+.022,0)
   p.box(dark,1.4,.4,3.76,0,sill+.241,0)
@@ -308,7 +333,10 @@ export function makeCar(kind:CarKind,paint=finishes[kind]){
     // Door shut lines, belt molding, pulls and mirrored side pods.
     p.box(seal,.035,.075,1.76,s*.898,sill+.038,0)
     for(const z of [post,...(!pickup&&!rescue&&!sport?[.86]:[])]){
-      p.box(dark,.009,waist-sill-.117,.012,s*.912,(waist+sill)*.5,z)
+      if(sport){
+        const seam=section(z,s)
+        for(let i=1;i<seam.length-2;i++)p.rail(seal,.005,seam[i-1],seam[i])
+      }else p.box(dark,.009,waist-sill-.117,.012,s*.912,(waist+sill)*.5,z)
       p.box(dark,.032,.054,.182,s*.915,waist-.118,z-.147)
       p.box(alloy,.043,.027,.154,s*.922,waist-.111,z-.147)
     }
@@ -337,7 +365,21 @@ export function makeCar(kind:CarKind,paint=finishes[kind]){
       p.box(dark,.125,.035,.42,s*.387,.821,-1.491,.016,-.126)
       for(let i=0;i<5;i++)p.box(seal,.117,.013,.022,s*.387,.85-.011*i,-1.333-i*.072)
     }
-    p.box(paint,1.636,.067,.175,0,.936,1.859,.033)
+    // Tapered wing tips, an inset tail panel and a wraparound rub strip.
+    p.box(paint,1.636,.055,.194,0,.936,1.859,.027,-.085)
+    p.box(seal,1.55,.019,.147,0,.91,1.869,.009)
+    p.box(0x242226,1.648,.207,.045,0,.66,2.038,.022)
+    p.box(dark,1.77,.079,.102,0,.31,2.083,.035)
+    p.box(alloy,1.646,.014,.026,0,.34,2.129)
+    for(const s of sides){
+      p.box(dark,.067,.08,.32,s*.853,.31,1.947,.033)
+      p.box(dark,.045,.089,1.79,s*.912,.228,0,.022)
+      p.rail(seal,.009,v(s*.81,.82,1.94),v(s*.81,.855,1.67))
+      p.rail(dark,.016,bottom(s,back-.08),roof(s,gutter-.046))
+      p.box(seal,.043,.041,.203,s*.926,.738,.364,.02)
+      p.box(alloy,.049,.015,.154,s*.929,.745,.364)
+      p.append(new T.TorusGeometry(.053,.008,6,24),alloy,s*.561,sill-.003,2.087)
+    }
   }
   if(agency||army){
     for(const s of sides){

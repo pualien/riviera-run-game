@@ -100,3 +100,17 @@ test('Street bounce atlas has open sky, occluded streets and warm reflected ligh
   }
   assert.ok(open>1000000&&warm>10000)
 })
+
+test('Coastal water follows the sky through a storm and nightfall without rebuilding the ocean',async()=>{
+  const {bay}=await import('../src/tide')
+  const scene=new T.Scene(),map=new T.Texture(),overcast={value:0},night={value:0}
+  const ocean=bay(scene,{value:0},{value:0},new T.Vector3(0,1,0),
+    {shore:map,satellite:map,clouds:map,overcast,night})
+  overcast.value=.75
+  night.value=1
+  assert.equal(ocean.material.uniforms.overcast.value,.75)
+  assert.equal(ocean.material.uniforms.night.value,1)
+  ocean.material.dispose()
+  ocean.geometry.dispose()
+  map.dispose()
+})

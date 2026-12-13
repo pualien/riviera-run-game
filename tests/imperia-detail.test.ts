@@ -154,3 +154,40 @@ test('Mapillary light samples blend by position and clear after travel',async()=
   assert.equal(data.length%stride,0)
   assert.match(readFileSync('public/materials/street-sources.txt','utf8'),/Mapillary https:\/\/www.mapillary.com\/app\/\?pKey=/)
 })
+
+import {blocks} from '../src/calata'
+import {houses,fittings} from '../src/quayHouses'
+import {shopEdge,furnish} from '../src/quayShops'
+import {lighting} from '../src/rivieraLight'
+
+test('Calata shop interiors coincide with exactly one surveyed edge and stay behind the panes',()=>{
+  const {buildings}=JSON.parse(gunzipSync(readFileSync('public/imperia.bin')).toString())
+  let matches=0
+  for(const [,,path] of buildings){
+    for(let i=0;i<path.length-2;i+=2){
+      const a=new T.Vector2(path[i],path[i+1]),b=new T.Vector2(path[i+2],path[i+3])
+      if(shopEdge(a,b)){
+        assert.ok(shopEdge(b,a))
+        matches++
+      }
+    }
+  }
+  assert.equal(matches,1)
+  for(const [id,house] of houses){
+    const [x,z,end,last,floors]=blocks[id]
+    const w=Math.hypot(end-x,last-z)
+    assert.ok(house.terrace<floors&&house.line<floors)
+    const group=new T.Group(),frame=new T.Matrix4()
+    fittings(group,frame,house,w,id)
+    if(id===10||id===11){
+      const mesh=furnish(group,frame,w,Math.round(w/3.5),id===10,lighting())
+      const bounds=new T.Box3().setFromObject(mesh)
+      assert.ok(bounds.max.z<.197&&bounds.min.z>=-3.11)
+      assert.ok(bounds.min.x>=-.01&&bounds.max.x<=w+.01)
+    }
+    group.traverse(mesh=>{
+      if(mesh instanceof T.Mesh)for(const attr of ['position','normal','color'])
+        assert.ok(mesh.geometry.attributes[attr].array.every(Number.isFinite))
+    })
+  }
+})

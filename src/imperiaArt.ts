@@ -53,14 +53,25 @@ export function waterfront(scene:T.Scene){
   }
   for(const {x,z} of cafes){
     const y=imperia.height(x,z)
-    quay.append(new T.CylinderGeometry(.13,2.05,.64,10),Math.floor(x)%2?0xa64d39:0xe9d5a5,x,y+2.79,z)
-    quay.box(0x604836,.08,2.64,.08,x,y+1.32,z)
+    const fabric=[0x963c2b,0x29615b,0xe9d5a5,0xb0834b][Math.floor(x)%4]
+    // Tailored panels and a hanging valance, all baked into the quay batch.
+    for(let i=0;i<10;i++){
+      const angle=i*Math.PI/5,tint=i%2&&Math.floor(x)%3?cream:fabric
+      quay.append(new T.CylinderGeometry(.11,1.94,.56,1,1,true,angle,Math.PI/5),tint,x,y+2.79,z)
+      quay.append(new T.CylinderGeometry(1.94,1.94,.142,1,1,true,angle,Math.PI/5),tint,x,y+2.44,z)
+    }
+    quay.append(new T.CylinderGeometry(.115,.115,.07,10),copper,x,y+3.09,z)
+    quay.box(0x604836,.067,3.04,.067,x,y+1.52,z)
+    quay.append(new T.CylinderGeometry(.14,.31,.095,12),0x383632,x,y+.05,z)
+    quay.append(new T.CylinderGeometry(.049,.064,.208,9),0x345349,x+.13,y+.946,z-.18)
+    quay.append(new T.CylinderGeometry(.021,.028,.108,8),0x345349,x+.13,y+1.10,z-.18)
     quay.append(new T.CylinderGeometry(.71,.71,.12,12),0x78503a,x,y+.78,z)
     for(const d of [-1,1]){
       quay.append(new T.CylinderGeometry(.104,.105,.032,10),cream,x+d*.48,y+.86,z+.08)
       quay.append(new T.CylinderGeometry(.059,.046,.09,9),cream,x+d*.48,y+.91,z+.08)
       quay.box(0x664032,.46,.08,.45,x+d,y+.45,z)
-      quay.box(0x664032,.08,.56,.45,x+d*1.22,y+.72,z)
+      for(const l of [-.20,.20])quay.box(0x353435,.037,.58,.032,x+d*1.22,y+.72,z+l)
+      for(let slat=0;slat<4;slat++)quay.box(0x78503a,.04,.067,.44,x+d*1.22,y+.66+.093*slat,z)
       for(const l of [-.17,.17])for(const k of [-.17,.17])quay.box(0x292f2f,.044,.45,.044,x+d+k,y+.23,z+l)
     }
   }

@@ -40,11 +40,13 @@ function crown(count:number,cypress=false){
   const rand=randomSequence(1041)
   for(let i=0;i<count;i++){
     const a=2.39996*i,r=.18+rand()*.52,h=rand()*1.04
-    const reach=cypress?r*(1.-.72*h):r
-    const base=new T.Vector3(reach*Math.cos(a),cypress?5.8*h:h,reach*Math.sin(a))
+    // Uneven lobes leave gaps between sunlit branch tips.
+    const lobe=.18*Math.sin(a*3.1)+.14*Math.sin(a*5.+.8)
+    const reach=cypress?r*(1.-.72*h):r*(1.17+lobe)
+    const base=new T.Vector3(reach*Math.cos(a),cypress?5.8*h:h+lobe,reach*Math.sin(a))
     const y=new T.Vector3(Math.cos(a)*.67,.66+rand()*.69,Math.sin(a)*.67).normalize()
     const x=new T.Vector3(-Math.sin(a),0,Math.cos(a)).applyAxisAngle(y,(rand()-.5)*1.8)
-    const w=(1.28+rand()*.48)*(cypress?1.-.66*h:1)
+    const w=(1.28+rand()*.48)*(cypress?1.-.66*h:.89+lobe*.37)
     for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
       const p=base.clone().addScaledVector(x,(u-.5)*w).addScaledVector(y,v*(cypress?1.95:w))
       const normal=new T.Vector3(p.x,p.y-.46,p.z).normalize()
@@ -66,7 +68,7 @@ function crown(count:number,cypress=false){
 
 export type Plant=[number,number,number,number,number]
 export function greenery(wood:T.MeshStandardMaterial,clock:{value:number}){
-  const full=crown(26),spire=crown(140,true),bark=new T.CylinderGeometry(.065,.154,1,7)
+  const full=crown(30),spire=crown(140,true),bark=new T.CylinderGeometry(.065,.154,1,7)
   const leaves=new T.MeshStandardMaterial({map:spray(),side:T.DoubleSide,alphaTest:.32,vertexColors:true,roughness:.89})
   const depth=new T.MeshDepthMaterial({map:leaves.map,alphaTest:.32,depthPacking:T.RGBADepthPacking,side:T.DoubleSide})
   function wind(s:T.WebGLProgramParametersWithUniforms){
@@ -100,7 +102,7 @@ export function greenery(wood:T.MeshStandardMaterial,clock:{value:number}){
       const r=Math.sin(x*87+z*13)
       trunks.setMatrixAt(i,new T.Matrix4().makeScale(w,h+.2,w).setPosition(x,y+h/2-.06,z))
       o.position.set(x,y+h*.78,z)
-      o.scale.set(w,cypress?1+.13*r:w*(.88+.21*r),w)
+      o.scale.set(w,cypress?1+.13*r:w*(.88+.21*r),cypress?w:w*(.92+.19*r))
       o.rotation.set((cypress?.012:.07)*r,x*13,(cypress?.016:.16)*r)
       o.updateMatrix()
       crowns.setMatrixAt(i,o.matrix)

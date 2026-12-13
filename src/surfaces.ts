@@ -47,13 +47,20 @@ function masonry(textures:Awaited<ReturnType<typeof scan>>,metres:number){
       vec2 offset=vec2(dot(origin,normalize(abs(normal.x)>.5?instanceMatrix[2].xyz:instanceMatrix[0].xyz)),origin.y);
       vMapUv=((uv-.5)*span+offset)/repeatMetres;
       vNormalMapUv=vMapUv;
-      heightLF=origin.y+position.y*scaleLF.y;
+      // Split window surrounds share one weathering datum on the port apron.
+      bool quay=origin.x>2460.&&origin.x<2776.&&origin.z>1359.&&origin.z<1385.;
+      heightLF=position.y*scaleLF.y+(quay?origin.y-1.2:.5*scaleLF.y);
     `)
     s.fragmentShader='varying float heightLF;\n'+s.fragmentShader
       .replace('#include <map_fragment>',`
         #include <map_fragment>
         // Limewash pigment comes from the instance colour. Keep salt staining at grade.
-        diffuseColor.rgb*=vec3(1.43,1.53,1.66)*(1.-.26*(1.-smoothstep(.06,1.05,heightLF)));
+        float salt=1.-smoothstep(.06,1.05,heightLF);
+        vec3 streaks=texture2D(map,vMapUv*vec2(1.63,.19)).rgb;
+        float wash=texture2D(map,vMapUv*.29).r;
+        diffuseColor.rgb*=vec3(1.43,1.53,1.66)*(.77+.42*wash);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.67,.62,.56),salt);
+        diffuseColor.rgb*=.84+.32*streaks;
       `)
       .replace('#include <roughnessmap_fragment>',`
         vec3 surfaceNR=texture2D(normalMap,vNormalMapUv).rgb;
@@ -257,7 +264,7 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
   `)
   dome.material.addEventListener('dispose',()=>clouds.dispose())
   dome.renderOrder=-10
-  const ocean=bay(scene,clock,evening,sunDir,coast&&{...coast,clouds})
+  const ocean=bay(scene,clock,evening,sunDir,coast&&{...coast,clouds,night:uniforms.night,overcast})
   if(coast)dome.scale.setScalar(6)
   const sun=new T.DirectionalLight()
   sun.castShadow=true
@@ -302,7 +309,7 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
     dome.position.copy(p)
     if(coast){
       ocean.position.set(Math.round(p.x/4)*4,0,Math.round(p.z/4)*4)
-      fog.density=(dusk?.0011:.00078)+cloud*cloud*.0025
+      fog.density=(dusk?.00132:.00104)+cloud*cloud*.0025
       fog.color.set(dusk?0xb38381:0xb7cade).lerp(overcastTint.set(dusk?0x777e93:0x9caec0),cloud)
       sun.intensity=(dusk?2.45:4.65)*(1-cloud*.78)
       sun.color.set(dusk?0xff9962:0xffe6c6)

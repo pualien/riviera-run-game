@@ -1,3 +1,4 @@
+import {shopEdge} from './quayShops'
 import {sundayView} from './sundayView'
 import {coastalRain,sheltered,showerStrength} from './coastalRain'
 import {districtBounce} from './districtBounce'
@@ -97,8 +98,19 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   const car=makeCar('coupe',0xbd482c),walker=models.person('courier'),driver=models.person('courier')
   const footShadow=new T.Mesh(new T.PlaneGeometry(1.03,.82).rotateX(-Math.PI/2),shade)
   footShadow.position.y=.018;walker.root.add(footShadow)
-  const roadShadow=new T.Mesh(new T.PlaneGeometry(3.2,5.4).rotateX(-Math.PI/2),shade)
-  roadShadow.position.y=.045;car.root.add(roadShadow)
+  // Separate tire contacts keep all four corners grounded in open shade.
+  const footprint=paint(160,270,g=>{
+    g.fillStyle='#100e0c'
+    g.filter='blur(12px)'
+    g.globalAlpha=.72
+    g.fillRect(36,39,88,192)
+    g.filter='blur(3px)'
+    g.globalAlpha=.96
+    for(const x of [40,120])for(const z of [69,201])g.fillRect(x-7,z-12,14,24)
+  })
+  const roadShadow=new T.Mesh(new T.PlaneGeometry(3.2,5.4).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({map:footprint,transparent:true,depthWrite:false}))
+  roadShadow.position.y=.006;car.root.add(roadShadow)
   driver.root.position.set(-.37,.13,0);driver.root.scale.setScalar(.85);car.body.add(driver.root)
   const rider=models.person('courier')
   rider.update(0,0,'seated')
@@ -204,7 +216,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     }
   }
   const bounce=districtBounce(lights.late)
-  for(const mat of [photo,balcony,dante,plaster,stores,solid,shutter,moltedo])bounce.attach(mat)
+  for(const mat of [photo,balcony,dante,plaster,stores,solid,shutter,moltedo,tex.wall,tex.stone])bounce.attach(mat)
   function chunk(i:number,j:number){
     const x=i*size,z=j*size,key=tileKey(x,z),tile=imperia.tiles.get(key)
     const group=new T.Group()
@@ -314,6 +326,10 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
         if(yellowHouse&&k===0){
           colomboFront(group,a,b,low,roof-low)
           cornice(a,b,roof)
+          continue
+        }
+        if(shopEdge(a,b)){
+          fronts.wall(a,b,1.2+3.9,roof,index,false)
           continue
         }
         if(use){
@@ -546,15 +562,17 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     survey.light.move(p.x,p.z)
     closeUp(p,chunks.values(),s.dusk)
     if(!promenade&&p.x>2160&&p.x<3080&&p.z>1050&&p.z<1710){
-      promenade=calata(scene,tex,models,shade,lights)
+      promenade=calata(scene,tex,models,shade,lights,bounce)
       const pots:Plant[]=[]
       for(const [x,z,u,w] of blocks){
         if(u-x<8)continue
-        pots.push([x+.47,1.67,z+1.6,.41,.42],[u-.48,1.67,w+1.6,.32,.38])
+        const growth=.5+.5*Math.sin(x*7)
+        pots.push([x+.47,1.67,z+1.6,.53+.44*growth,.49+.16*growth],
+          [u-.48,1.67,w+1.6,.87-.46*growth,.59-.16*growth])
       }
       plant(scene,pots)
     }
-    promenade?.(v,dt,low,s.dusk)
+    promenade?.(v,dt,low,s.dusk,reduced)
     residents(v,dt,low,s.dusk)
     story.update(v,reduced)
     clock.value=v.tick/60;bob(clock.value,s.dusk);fountain(clock.value);wind(clock.value,p.x,p.z)
@@ -706,6 +724,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       part.geometry.dispose();part.material.dispose()
     }
     story.dispose();rain.dispose();bounce.dispose();car.body.add(driver.root);car.root.add(roadShadow)
+    footprint.dispose();roadShadow.geometry.dispose();roadShadow.material.dispose()
     ride?.dispose();reflections.dispose()
   },reset(){previous='';lastDrive=!lastDrive}}
 }
