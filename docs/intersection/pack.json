@@ -1,0 +1,166 @@
+{
+  "id": "2f9ade51c97e121d",
+  "bytes": 11215528,
+  "files": [
+    {
+      "url": "/assets/cove-5JJclRjK.js",
+      "bytes": 13400,
+      "hash": "1befddc6e668ec64a8239b6af22c999998e299a67047895297958ab9a96499ce"
+    },
+    {
+      "url": "/assets/index-Bkq8pv2N.css",
+      "bytes": 14309,
+      "hash": "f7385726ac6745fb4e2d21d8d3f87f111dfcc2a720d73feb028acf5b0cb5afce"
+    },
+    {
+      "url": "/assets/index-fJqJJw7B.js",
+      "bytes": 5280528,
+      "hash": "d7d0efc294dd06ac0a0e5256f1ff01ce2c9c25fa0e37f7bdaa089ce23305b98d"
+    },
+    {
+      "url": "/icon-192.png",
+      "bytes": 6065,
+      "hash": "a689ad70c242108da310dd8072b92893cfe5c1206d69411e69e8498e548f8a59"
+    },
+    {
+      "url": "/icon-512.png",
+      "bytes": 16673,
+      "hash": "49abe9e9df05bca1efe901bc40d22e06eb59ee5a4b43d773eb9ab44a87182367"
+    },
+    {
+      "url": "/index.html",
+      "bytes": 884,
+      "hash": "74f1954bace9c786e2eaa78a8641f01a7a046513e65253d99909388f82162c89"
+    },
+    {
+      "url": "/manifest.webmanifest",
+      "bytes": 579,
+      "hash": "80a57591ab25716c09058c18d8fe35a647bfbb4cfd0e62892b9c15fa3dab0ad3"
+    },
+    {
+      "url": "/maskable.png",
+      "bytes": 14608,
+      "hash": "db7c722a30cd6fb6a7e6b63ea44abc6422d53fd2190808b905a4b42915f98e1e"
+    },
+    {
+      "url": "/materials/bark-nr.webp",
+      "bytes": 327936,
+      "hash": "2f367eaaeeeeb18feb426752a96df4d249c99db7ae41bbbce7ba8dace9f5213c"
+    },
+    {
+      "url": "/materials/bark.webp",
+      "bytes": 183622,
+      "hash": "d07273b116a6835141496769bd42b24b03be67f2d2ef5255d89933a1c301cb9a"
+    },
+    {
+      "url": "/materials/fork.bin",
+      "bytes": 376830,
+      "hash": "5bff8ba6832612fab826c015462da9350c35ace68eeb28a26d7394c05920aa4f"
+    },
+    {
+      "url": "/materials/render-nr.webp",
+      "bytes": 207208,
+      "hash": "f50a8cf3988524c5a117a852d0fe98c38b95905a35e9d6dc79b32811fe62dc4c"
+    },
+    {
+      "url": "/materials/render.webp",
+      "bytes": 21926,
+      "hash": "ea4aa0756fc2ef85272c6ed73e3c46decad048777e30b3fddf2a5d9e2cb1cc27"
+    },
+    {
+      "url": "/materials/road-nr.webp",
+      "bytes": 671942,
+      "hash": "8b02835387ba6e9db68bdb2b6451a89c5754943eb120068bb8c51ee2224a92d7"
+    },
+    {
+      "url": "/materials/road.webp",
+      "bytes": 337474,
+      "hash": "e84855af60b3b596b40811b342a716ad5f02d4d7890f2a4f4049c8a6ca86107e"
+    },
+    {
+      "url": "/materials/sky.webp",
+      "bytes": 108018,
+      "hash": "cd76dc80165bb91abaa244e79fdff58ae317a475cd85b18f49fe11edcf98d8f3"
+    },
+    {
+      "url": "/materials/steel-nr.webp",
+      "bytes": 119218,
+      "hash": "d9d7560206d1e4c3559d95cc9f231bcd9c5d6f656611ce8268b707b3f79f706a"
+    },
+    {
+      "url": "/materials/steel.webp",
+      "bytes": 17060,
+      "hash": "af91d6fa4ae2367f94b50682484afa18445c989c37ac2a8f764cc63247e2e3d5"
+    },
+    {
+      "url": "/materials/stone-nr.webp",
+      "bytes": 334860,
+      "hash": "3fc557e5cada8e62216736d7d2a1d26de1cc688c70ef1cadf097b69003bdb310"
+    },
+    {
+      "url": "/materials/stone.webp",
+      "bytes": 309608,
+      "hash": "36359af945f65eb302d5039b80da8cc2e92e98cd083dfacf2de26ec2bc182acb"
+    },
+    {
+      "url": "/materials/walk-nr.webp",
+      "bytes": 210406,
+      "hash": "6921512dd482b2eaee5a8ca276f34e77893bbed8ba3b800187d432ee860c630d"
+    },
+    {
+      "url": "/materials/walk.webp",
+      "bytes": 99572,
+      "hash": "7b6f93f73e2b668d4e3fd75dc76e9c68b2dc72c7cefa15315055a2f599ad619b"
+    },
+    {
+      "url": "/models/board.glb",
+      "bytes": 24164,
+      "hash": "38e9b752df8a43b809ee05cfdebbf6437948beadafaf460ec050ced7057892d0"
+    },
+    {
+      "url": "/models/case.glb",
+      "bytes": 51640,
+      "hash": "badfe679442d5dc439ffb29fbe2b7eb966d83d6b30017bcc6716a65475009e6a"
+    },
+    {
+      "url": "/models/courier.glb",
+      "bytes": 1220672,
+      "hash": "8748fe7749d1ffc5a17fa16e6062fac430b72cda503e82b9af683e2ab45bf6ca"
+    },
+    {
+      "url": "/models/handcart.glb",
+      "bytes": 59016,
+      "hash": "81113617e902954486790666ce527214c30c72804346b1fcdf0d9a74d9faf3fe"
+    },
+    {
+      "url": "/models/linen-nr.webp",
+      "bytes": 102648,
+      "hash": "71e47eda2daaffb7ba1d50d1e139212c80dfe56f48aa61fb2974867be327f664"
+    },
+    {
+      "url": "/models/linen.webp",
+      "bytes": 34422,
+      "hash": "e0e4aa68ad991e7f2676ef66c11d4acf87ceb0bea015458f992056400d4c3eea"
+    },
+    {
+      "url": "/models/mooring.glb",
+      "bytes": 20224,
+      "hash": "1211a3ad55cda39c09545136817df2f4b2489a317f5aea0e94d50f14ae6a4b35"
+    },
+    {
+      "url": "/models/quay-far.glb",
+      "bytes": 7204,
+      "hash": "a80560670ae046f88b6f7620d714ce1d3632d08e40976cd9f1fd5dc1c924bfdb"
+    },
+    {
+      "url": "/models/quay.glb",
+      "bytes": 39780,
+      "hash": "319df8437dda57bae6ab671e472673715573b33d3efd88d4254eb3a2ecab5aa7"
+    },
+    {
+      "url": "/models/van.glb",
+      "bytes": 983032,
+      "hash": "6bcb4e69b2e53deebde25725f6255920afa1b7f659650e6f227d76c9a00c5aa3"
+    }
+  ]
+}

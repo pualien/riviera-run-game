@@ -1,0 +1,62 @@
+{
+  "browser": "158.0.8127.108",
+  "build": "8af6586fc997196a",
+  "rides": [
+    {
+      "name": "Emi",
+      "from": 0,
+      "stages": [
+        {
+          "x": 4.2,
+          "z": 174,
+          "action": "Pick up Emi",
+          "stage": "aboard",
+          "ticks": 85
+        },
+        {
+          "x": 4.2,
+          "z": -177,
+          "action": "Drop off Emi",
+          "stage": "done",
+          "ticks": 112
+        }
+      ]
+    },
+    {
+      "name": "Nico",
+      "from": 1,
+      "stages": [
+        {
+          "x": 4.2,
+          "z": -177,
+          "action": "Pick up Nico",
+          "stage": "aboard",
+          "ticks": 112
+        },
+        {
+          "x": 4.2,
+          "z": 174,
+          "action": "Drop off Nico",
+          "stage": "done",
+          "ticks": 85
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "contact": {
+    "tick": 410,
+    "kind": "traffic",
+    "actor": "01",
+    "x": 2.6,
+    "z": 161.15104481720743,
+    "y": 0.45,
+    "side": 0,
+    "direction": 1,
+    "severity": 0.7128180412938606,
+    "damage": 0.399178103124562,
+    "changedPixels": 315298,
+    "stopped": true
+  },
+  "webgl": 0
+}

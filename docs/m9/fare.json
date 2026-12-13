@@ -1,0 +1,55 @@
+{
+  "browser": "158.0.8127.108",
+  "device": "Chrome desktop touch emulation",
+  "errors": [],
+  "id": "628c6902a622d735",
+  "restored": {
+    "tick": 74,
+    "job": {
+      "kind": "fare",
+      "id": "alba/fare/29dcd027-7fab-40c4-b55e-504645ace2f5",
+      "stage": 1,
+      "start": 4
+    },
+    "car": {
+      "x": 3,
+      "z": 81.27074999999999,
+      "heading": 0,
+      "speed": 7.529999999999995,
+      "y": 0,
+      "kind": "coupe",
+      "damage": 0,
+      "owned": true,
+      "paint": 14632995,
+      "travel": 4.729249999999998,
+      "steer": 0,
+      "braking": false
+    },
+    "balance": 0
+  },
+  "arrival": {
+    "tick": 591,
+    "job": {
+      "kind": "fare",
+      "id": "alba/fare/29dcd027-7fab-40c4-b55e-504645ace2f5",
+      "stage": 1,
+      "start": 4
+    },
+    "car": {
+      "x": -1.9045833038653484,
+      "z": -35.13095587190741,
+      "heading": -0.00577955143707172,
+      "speed": 0,
+      "y": 0,
+      "kind": "coupe",
+      "damage": 0,
+      "owned": true,
+      "paint": 14632995,
+      "travel": 121.5180833333341,
+      "steer": 0,
+      "braking": true
+    },
+    "balance": 0
+  },
+  "finalBalance": 45
+}

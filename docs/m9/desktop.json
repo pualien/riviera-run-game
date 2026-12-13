@@ -1,0 +1,524 @@
+{
+  "build": "628c6902a622d735",
+  "browser": "158.0.8127.108",
+  "os": "darwin 27.2.0",
+  "cpu": "Apple M1 Pro",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "run": "first",
+  "seconds": 600,
+  "errors": [],
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+  "seed": 5476,
+  "stats": {
+    "seconds": 600.0092999999999,
+    "frames": 35981,
+    "fps": 59.97,
+    "p50": 16.7,
+    "p95": 16.7,
+    "p99": 16.8,
+    "max": 300.1,
+    "over33ms": 3
+  },
+  "scale": {
+    "1": 35981
+  },
+  "stages": [
+    {
+      "name": "boarding",
+      "seconds": 4.0165,
+      "frames": 240,
+      "fps": 59.75,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.4,
+      "over33ms": 1,
+      "activity": {
+        "last": "aboard",
+        "boarding": true
+      }
+    },
+    {
+      "name": "market",
+      "seconds": 70.01389999999999,
+      "frames": 4201,
+      "fps": 60,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over33ms": 0,
+      "activity": {
+        "meters": 398,
+        "traffic": 6,
+        "rain": true
+      }
+    },
+    {
+      "name": "waterfront",
+      "seconds": 70.0138,
+      "frames": 4200,
+      "fps": 59.99,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 33.4,
+      "over33ms": 1,
+      "activity": {
+        "meters": 502,
+        "traffic": 6
+      }
+    },
+    {
+      "name": "launch",
+      "seconds": 28.015600000000006,
+      "frames": 1681,
+      "fps": 60,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over33ms": 0,
+      "activity": {
+        "aboard": true,
+        "displacementM": 213.6
+      }
+    },
+    {
+      "name": "swim",
+      "seconds": 24.01569999999998,
+      "frames": 1441,
+      "fps": 60,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over33ms": 0,
+      "activity": {
+        "moving": true
+      }
+    },
+    {
+      "name": "screening",
+      "seconds": 24.015700000000013,
+      "frames": 1441,
+      "fps": 60,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over33ms": 0,
+      "activity": {
+        "atCinema": true
+      }
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 379.9181,
+      "frames": 22777,
+      "fps": 59.95,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 300.1,
+      "over33ms": 1,
+      "activity": {
+        "meters": 2657,
+        "laps": 4,
+        "collisionResets": 0
+      }
+    }
+  ],
+  "samples": [
+    {
+      "name": "boarding",
+      "seconds": 0.03339999999999964,
+      "scale": 1,
+      "heap": 113259316,
+      "geometries": 394,
+      "textures": 114,
+      "calls": 488
+    },
+    {
+      "name": "market",
+      "seconds": 4.0332,
+      "scale": 1,
+      "heap": 121197254,
+      "geometries": 395,
+      "textures": 114,
+      "calls": 520
+    },
+    {
+      "name": "market",
+      "seconds": 19.0493,
+      "scale": 1,
+      "heap": 122369177,
+      "geometries": 399,
+      "textures": 118,
+      "calls": 355
+    },
+    {
+      "name": "market",
+      "seconds": 34.0654,
+      "scale": 1,
+      "heap": 113295177,
+      "geometries": 399,
+      "textures": 118,
+      "calls": 275
+    },
+    {
+      "name": "market",
+      "seconds": 49.081399999999995,
+      "scale": 1,
+      "heap": 115555853,
+      "geometries": 407,
+      "textures": 121,
+      "calls": 201
+    },
+    {
+      "name": "market",
+      "seconds": 64.0975,
+      "scale": 1,
+      "heap": 124229542,
+      "geometries": 413,
+      "textures": 121,
+      "calls": 194
+    },
+    {
+      "name": "waterfront",
+      "seconds": 74.0638,
+      "scale": 1,
+      "heap": 117953930,
+      "geometries": 414,
+      "textures": 121,
+      "calls": 514
+    },
+    {
+      "name": "waterfront",
+      "seconds": 89.0798,
+      "scale": 1,
+      "heap": 118199569,
+      "geometries": 422,
+      "textures": 124,
+      "calls": 250
+    },
+    {
+      "name": "waterfront",
+      "seconds": 104.0959,
+      "scale": 1,
+      "heap": 103817754,
+      "geometries": 426,
+      "textures": 125,
+      "calls": 208
+    },
+    {
+      "name": "waterfront",
+      "seconds": 119.112,
+      "scale": 1,
+      "heap": 104833438,
+      "geometries": 430,
+      "textures": 125,
+      "calls": 199
+    },
+    {
+      "name": "waterfront",
+      "seconds": 134.128,
+      "scale": 1,
+      "heap": 106729934,
+      "geometries": 430,
+      "textures": 125,
+      "calls": 187
+    },
+    {
+      "name": "launch",
+      "seconds": 144.061,
+      "scale": 1,
+      "heap": 107190642,
+      "geometries": 434,
+      "textures": 125,
+      "calls": 104
+    },
+    {
+      "name": "launch",
+      "seconds": 159.077,
+      "scale": 1,
+      "heap": 107864071,
+      "geometries": 440,
+      "textures": 126,
+      "calls": 355
+    },
+    {
+      "name": "swim",
+      "seconds": 172.0765,
+      "scale": 1,
+      "heap": 110539119,
+      "geometries": 440,
+      "textures": 126,
+      "calls": 285
+    },
+    {
+      "name": "swim",
+      "seconds": 187.0925,
+      "scale": 1,
+      "heap": 106355340,
+      "geometries": 441,
+      "textures": 126,
+      "calls": 250
+    },
+    {
+      "name": "screening",
+      "seconds": 196.09220000000002,
+      "scale": 1,
+      "heap": 110575597,
+      "geometries": 445,
+      "textures": 132,
+      "calls": 301
+    },
+    {
+      "name": "screening",
+      "seconds": 211.1083,
+      "scale": 1,
+      "heap": 109752646,
+      "geometries": 445,
+      "textures": 132,
+      "calls": 287
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 220.1245,
+      "scale": 1,
+      "heap": 136662848,
+      "geometries": 479,
+      "textures": 154,
+      "calls": 58
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 235.1407,
+      "scale": 1,
+      "heap": 135092955,
+      "geometries": 500,
+      "textures": 172,
+      "calls": 73
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 250.1567,
+      "scale": 1,
+      "heap": 145073592,
+      "geometries": 505,
+      "textures": 176,
+      "calls": 43
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 265.1727,
+      "scale": 1,
+      "heap": 150740056,
+      "geometries": 523,
+      "textures": 192,
+      "calls": 71
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 280.1888,
+      "scale": 1,
+      "heap": 150479108,
+      "geometries": 538,
+      "textures": 204,
+      "calls": 60
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 295.2049,
+      "scale": 1,
+      "heap": 155054138,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 82
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 310.221,
+      "scale": 1,
+      "heap": 155318637,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 45
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 325.237,
+      "scale": 1,
+      "heap": 155426744,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 54
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 340.2531,
+      "scale": 1,
+      "heap": 155500944,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 78
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 355.2692,
+      "scale": 1,
+      "heap": 154648669,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 80
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 370.28520000000003,
+      "scale": 1,
+      "heap": 151794329,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 43
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 385.30129999999997,
+      "scale": 1,
+      "heap": 153151460,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 53
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 400.3173,
+      "scale": 1,
+      "heap": 151868866,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 67
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 415.33340000000004,
+      "scale": 1,
+      "heap": 157186177,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 84
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 430.3495,
+      "scale": 1,
+      "heap": 156632679,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 45
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 445.36560000000003,
+      "scale": 1,
+      "heap": 154672002,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 43
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 460.38160000000005,
+      "scale": 1,
+      "heap": 155669393,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 61
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 475.3977,
+      "scale": 1,
+      "heap": 155785751,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 78
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 490.4137,
+      "scale": 1,
+      "heap": 154795595,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 54
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 505.4298,
+      "scale": 1,
+      "heap": 157227910,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 60
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 520.4459,
+      "scale": 1,
+      "heap": 152293979,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 55
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 535.462,
+      "scale": 1,
+      "heap": 156804987,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 74
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 550.478,
+      "scale": 1,
+      "heap": 153362744,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 64
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 565.4941,
+      "scale": 1,
+      "heap": 157086450,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 54
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 580.5101999999999,
+      "scale": 1,
+      "heap": 157530147,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 80
+    },
+    {
+      "name": "Porto Alba",
+      "seconds": 595.5262999999999,
+      "scale": 1,
+      "heap": 152427619,
+      "geometries": 549,
+      "textures": 210,
+      "calls": 79
+    }
+  ]
+}

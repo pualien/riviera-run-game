@@ -1,0 +1,8 @@
+units("m")
+shellcase = cyl(0.191,0.096,segs=36,axis=z) | bevel(top_rim,0.007,segs=2) | bevel(bottom_rim,0.007,segs=2) | rot(0,90,0) | move(0,0,-0.239) | mat("brushed_aluminium",color=(0.69,0.71,0.67),metallic=0.58,roughness=0.37)
+band = cyl(0.195,0.042,segs=36,axis=x) | move(0,0,-0.239) | mat("rubber",color=(0.11,0.13,0.12))
+inset = cyl(0.146,0.099,segs=36,axis=x) | move(0,0,-0.239) | mat("enamel",color=(0.18,0.30,0.31),metallic=0.25)
+channel = torus(0.152,0.004,segs=36) | rot(0,90,0) | move(0.048,0,-0.239) | mat("chrome",color=(0.78,0.81,0.78),metallic=0.78)
+grip = cyl(0.013,0.135,segs=10,axis=y) | mat("leather",color=(0.22,0.16,0.12))
+mounts = box(0.031,0.011,0.069,at=(0,-0.062,-0.031)) | array(2,step=(0,0.124,0)) | mat("brass",color=(0.79,0.57,0.28),metallic=0.72)
+latches = box(0.073,0.023,0.042,at=(0,-0.19,-0.239)) | array(2,step=(0,0.38,0)) | mat("brass",color=(0.79,0.57,0.28),metallic=0.72)

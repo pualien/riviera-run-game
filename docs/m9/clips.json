@@ -1,0 +1,51 @@
+{
+  "browser": "158.0.8127.108",
+  "errors": [],
+  "checks": [
+    {
+      "fps": 30,
+      "heading": 0,
+      "frames": 36
+    },
+    {
+      "fps": 30,
+      "heading": 1.5707963267948966,
+      "frames": 36
+    },
+    {
+      "fps": 30,
+      "heading": 3.141592653589793,
+      "frames": 36
+    },
+    {
+      "fps": 60,
+      "heading": 0,
+      "frames": 72
+    },
+    {
+      "fps": 60,
+      "heading": 1.5707963267948966,
+      "frames": 72
+    },
+    {
+      "fps": 60,
+      "heading": 3.141592653589793,
+      "frames": 72
+    }
+  ],
+  "build": "628c6902a622d735",
+  "speechRequests": [
+    {
+      "text": "Fresh bread, warm from the oven!",
+      "local": true,
+      "lang": "en-US"
+    },
+    "cancel",
+    {
+      "text": "The courtyard’s filling up.",
+      "local": true,
+      "lang": "en-GB"
+    },
+    "cancel"
+  ]
+}

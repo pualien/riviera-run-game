@@ -1,0 +1,203 @@
+import * as T from 'three'
+
+// Sample the rendered swell at a mooring or wake in world coordinates.
+export const swell=(x:number,z:number,t:number)=>
+  .037*Math.sin(.16*x+.32*z+1.52*t)+.016*Math.sin(.025*x-.18*z+1.08*t)
+
+// The same two gravity waves set the mesh height, shading and reflection ray.
+// k is in radians per metre. The downward gradient is the horizontal normal.
+export const wavesGLSL=`
+  const vec2 k0=vec2(.16,.32),k1=vec2(.025,-.18);
+  vec2 phaseAt(vec2 x,float t){
+    return vec2(dot(x,k0)+t*1.52,dot(x,k1)+t*1.08);
+  }
+  vec2 swellNormal(vec2 x,float t){
+    vec2 c=cos(phaseAt(x,t));
+    return -.037*c.x*k0-.016*c.y*k1;
+  }
+`
+export const reef=new T.Vector2(191,103)
+// Orthogonal slopes and elevation of a periodic wind ripple. Filter the
+// slopes, not the reflected highlights, so ripples settle into a softer
+// specular response at distance. Reuse the same 128² field in three swells.
+function ripple(){
+  const size=128,field=new Float32Array(size*size*3)
+  for(let n=0;n<31;n++){
+    const u=n*7%25-12,v=3+n*5%19,f=Math.hypot(u,v)
+    for(let i=0;i<size;i++)for(let j=0;j<size;j++){
+      const phase=(u*i+v*j)*(2*Math.PI/size)+n*7.31
+      const slope=Math.cos(phase)/f
+      const k=(i+j*size)*3
+      field[k]+=u*slope;field[k+1]+=v*slope;field[k+2]+=Math.sin(phase)
+    }
+  }
+  const bytes=new Uint8ClampedArray(size*size*4)
+  for(let i=0;i<size*size;i++){
+    bytes[i*4]=128+field[i*3]*14
+    bytes[i*4+1]=128+field[i*3+1]*14
+    bytes[i*4+2]=128+field[i*3+2]*12
+    bytes[i*4+3]=255
+  }
+  const texture=new T.DataTexture(new Uint8Array(bytes.buffer),size,size)
+  texture.wrapS=texture.wrapT=T.RepeatWrapping
+  texture.magFilter=T.LinearFilter
+  texture.minFilter=T.LinearMipmapLinearFilter
+  texture.generateMipmaps=true
+  texture.anisotropy=4
+  texture.needsUpdate=true
+  return texture
+}
+
+export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vector3,coast?:{shore:T.Texture,satellite:T.Texture,clouds:T.Texture}){
+  const field=ripple()
+  const mat=new T.ShaderMaterial({
+    defines:coast?{LIGURIA:1}:{},
+    uniforms:{shore:{value:coast?.shore},satellite:{value:coast?.satellite},cloudSheet:{value:coast?.clouds},t,dusk,sun:{value:sun},waves:{value:field},reef:{value:reef}},
+    vertexShader:`
+      varying vec3 pt;
+      uniform float t;
+      #ifdef LIGURIA
+        uniform sampler2D shore;
+      #endif
+      ${wavesGLSL}
+      void main(){
+        pt=(modelMatrix*vec4(position,1.)).xyz;
+        pt.y+=dot(vec2(.037,.016),sin(phaseAt(pt.xz,t)));
+        #ifdef LIGURIA
+          vec2 coastUV=(pt.xz-vec2(-3456.,768.))/vec2(8704.,4096.);
+          vec2 fetchInfo=texture2D(shore,coastUV).rg;
+          float seaState=smoothstep(.06,.68,fetchInfo.r)*fetchInfo.g;
+          pt.y+=seaState*(.18*sin(dot(pt.xz,vec2(.073,.242))+1.57*t)+.079*sin(dot(pt.xz,vec2(-.35,.17))+1.96*t));
+        #endif
+        gl_Position=projectionMatrix*viewMatrix*vec4(pt,1.);
+      }`,
+    fragmentShader:`
+      varying vec3 pt;
+      uniform float t,dusk;
+      uniform vec3 sun;
+      uniform vec2 reef;
+      uniform sampler2D waves;
+      #ifdef LIGURIA
+        uniform sampler2D shore,satellite,cloudSheet;
+      #endif
+      ${wavesGLSL}
+      void main(){
+        vec3 ray=normalize(pt-cameraPosition);
+        vec2 p=pt.xz;
+        float d=distance(pt,cameraPosition);
+        // The broad offshore wave keeps the far horizon broken after the
+        // smaller ripples have averaged to neutral through the mip chain.
+        vec3 wind=texture2D(waves,p*vec2(.009,.013)+t*vec2(.006,.021)).rgb-.5;
+        vec3 a=texture2D(waves,p*vec2(.042,.065)+t*vec2(.019,.069)).rgb-.5;
+        mat2 turn=mat2(.8,.6,-.6,.8);
+        vec3 b=texture2D(waves,turn*p*.148+vec2(.037,-.107)*t+a.b*.023).rgb-.5;
+        vec3 c=texture2D(waves,p.yx*vec2(.37,.21)+t*vec2(.189,-.091)+b.b*.023).rgb-.5;
+        // Longer waves have the frequencies used for hull roll and heave.
+        vec2 slope=.23*wind.rg+.31*a.rg+.21*(b.rg*turn)+.13*c.gr+swellNormal(p,t);
+        #ifdef LIGURIA
+          vec2 coastUV=(p-vec2(-3456.,768.))/vec2(8704.,4096.);
+          vec2 sea=texture2D(shore,coastUV).rg;
+          float shoreDist=sea.r*127.5;
+          float exposed=sea.g;
+          float seaState=smoothstep(.06,.68,sea.r)*exposed;
+          slope*=.58+.46*exposed;
+          slope-=seaState*(.18*vec2(.073,.242)*cos(dot(p,vec2(.073,.242))+1.57*t)
+                         +.079*vec2(-.35,.17)*cos(dot(p,vec2(-.35,.17))+1.96*t));
+        #endif
+        vec3 normal=normalize(vec3(slope.x,1.,slope.y));
+        vec3 r=reflect(ray,normal);
+        float fr=pow(1.-clamp(dot(-ray,normal),0.,1.),4.);
+        vec3 blue=mix(vec3(.006,.145,.12),vec3(.003,.052,.082),smoothstep(8.,43.,d));
+        #ifdef LIGURIA
+          vec3 coastRGB=texture2D(satellite,p/10752.+.5).rgb;
+          float marine=smoothstep(.012,.065,coastRGB.b-coastRGB.r);
+          float clarity=clamp(2.9*(coastRGB.g-.035),0.,1.)*marine;
+          float shallow=exp(-shoreDist*.047);
+          blue=mix(vec3(.002,.035,.077),vec3(.006,.099,.126),clarity);
+          blue=mix(blue,vec3(.013,.216,.197),shallow*(.51+.49*exposed));
+          blue*=.62+.38*smoothstep(0.,3.5,shoreDist);
+        #endif
+        blue*=1.+.39*wind.b+.69*a.b+.31*b.b;
+        vec3 air=mix(vec3(.38,.47,.552),vec3(.125,.075,.142),dusk);
+        // Darker broken horizon below the hills, with a slice of clear sky
+        // above it. Drives the fallback where screen-space rays leave frame.
+        float clear=smoothstep(.085,.204,r.y+.14*a.b);
+        float mu=clamp(dot(r,sun),0.,1.);
+        vec3 sky=mix(vec3(.482,.641,.907),vec3(.219,.088,.161),dusk);
+        sky+=mix(vec3(.39,.34,.23),vec3(.91,.325,.147),dusk)*pow(mu,11.);
+        vec3 reflected=mix(air*.17,sky,clear);
+        #ifdef LIGURIA
+          vec2 skyUV=vec2(.602+atan(r.x,-r.z)*.159155-atan(sun.x,-sun.z)*.159155+.012*sin(t*.004),
+                          asin(clamp(r.y,0.,.999))*.63662);
+          vec3 cloud=texture2D(cloudSheet,skyUV).rgb;
+          vec3 vault=cloud*mix(vec3(.77,.96,1.22),vec3(.31,.18,.23),dusk);
+          reflected=mix(air*.31,mix(sky,vault,.77),smoothstep(.0,.145,r.y));
+          fr=.021+.979*pow(1.-clamp(dot(-ray,normal),0.,1.),5.);
+        #else
+        // A broken reflection of the dark coastal ridge across the bay.
+        // Use the nearest intersection of the ray with its radial envelope.
+        vec2 off=p-vec2(26.,0.);
+        float radial=dot(off,r.xz);
+        float reach=sqrt(max(0.,radial*radial+307.*307.-dot(off,off)))-radial;
+        float ridge=smoothstep(.15,.83,texture2D(waves,(off+r.xz*reach)*.0014).b);
+        float crestHeight=reach*max(0.,r.y);
+        float ridgeMask=1.-smoothstep(8.+ridge*28.,21.+ridge*56.,crestHeight);
+        reflected=mix(reflected,air*vec3(.39,.45,.37),ridgeMask*.58);
+        #endif
+        vec3 col=blue*(1.12-.94*dusk)+fr*reflected*.76;
+        // A sparse whitecap breaks the smooth sky response at wave crests.
+        float crest=smoothstep(.34,.59,a.b+.67*b.b+.36*c.b);
+        #ifdef LIGURIA
+          crest*=.14+.72*exposed;
+          col*=.94+.08*wind.b;
+        #endif
+        col+=crest*mix(vec3(.48,.57,.61),vec3(.11,.057,.086),dusk);
+        float rough=smoothstep(18.,125.,d);
+        vec3 glare=mix(vec3(1.,.79,.49),vec3(.38,.14,.054),dusk);
+        // Broaden the hot spot as a pixel spans more than one wavelet.
+        float spread=1.+min(7.,length(fwidth(slope))*28.);
+        col+=glare*(pow(mu,180.-rough*113.)*(1.5-rough)+pow(mu,831./spread)*10./spread);
+        #ifdef LIGURIA
+          // The moving breaker follows the local shore instead of a fixed axis.
+          float run=shoreDist+1.6*wind.b+.85*b.b+.36*c.b;
+          float crestLine=cos(run*1.14+t*1.42+wind.b*1.7);
+          float lace=smoothstep(-.25,.36,b.b+.59*c.r+.54*a.b);
+          float rush=(1.-smoothstep(.26,2.1,run-.58*sin(t*1.42)))*(.22+.78*lace);
+          float breakers=smoothstep(.55,.995,crestLine)*exp(-.189*shoreDist)*lace;
+          float foam=(rush+breakers)*(.12+.88*exposed)*(1.-smoothstep(80.,225.,d));
+          col=mix(col,mix(vec3(.68,.81,.8),vec3(.28,.155,.13),dusk),clamp(foam,0.,.93));
+          col=mix(col,air,.88*smoothstep(90.,1380.,d));
+        #else
+        // Pale broken water on the reef. Echo the lighthouse in the bay
+        // beyond the 125 m range of the scene's screen-space reflection.
+        vec2 delta=reef-p;
+        float along=dot(delta,r.xz);
+        float miss=length(delta-r.xz*along);
+        float mark=(1.-smoothstep(1.7,3.8,miss))*step(0.,along)*(1.-smoothstep(11.,17.,r.y*along));
+        col=mix(col,mix(vec3(.43,.36,.25),vec3(.116,.051,.041),dusk),mark*.46);
+        float shoal=length(delta*vec2(1.,.68))+3.1*a.b;
+        float surf=smoothstep(4.,7.,shoal)*(1.-smoothstep(7.,10.,shoal));
+        col+=mix(vec3(.57,.609,.55),vec3(.14,.08,.063),dusk)*surf*smoothstep(-.19,.28,a.r+b.b);
+        col=mix(col,air,.64*smoothstep(33.,423.,d));
+        #endif
+        // Alpha is a reflection mask for finish(), never canvas transparency.
+        gl_FragColor=vec4(col,.009);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  })
+  mat.addEventListener('dispose',()=>field.dispose())
+  // Bias the grid towards the walkable waterfront, keeping the outer
+  // kilometre coarse. Displacement is anchored to the harbour, never the player.
+  const grid=new T.PlaneGeometry(2,2,144,192).rotateX(-Math.PI/2)
+  const p=grid.attributes.position
+  const spread=(v:number,near:number)=>coast?v*(96+5160*v**8):v*(near+(550-near)*v**6)
+  for(let i=0;i<p.count;i++)p.setXYZ(i,spread(p.getX(i),124),0,spread(p.getZ(i),201))
+  const ocean=new T.Mesh(grid,mat)
+  ocean.position.y=-1.24
+  // Draw last among opaque meshes so the road and hills can reject covered
+  // water fragments before the normal and Fresnel calculations.
+  ocean.renderOrder=5
+  scene.add(ocean)
+  return ocean
+}

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Last Ferry · Compare gameplay</title>
+<link rel="icon" href="/icon-192.png">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--sun:#ffca66;--paper:#fff5da;--soft:#a4b9bc;--rule:#36505a}
+body{margin:0;padding:16px clamp(14px,3vw,54px) 28px;background:#091e27;color:var(--paper);font:500 16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:min(100%,max(820px,calc((100svh - 194px) * 1.779)),1560px);margin:auto}
+header,footer,.title,nav,.toggle{display:flex;align-items:center}
+header,footer{justify-content:space-between;gap:14px}
+header{margin-bottom:13px;border-bottom:1px solid var(--rule);padding-bottom:10px}
+.title{gap:12px}
+h1{font:italic 600 clamp(25px,2.4vw,36px)/1 Georgia,serif;letter-spacing:-.03em;margin:0}
+header span{padding-left:14px;margin-left:4px;border-left:1px solid var(--rule);color:var(--soft)}
+svg{color:var(--sun)}
+a,button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;color:inherit;font:inherit;border:0;background:transparent;cursor:pointer;text-decoration:none}
+a{gap:9px;color:var(--sun);font-weight:650}
+a:hover{text-decoration:underline}
+button{color:var(--soft);border-bottom:2px solid transparent;padding:0 6px}
+button:hover{color:var(--paper)}
+button[aria-pressed=true]{color:var(--sun);border-color:currentColor}
+nav{flex-wrap:wrap;gap:0 clamp(8px,2vw,28px);margin-bottom:12px}
+figure{margin:0;width:100%;aspect-ratio:1366/768;isolation:isolate;position:relative;overflow:hidden;background:#0d2f3b;--at:50%;user-select:none}
+figure img,input{position:absolute;inset:0;width:100%;height:100%;margin:0}
+#before{clip-path:inset(0 calc(100% - var(--at)) 0 0)}
+.line{position:absolute;left:var(--at);top:0;bottom:0;width:2px;background:var(--paper);transform:translateX(-1px);box-shadow:0 0 6px #0007}
+.line span{position:absolute;display:grid;place-items:center;top:50%;left:50%;width:46px;height:46px;border:2px solid var(--paper);border-radius:50%;background:#092633ed;color:var(--paper);transform:translate(-50%,-50%)}
+.line svg{color:inherit}
+input{opacity:0;cursor:ew-resize;touch-action:pan-y}
+figure:focus-within{outline:3px solid var(--sun);outline-offset:3px}
+footer{padding-top:8px;flex-wrap:wrap}
+footer span{font-size:14px;color:var(--soft)}
+.toggle{gap:12px}
+.toggle button{padding-inline:6px}
+:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
+@media(max-width:700px){
+  header span{display:none}
+  header{margin-bottom:5px}
+  nav{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 10px}
+  button{font-size:15px;padding-inline:0;min-width:48px}
+  .toggle{width:100%;justify-content:space-evenly}
+  footer{flex-direction:column;align-items:start;gap:10px}
+  footer span{line-height:1.55}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="title">
+<svg width="37" height="32" viewBox="0 0 39 34" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+<path d="M5 18a14.5 14.5 0 0 1 29 0" fill="currentColor" stroke="none"/>
+<path d="M1 22q4-3 9 0t9 0t9 0t10 0M5 28q4-3 9 0t10 0t10 0"/>
+</svg><h1>Last Ferry</h1><span>Gameplay comparison</span></div>
+<a href="http://127.0.0.1:4173/">Play preview <span style="display:inline;padding:0;margin:0;border:none;color:inherit" aria-hidden="true">↗</span></a>
+</header>
+<nav aria-label="Camera">
+<button aria-pressed="true" data-view="A">The fork</button>
+<button aria-pressed="false" data-view="B">Workshop</button>
+<button aria-pressed="false" data-view="C">After rain</button>
+<button aria-pressed="false" data-view="dusk">Dusk</button>
+<button aria-pressed="false" data-view="market">Market</button>
+<button aria-pressed="false" data-view="sea">Waterfront</button>
+</nav>
+<figure>
+<img id="after" alt="Updated game at the fork">
+<img id="before" alt="Previous game at the fork">
+<div class="line" aria-hidden="true"><span><svg width="27" height="20" viewBox="0 0 27 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4l-6 6 6 6m9-12 6 6-6 6"/></svg></span></div>
+<input type="range" min="0" max="100" value="50" aria-label="Share of the image showing the previous build" aria-describedby="hint">
+</figure>
+<footer>
+<div class="toggle" role="group" aria-label="Display mode">
+<button data-at="100" aria-pressed="false">Before</button>
+<button data-at="50" aria-pressed="true">Split</button>
+<button data-at="0" aria-pressed="false">After</button>
+</div>
+<span id="hint">Drag or use arrow keys. Earlier build on the left, updated on the right.</span>
+</footer>
+</main>
+<script>
+const select=s=>document.querySelector(s)
+const scenes=document.querySelectorAll('[data-view]'), modes=document.querySelectorAll('[data-at]')
+const range=select('input')
+const params=new URLSearchParams(location.search)
+const m3=params.has('m3'),plus=params.has('m1plus')
+const paths=m3?['../m3/','../m1-plus/']:plus?['../m1-plus/','./']:['./','./baseline/']
+if(plus||m3){
+  const [before,after]=m3?['M1+','M3']:['M1','M1+']
+  document.title='Last Ferry · '+before+' and '+after
+  select('.title span').textContent=before+' → '+after
+  select('[data-at="100"]').textContent=before
+  select('[data-at="0"]').textContent=after
+  select('#hint').textContent='Drag or use arrow keys. '+before+' on the left, '+after+' on the right.'
+  const movie=document.createElement('a')
+  movie.href=paths[0]+'gameplay.mp4'
+  movie.textContent='Watch '+after+' gameplay ↗'
+  select('footer').append(movie)
+}
+select('#after').src=paths[0]+'A.jpg'
+select('#before').src=paths[1]+'A.jpg'
+function move(value){
+  const n=Number(value)
+  range.value=n
+  range.setAttribute('aria-valuetext',n+'% earlier, '+(100-n)+'% updated')
+  select('figure').style.setProperty('--at',n+'%')
+  select('.line').hidden=n===100||n===0
+  for(const mode of modes) mode.setAttribute('aria-pressed',String(n===0?mode.dataset.at==='0':n===100?mode.dataset.at==='100':mode.dataset.at==='50'))
+}
+let revision=0
+for(const button of scenes)button.onclick=async()=>{
+  const token=++revision
+  const files=paths.map(path=>{
+    const img=new Image()
+    img.src=path+button.dataset.view+'.jpg'
+    return img
+  })
+  await Promise.all(files.map(img=>img.decode()))
+  if(token!==revision)return
+  for(const other of scenes)other.setAttribute('aria-pressed',String(other===button))
+  select('#after').src=files[0].src
+  select('#before').src=files[1].src
+  select('#before').alt='Earlier build · '+button.textContent
+  select('#after').alt='Updated build · '+button.textContent
+}
+range.oninput=()=>move(range.value)
+for(const button of modes)button.onclick=()=>move(button.dataset.at)
+move(50)
+</script>
+</body>
+</html>

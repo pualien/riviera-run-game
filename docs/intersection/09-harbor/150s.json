@@ -1,0 +1,195 @@
+{
+  "build": "2f9ade51c97e121d",
+  "bytes": 11215528,
+  "viewport": "1920x1080",
+  "fromCache": false,
+  "browser": "158.0.8127.108",
+  "launch": {
+    "files": [
+      [
+        "?test&renderer=webgl",
+        1184
+      ],
+      [
+        "index-fJqJJw7B.js",
+        1931133
+      ],
+      [
+        "index-Bkq8pv2N.css",
+        4475
+      ],
+      [
+        "icon-192.png",
+        6365
+      ],
+      [
+        "van.glb",
+        983332
+      ],
+      [
+        "courier.glb",
+        1220972
+      ],
+      [
+        "quay.glb",
+        40080
+      ],
+      [
+        "case.glb",
+        51940
+      ],
+      [
+        "board.glb",
+        24464
+      ],
+      [
+        "mooring.glb",
+        20524
+      ],
+      [
+        "handcart.glb",
+        59316
+      ],
+      [
+        "steel.webp",
+        17360
+      ],
+      [
+        "fork.bin",
+        377130
+      ],
+      [
+        "steel-nr.webp",
+        119518
+      ],
+      [
+        "linen.webp",
+        34722
+      ],
+      [
+        "render.webp",
+        22226
+      ],
+      [
+        "linen-nr.webp",
+        102948
+      ],
+      [
+        "render-nr.webp",
+        207508
+      ],
+      [
+        "road.webp",
+        337774
+      ],
+      [
+        "walk.webp",
+        99872
+      ],
+      [
+        "walk-nr.webp",
+        210706
+      ],
+      [
+        "road-nr.webp",
+        672242
+      ],
+      [
+        "stone.webp",
+        309908
+      ],
+      [
+        "bark.webp",
+        183922
+      ],
+      [
+        "stone-nr.webp",
+        335160
+      ],
+      [
+        "bark-nr.webp",
+        328236
+      ],
+      [
+        "sky.webp",
+        108318
+      ],
+      [
+        "cove-5JJclRjK.js",
+        6781
+      ],
+      [
+        "icon-192.png",
+        0
+      ]
+    ],
+    "bytes": 7818116,
+    "firstMovementMs": 2233.4000000059605,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)"
+  },
+  "metrics": {
+    "duration": 150,
+    "frames": 9000,
+    "p50": 16.69999999999709,
+    "p95": 16.70000000001164,
+    "p99": 16.80000000000291,
+    "max": 16.800000000017462,
+    "scale": {
+      "1": 9001
+    },
+    "laps": [
+      {
+        "i": 1,
+        "z": -189.97355690934336,
+        "done": true,
+        "seconds": 68.6443,
+        "info": {
+          "geometries": 407,
+          "textures": 118
+        }
+      },
+      {
+        "i": 2,
+        "z": -189.76622090749785,
+        "done": true,
+        "seconds": 68.83179999998808,
+        "info": {
+          "geometries": 411,
+          "textures": 120
+        }
+      }
+    ],
+    "heap": [
+      {
+        "seconds": 27.75909999998808,
+        "bytes": 111112069,
+        "geometries": 389,
+        "textures": 115
+      },
+      {
+        "seconds": 57.774599999988084,
+        "bytes": 100078893,
+        "geometries": 407,
+        "textures": 118
+      },
+      {
+        "seconds": 87.79009999998807,
+        "bytes": 122697289,
+        "geometries": 411,
+        "textures": 120
+      },
+      {
+        "seconds": 117.80559999998808,
+        "bytes": 92521038,
+        "geometries": 411,
+        "textures": 120
+      },
+      {
+        "seconds": 147.82099999998806,
+        "bytes": 92131458,
+        "geometries": 411,
+        "textures": 120
+      }
+    ]
+  }
+}

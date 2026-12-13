@@ -1,0 +1,99 @@
+{
+  "units": "metres",
+  "forward": "-Z",
+  "markers": "fraction of cycle",
+  "bones": [
+    "Hips",
+    "Spine",
+    "Neck",
+    "Head",
+    "ThighL",
+    "ShinL",
+    "BootL",
+    "ArmL",
+    "ForearmL",
+    "HandL",
+    "ThighR",
+    "ShinR",
+    "BootR",
+    "ArmR",
+    "ForearmR",
+    "HandR",
+    "Grip",
+    "SeatContact"
+  ],
+  "clips": [
+    {
+      "label": "idle",
+      "duration": 3,
+      "frames": 12,
+      "markers": []
+    },
+    {
+      "label": "walk",
+      "duration": 0.8812499999999999,
+      "frames": 48,
+      "stride": 1.41,
+      "markers": [
+        {
+          "foot": "right",
+          "heelStrike": 0,
+          "toeRelease": 0.52
+        },
+        {
+          "foot": "left",
+          "heelStrike": 0.5,
+          "toeRelease": 0.020000000000000018
+        }
+      ]
+    },
+    {
+      "label": "run",
+      "duration": 0.5533333333333333,
+      "frames": 48,
+      "stride": 2.49,
+      "markers": [
+        {
+          "foot": "right",
+          "heelStrike": 0,
+          "toeRelease": 0.32
+        },
+        {
+          "foot": "left",
+          "heelStrike": 0.5,
+          "toeRelease": 0.8200000000000001
+        }
+      ]
+    },
+    {
+      "label": "carry",
+      "duration": 1,
+      "frames": 12,
+      "markers": []
+    },
+    {
+      "label": "seated",
+      "duration": 1,
+      "frames": 2,
+      "markers": []
+    },
+    {
+      "label": "enter",
+      "duration": 0.35,
+      "frames": 10,
+      "markers": []
+    },
+    {
+      "label": "exit",
+      "duration": 0.35,
+      "frames": 10,
+      "markers": []
+    },
+    {
+      "label": "handoff",
+      "duration": 1.2,
+      "frames": 24,
+      "markers": []
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+Riviera Run / Imperia
+
+Map data © OpenStreetMap contributors, available under ODbL 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+Municipality https://www.openstreetmap.org/relation/42708
+Liguria extract via OpenStreetMap France
+https://download.openstreetmap.fr/extracts/europe/italy/liguria-latest.osm.pbf
+
+The derived map database is available under ODbL 1.0 at /imperia.bin
+(gzip-compressed UTF-8 JSON, all fields except the separate dem layer).
+Features are clipped, projected, simplified and classified for gameplay.
+Heights and widths include estimates. Unsuitable for real navigation.
+
+Separate dem layer from Mapzen Terrain Tiles via AWS Open Data
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+Europe terrain data produced using Copernicus data and information funded
+by the European Union - EU-DEM layers.
+Global sources include ETOPO1 (NOAA), SRTM and GMTED2010 (US Geological Survey).
+Elevation has been resampled, smoothed and adjusted to a minimum of 1.2 m.
+
+Architectural photographs and texture mapping
+
+Oneglia-calata Cuneo.jpg by Davide Papalini, 2010
+https://commons.wikimedia.org/wiki/File:Oneglia-calata_Cuneo.jpg
+CC BY-SA 3.0 Unported https://creativecommons.org/licenses/by-sa/3.0/
+The original is bundled as materials/oneglia.jpg. The facade texture
+adaptations (perspective mapping, panel selection, repetition and lighting)
+are also available under CC BY-SA 3.0.
+
+Duomo San Maurizio.jpg by Ivan Dalmonte, 2007, public domain
+https://commons.wikimedia.org/wiki/File:Duomo_San_Maurizio.jpg
+The original is bundled as materials/maurizio.jpg. Selected architectural
+details are projected onto the game model with perspective correction.
+
+Oneglia-piazza Dante Alighieri.jpg by Davide Papalini
+https://commons.wikimedia.org/wiki/File:Oneglia-piazza_Dante_Alighieri.jpg
+CC BY-SA 3.0 Unported https://creativecommons.org/licenses/by-sa/3.0/
+The original is bundled as materials/dante.jpg. The facade texture
+adaptations (perspective mapping, panel selection, repetition and lighting)
+are also available under CC BY-SA 3.0.
+
+Porto di Imperia Oneglia.jpg by Calcioimperia, public domain
+https://commons.wikimedia.org/wiki/File:Porto_di_Imperia_Oneglia.jpg
+Original at materials/oneglia-port.jpg. Used for approximate view-dependent
+harbor reflections in the shop windows along Calata Cuneo.
+
+Ground and roof materials from Poly Haven under CC0 1.0.
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+https://polyhaven.com/a/roof_tiles_14 (coppi.jpg)
+https://polyhaven.com/a/aerial_grass_rock (hills.jpg)
+https://polyhaven.com/a/aerial_beach_01 (beach.jpg)
+These material samples represent surface types and are not imagery of Imperia.
+
+Calata Cuneo, porto di Oneglia, Imperia.jpg by Tony Frisina, public domain
+https://commons.wikimedia.org/wiki/File:Calata_Cuneo,_porto_di_Oneglia,_Imperia.jpg
+Original at materials/calata.jpg. Two upper storeys supply balcony panels.
+
+Additional Poly Haven materials under CC0 1.0
+https://polyhaven.com/a/cobblestone_floor_05 (setts.jpg and setts-normal.jpg)
+https://polyhaven.com/a/blue_metal_plate (enamel.jpg, roughness)
+https://polyhaven.com/a/rubber_tiles (rubber.jpg, roughness)
+The vehicle materials use surface details from these scans. Registration
+numbers and badges are fictional and drawn by the game.
+
+Street-scale models and surface materials from Poly Haven, CC0 1.0
+https://polyhaven.com/a/rock_07 by Jenelle van Heerden
+https://polyhaven.com/a/planter_pot_clay by Amal Kumar
+https://polyhaven.com/a/painted_metal_shutter (shutter.jpg)
+The glTF meshes in materials/scans are simplified and instanced. Rock 07
+comes from the Verdant Trail collection, photographed in South Africa.
+https://blog.polyhaven.com/verdant-trail/
+These models are representative objects placed on the Imperia map.
+
+Contains modified Copernicus Sentinel data (2025).
+Scene S2B_32TMP_20250619_0_L2A, 19 June 2025
+https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2B_32TMP_20250619_0_L2A
+https://cds.climate.copernicus.eu/licences/ec-sentinel
+TCI, B04 and B08 were sampled from Element 84 Sentinel COGs in the local
+district frame. The fourth channel is vegetation index, not opacity.
+The separate shoreline field (imperia-shore.bin) is a derived OSM database
+under ODbL 1.0, using the municipal boundary in imperia.bin.
+
+San Maurizio two-view reconstruction
+Imperia Porto Maurizio, cathédrale.jpg by Paul Bissegger, CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:Imperia_Porto_Maurizio,_cath%C3%A9drale.jpg
+Porto Maurizio-basilica san maurizio1.jpg by Davide Papalini (Dapa19), CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:Porto_Maurizio-basilica_san_maurizio1.jpg
+https://creativecommons.org/licenses/by-sa/3.0/
+The adapted landmark geometry and materials/maurizio-survey.json are shared
+under CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+The source photos were matched, scaled and triangulated to estimate depth.
+The measurements are approximate and the surrounding geometry is modeled.
+
+Street-level imagery by Đuro Jiří via Panoramax, CC BY-SA 4.0
+https://creativecommons.org/licenses/by-sa/4.0/
+https://api.panoramax.xyz/api/collections/8b374e42-4813-4ff9-8916-455a4284c690/items/ee2ba5bd-c2df-4a4e-9e89-1cf941e8723e
+https://api.panoramax.xyz/api/collections/8b374e42-4813-4ff9-8916-455a4284c690/items/8a832136-0bb3-4fe7-a34a-bc9b53d66f53
+The first SD photo is bundled as materials/colombo.jpg. Selected upper
+stories were perspective mapped and repeated. The building height in
+materials/colombo.json was estimated by triangulation. The adapted facade
+and derived survey are available under the same CC BY-SA 4.0 license.
+
+Street layout, mapped furniture, estimated curb margins, barriers and height
+join in /materials/street-map.bin are distributed under ODbL 1.0.
+© OpenStreetMap contributors and EUBUCCO v0.2 contributors, Liguria ITC3
+https://docs.eubucco.com/latest/license/
+https://s3.eubucco.com/eubucco/v0.2/buildings/parquet/nuts_id=ITC3/ITC3.parquet
+Height matches are predominantly model estimates. Mapped height and level
+tags take precedence. Margins follow estimated carriageway widths.
+
+Street appearance survey /materials/imperia-streets.bin
+Panoramax photographers and KartaView contributors, CC BY-SA 4.0
+Individual image references and credits in /materials/street-sources.txt
+https://panoramax.fr/
+https://kartaview.org/
+https://creativecommons.org/licenses/by-sa/4.0/
+The adapted material measurements, observations and camera-relative point
+estimates are distributed under CC BY-SA 4.0. Color and exposure were
+summarized and interpolated. No original previews are served by the game.

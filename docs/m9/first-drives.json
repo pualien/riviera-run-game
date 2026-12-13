@@ -1,0 +1,133 @@
+{
+  "origin": "http://127.0.0.1:4173",
+  "browser": "Chrome 158.0.8127.108",
+  "drives": [
+    {
+      "route": "waterfront",
+      "mode": "keys",
+      "viewport": {
+        "width": 1366,
+        "height": 768
+      },
+      "readyTick": 4584,
+      "receiptTicks": 7204,
+      "bonus": 0,
+      "balance": 100,
+      "stamps": [
+        "Waterfront"
+      ],
+      "curbHits": 0,
+      "maxKmh": 43,
+      "simultaneous": true,
+      "looked": true,
+      "wallSeconds": 4.622
+    },
+    {
+      "route": "market",
+      "mode": "touch",
+      "viewport": {
+        "width": 844,
+        "height": 390
+      },
+      "readyTick": 4599,
+      "receiptTicks": 4600,
+      "bonus": 25,
+      "balance": 225,
+      "stamps": [
+        "Waterfront",
+        "Market"
+      ],
+      "curbHits": 0,
+      "maxKmh": 43,
+      "simultaneous": true,
+      "looked": true,
+      "wallSeconds": 20.355
+    },
+    {
+      "route": "market",
+      "mode": "keys",
+      "viewport": {
+        "width": 1366,
+        "height": 768
+      },
+      "readyTick": 4626,
+      "receiptTicks": 4627,
+      "bonus": 25,
+      "balance": 125,
+      "stamps": [
+        "Market"
+      ],
+      "curbHits": 1,
+      "maxKmh": 43,
+      "simultaneous": true,
+      "looked": true,
+      "wallSeconds": 4.699
+    },
+    {
+      "route": "waterfront",
+      "mode": "touch",
+      "viewport": {
+        "width": 844,
+        "height": 390
+      },
+      "readyTick": 4584,
+      "receiptTicks": 4585,
+      "bonus": 25,
+      "balance": 250,
+      "stamps": [
+        "Waterfront",
+        "Market"
+      ],
+      "curbHits": 0,
+      "maxKmh": 43,
+      "simultaneous": true,
+      "looked": true,
+      "wallSeconds": 19.858
+    },
+    {
+      "route": "waterfront",
+      "mode": "keys",
+      "viewport": {
+        "width": 1366,
+        "height": 768
+      },
+      "readyTick": 4584,
+      "receiptTicks": 4585,
+      "bonus": 25,
+      "balance": 125,
+      "stamps": [
+        "Waterfront"
+      ],
+      "curbHits": 0,
+      "maxKmh": 43,
+      "simultaneous": true,
+      "looked": true,
+      "wallSeconds": 4.242
+    },
+    {
+      "route": "market",
+      "mode": "touch",
+      "viewport": {
+        "width": 844,
+        "height": 390
+      },
+      "readyTick": 4602,
+      "receiptTicks": 4603,
+      "bonus": 25,
+      "balance": 250,
+      "stamps": [
+        "Waterfront",
+        "Market"
+      ],
+      "curbHits": 0,
+      "maxKmh": 43,
+      "simultaneous": true,
+      "looked": true,
+      "wallSeconds": 20.354
+    }
+  ],
+  "errors": [],
+  "build": "628c6902a622d735",
+  "reverse": "touch stop / release / reverse / stop / release / forward",
+  "passed": true
+}

@@ -1,0 +1,162 @@
+{
+  "url": "http://127.0.0.1:4173/?test&manual",
+  "browser": "158.0.8127.108",
+  "screens": [
+    {
+      "file": "1366x768-start.jpg",
+      "issues": []
+    },
+    {
+      "file": "1366x768-fork.jpg",
+      "issues": []
+    },
+    {
+      "file": "1366x768-handoff.jpg",
+      "issues": []
+    },
+    {
+      "file": "1366x768-pause.jpg",
+      "issues": []
+    },
+    {
+      "file": "1920x1080-start.jpg",
+      "issues": []
+    },
+    {
+      "file": "1920x1080-fork.jpg",
+      "issues": []
+    },
+    {
+      "file": "1920x1080-handoff.jpg",
+      "issues": []
+    },
+    {
+      "file": "1920x1080-pause.jpg",
+      "issues": []
+    },
+    {
+      "file": "390x844-start.jpg",
+      "issues": []
+    },
+    {
+      "file": "390x844-fork.jpg",
+      "issues": []
+    },
+    {
+      "file": "390x844-handoff.jpg",
+      "issues": []
+    },
+    {
+      "file": "390x844-pause.jpg",
+      "issues": []
+    },
+    {
+      "file": "360x800-start.jpg",
+      "issues": []
+    },
+    {
+      "file": "360x800-fork.jpg",
+      "issues": []
+    },
+    {
+      "file": "360x800-handoff.jpg",
+      "issues": []
+    },
+    {
+      "file": "360x800-pause.jpg",
+      "issues": []
+    },
+    {
+      "file": "768x1024-start.jpg",
+      "issues": []
+    },
+    {
+      "file": "768x1024-fork.jpg",
+      "issues": []
+    },
+    {
+      "file": "768x1024-handoff.jpg",
+      "issues": []
+    },
+    {
+      "file": "768x1024-pause.jpg",
+      "issues": []
+    },
+    {
+      "file": "667x375-start.jpg",
+      "issues": []
+    },
+    {
+      "file": "667x375-fork.jpg",
+      "issues": []
+    },
+    {
+      "file": "667x375-handoff.jpg",
+      "issues": []
+    },
+    {
+      "file": "667x375-pause.jpg",
+      "issues": []
+    },
+    {
+      "file": "844x390-start.jpg",
+      "issues": []
+    },
+    {
+      "file": "844x390-walk.jpg",
+      "issues": []
+    },
+    {
+      "file": "844x390-fork.jpg",
+      "issues": []
+    },
+    {
+      "file": "844x390-handoff.jpg",
+      "issues": []
+    },
+    {
+      "file": "844x390-pause.jpg",
+      "issues": []
+    },
+    {
+      "file": "844x390-insets.jpg",
+      "issues": []
+    },
+    {
+      "file": "390x844-late.jpg",
+      "issues": []
+    },
+    {
+      "file": "390x844-result.jpg",
+      "issues": []
+    },
+    {
+      "file": "390x844-insets.jpg",
+      "issues": []
+    }
+  ],
+  "checks": [
+    "Synthetic 44px lateral and 21px bottom safe-area offsets in landscape",
+    "Touch throttle and steering released on cancellation",
+    "Sliding from brake to drive cannot accelerate",
+    "Rotation while accelerating pauses and clears throttle",
+    "Focus loss with W held clears controls and preserves time (second tab)",
+    "Visibility-event fixture preserves tick during 1800 requested background steps",
+    "Keyboard settings, Escape focus restoration, mirrored controls",
+    "Muted, large captions and reduced motion, late handoff, Replay clears handoff",
+    "Accessibility and handedness settings persist across reload",
+    "HUD and menu type colors above 4.5:1 on backing, translucent signs tested over white",
+    "Synthetic 44px top, 34px bottom, 12px lateral safe-area offsets in portrait"
+  ],
+  "errors": [],
+  "pack": "628c6902a622d735",
+  "lifecycle": [],
+  "contrast": {
+    "paper/sign": 12.69,
+    "amber/sign": 8.35,
+    "paper/ink": 14.41,
+    "amber/ink": 9.48,
+    "paper/blue": 6.87,
+    "muted/navy": 8.33
+  }
+}

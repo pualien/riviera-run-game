@@ -1,0 +1,152 @@
+{
+  "build": "c42a191f754d3cdd",
+  "bytes": 11249482,
+  "viewport": "1920x1080",
+  "fromCache": false,
+  "browser": "158.0.8127.108",
+  "launch": {
+    "files": [
+      [
+        "?test&renderer=webgl",
+        1184
+      ],
+      [
+        "index-DLC65V4L.js",
+        1943217
+      ],
+      [
+        "index-Bkq8pv2N.css",
+        4475
+      ],
+      [
+        "icon-192.png",
+        6365
+      ],
+      [
+        "van.glb",
+        983332
+      ],
+      [
+        "courier.glb",
+        1220972
+      ],
+      [
+        "quay.glb",
+        40080
+      ],
+      [
+        "case.glb",
+        51940
+      ],
+      [
+        "board.glb",
+        24464
+      ],
+      [
+        "mooring.glb",
+        20524
+      ],
+      [
+        "handcart.glb",
+        59316
+      ],
+      [
+        "steel.webp",
+        17360
+      ],
+      [
+        "steel-nr.webp",
+        119518
+      ],
+      [
+        "fork.bin",
+        377130
+      ],
+      [
+        "linen.webp",
+        34722
+      ],
+      [
+        "render.webp",
+        22226
+      ],
+      [
+        "linen-nr.webp",
+        102948
+      ],
+      [
+        "render-nr.webp",
+        207508
+      ],
+      [
+        "road.webp",
+        337774
+      ],
+      [
+        "road-nr.webp",
+        672242
+      ],
+      [
+        "walk.webp",
+        99872
+      ],
+      [
+        "walk-nr.webp",
+        210706
+      ],
+      [
+        "stone.webp",
+        309908
+      ],
+      [
+        "stone-nr.webp",
+        335160
+      ],
+      [
+        "bark.webp",
+        183922
+      ],
+      [
+        "bark-nr.webp",
+        328236
+      ],
+      [
+        "sky.webp",
+        108318
+      ],
+      [
+        "cove-B3UUMUfY.js",
+        8403
+      ]
+    ],
+    "bytes": 7831822,
+    "firstMovementMs": 2356.0999999940395,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)"
+  },
+  "metrics": {
+    "duration": 60,
+    "frames": 3600,
+    "p50": 16.69999999999709,
+    "p95": 16.700000000004366,
+    "p99": 16.80000000000291,
+    "max": 16.80000000000291,
+    "scale": {
+      "1": 3601
+    },
+    "laps": [],
+    "heap": [
+      {
+        "seconds": 27.641499999988078,
+        "bytes": 129852386,
+        "geometries": 406,
+        "textures": 119
+      },
+      {
+        "seconds": 57.65699999998808,
+        "bytes": 126907826,
+        "geometries": 425,
+        "textures": 122
+      }
+    ]
+  }
+}

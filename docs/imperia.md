@@ -1,0 +1,103 @@
+# Imperia free roam
+
+Choose **Imperia** on the title screen or in the pause menu. The visit starts beside the marina. Press **M** or tap **Map** to search streets and villages. Drag to pan, tap a road, or choose a destination. **Route here** draws a line to the nearest suitable road. **Travel here** moves you and the Lampo there. Distances are straight-line estimates.
+
+Drive with WASD, brake with Space and stop to exit with E. Touch controls also work. Use **Pause → Back to road** if stuck. Pause to save, then use Continue on the same origin. Returning to the previous district resumes its clock.
+
+## Lighting and landscape
+
+Open **Pause → Settings → Imperia** to switch on **Wet streets** or **Dusk**. The lighting settings are shared with the harbor. Try Calata Cuneo looking west for long shadows, illuminated shops and wet paving. The sun angles are artistic, with no live weather or astronomical time calculation.
+
+On supported desktop GPUs the car samples a local environment capture when parked. Wet-road and sea reflections use visible screen data and can fade near the edge. Touch devices use lighter reflections, and dynamic resolution can disable some effects under load.
+
+The terrain uses [Poly Haven](https://polyhaven.com/license) material scans for soil, roof tiles, sand and cobblestones. A [Calata Cuneo photograph](https://commons.wikimedia.org/wiki/File:Calata_Cuneo,_porto_di_Oneglia,_Imperia.jpg) supplies two more balcony rows. The Lampo and delivery pickup use metal and rubber roughness scans, sky reflections, lamp lens patterns and individual registration textures. Wet streets also change the sheen of the vehicles. Trees use layered foliage and distant blocks use simpler geometry based on the orientation and size of each mapped footprint. The game estimates roof shape, balconies, chimneys, palm locations and the spacing of umbrellas and loungers. The coastal layout was checked against photographs of [Borgo Prino](https://commons.wikimedia.org/wiki/File:Il_Prino_PortoMaurizio.JPG) and [Spiaggia d’Oro](https://commons.wikimedia.org/wiki/File:Imperia_Porto_Maurizio-Borgo_Marina-IMG_2575.JPG).
+
+## Coverage
+
+The district uses the boundary of the [municipality of Imperia](https://www.openstreetmap.org/relation/42708). The local projection gives 45.79 km². The bundled snapshot contains 17,222 building outlines, about 467 km of roads including tracks and service lanes, 113 km of pedestrian and other minor links, 26 km of waterways and 20 km of rail geometry. The search index combines 12 featured stops with named places and streets, deduplicated by name.
+
+Four local photographs supply architectural textures. The game samples the windows and arcades of Calata Cuneo and Piazza Dante and the central relief and clock towers of San Maurizio. These motifs repeat on other buildings. See [photographer credits and reuse terms](../public/imperia-credits.txt). The photographs load on entry to Imperia and are included in offline downloads.
+
+The sea is a separate animated surface at zero elevation. The coastal grid blends from a 1.2 m quay to the source terrain over 92 m, beginning 32 m inland. This reduces hills caused by the source elevation grid averaging roofs with water. It also simplifies steep coastal slopes. A coarse elevation mesh extends the view beyond the nearby detailed blocks. The traffic island at Piazza Dante is levelled locally. The Calata Cuneo travel stop uses the promenade in free roam even though it is mapped as pedestrian.
+
+Many trees and most building heights and road widths are procedural. Outer rings omit courtyards. Terrain is smoothed. Bridges, tunnels and railways are surface markings. The district has no accessible interiors or local missions. Pedestrians and service traffic are concentrated at Calata Cuneo. Search covers names, not house numbers.
+
+The route graph uses shared road vertices, allows both directions, and omits footpaths and turn restrictions. Routes can encounter steep slopes or obstructions. Some roads are disconnected where the boundary cuts the network. Use fast travel in those cases. Do not use the game for real navigation.
+
+## Street and vehicle detail
+
+Building records retain the OSM building tag after the footprint. Tagged churches and chapels have arched openings, factories and garages have loading bays, and glasshouses and covered areas have separate framing. The entrance side is estimated from nearby roads. Most footprints carry only a generic building tag. The game places doorways, shutters, canopies and rainwater pipes on suitable walls within 66 metres on desktop or 38 metres in the smaller rendering mode. Decorative fixtures have no separate collision shapes.
+
+The game instances [Rock 07](https://polyhaven.com/a/rock_07) from Poly Haven’s [South African scan collection](https://blog.polyhaven.com/verdant-trail/) on the slopes and higher shoreline, plus [clay planters](https://polyhaven.com/a/planter_pot_clay) at entries. These are representative details. The street network and terrain still come from the district data described below. To rebuild the reduced models, unpack fresh 1K glTF versions in public/materials/scans with their textures subfolder and run `node scripts/imperia-lod.mjs` once.
+
+The coupe and delivery pickup share their wheel, body and cabin construction with all seven motorpool variants. Marina vessels switch to simpler silhouettes at distance. The four yacht variants share geometry among their moored copies.
+
+## Calata Cuneo pilot
+
+Choose **Oneglia · Calata Cuneo** and **Travel here**. Drive west or stop and walk toward the moorings. The detailed area spans 307 metres between the outermost façades, including the alley breaks.
+
+The 23 façade sections follow OpenStreetMap block edges. Storey counts, styling, businesses, table layouts and boat positions are interpreted from photographs. The model uses instanced mesh details and scanned road and masonry materials. Fine shutters and balcony rails have a shorter visibility range on touch devices. The game loads a fifth [photo of the harbor](https://commons.wikimedia.org/wiki/File:Porto_di_Imperia_Oneglia.jpg) for view-dependent window reflections. The water uses screen-space reflections on capable devices.
+
+The pickup follows a fictional short delivery loop with two turnaround points. It yields to the player and parked Lampo. Walkers and café guests are ambient characters. This is a photo-informed reconstruction with approximate local heights, not a surveyed photogrammetry model. The real promenade is pedestrianised.
+
+## Rebuilding the district
+
+The binary is bundled. No map service or Python installation is needed for play. For a fresh extract, use Python 3.11 in a virtual environment and run these commands from the repository root. Updated OpenStreetMap data can change counts and route connections.
+
+```sh
+python3.11 -m pip install osmium 'shapely>=2' numpy scipy pyproj pyarrow
+mkdir -p /tmp/imperia-input
+curl -fL 'https://s3.eubucco.com/eubucco/v0.2/buildings/parquet/nuts_id=ITC3/ITC3.parquet' -o /tmp/imperia-input/ITC3.parquet
+curl -fL https://download.openstreetmap.fr/extracts/europe/italy/liguria-latest.osm.pbf -o /tmp/imperia-input/imp-liguria.osm.pbf
+for tile in N43E007 N43E008
+do
+  curl -fL "https://s3.amazonaws.com/elevation-tiles-prod/skadi/N43/$tile.hgt.gz" -o "/tmp/imperia-input/$tile.hgt.gz"
+done
+python3.11 scripts/imperia.py /tmp/imperia-input
+npm test
+npm run build
+```
+
+See [credits and licenses](../public/imperia-credits.txt). The ODbL database in [imperia.bin](../public/imperia.bin) is gzip-compressed JSON. Coordinates are metres east and south of 8.01° E, 43.9° N. Arrays of alternating x and z values represent lines and rings. Road records contain class, width, name, tunnel flag and line. Building records contain height, palette index and ring. The separate dem grid stores 673 × 673 elevations in decimetres, north to south at 16 m intervals from (−5376, −5376).
+
+For desktop and touch browser checks, serve the production build on port 4173 and run `node tests/imperia.mjs`. Set BASE_URL for a different origin. Captures go to `output/playwright/imperia`.
+
+## Survey layers and water
+
+The district uses a June 2025 [Sentinel-2 scene](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2B_32TMP_20250619_0_L2A) for land color, vegetation placement and offshore tint. Each 10.5 m sample in the 1024 × 1024 survey covers a much larger area than an individual window. The imagery provides no building depth. The shore field covers x from −3456 to 5248 and z from 768 to 4864. Its two channels encode distance to shore and exposure to five directions of swell. Water color, wave amplitude, offshore slopes and foam are artistic approximations. The foreshore is decorative and does not change the walkable boundary.
+
+San Maurizio has a sparse two-view reconstruction. Twelve control points on the tower fronts constrain two camera poses using approximate building dimensions. Seventeen manually paired details supply depth, including the capitals, pediment and central window. The survey stores additional filtered SIFT matches separately for inspection. The game uses selected architectural measurements to place regularized geometry. The images have different lighting and unknown camera calibration. Depth and scale are estimates. No citywide stereo coverage was available.
+
+To reproduce the layers install numpy, scipy, opencv-python-headless, pyproj, rasterio and shapely. From the project root run the following after building imperia.bin. Supply the two unmodified Wikimedia originals listed in the [credits](../public/imperia-credits.txt) in the order shown there.
+
+```sh
+python3 scripts/imperia-satellite.py
+python3 scripts/imperia-shore.py
+python3 scripts/imperia-stereo.py /path/to/bissegger.jpg /path/to/papalini.jpg
+```
+
+## Street stereo
+
+The survey archive includes 32 Panoramax images by Đuro Jiří under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The per-image source links and camera parameters are in output/imperia-survey/panoramax/sources.json. Run `python3 scripts/imperia-street.py output/imperia-survey/panoramax` from the extracted archive root with numpy and OpenCV installed. Each clouds.json entry stores its two image IDs, GPS baseline in metres, relative camera pose, median reprojection error in pixels and XYZ RGB points in the first camera frame. The derived clouds and facade adaptations are CC BY-SA 4.0. Coordinates are relative to each pair. The sets are sparse, unregistered and sensitive to GPS drift.
+
+The Lungomare Cristoforo Colombo yellow building uses the height estimate from the first eastbound pair at that location. The upper facade is rectified and repeated twice, while the doors, barred windows, railing, path and wall are modeled approximations. The remaining stereo samples are reference data only.
+
+## Citywide street detail
+
+The district uses OpenStreetMap road attributes, surface tags, crossings, lamps, benches, fencing and retaining walls. Curb positions are estimates from offset road lines with intersections cut away. Each static prop has a limited viewing range. Curbs and barriers are visual and do not alter collision or navigation. Placement, lamp style, grass and foliage are approximate. [EUBUCCO v0.2](https://docs.eubucco.com/latest/) supplies height estimates for 5,960 matched footprints. Matches require at least 62% intersection over union, a bounded height interval where reported and no existing height or building level tags. The artist-defined landmark meshes still take precedence. See the building match list in output/imperia-survey/streets/buildings.csv.
+
+The street appearance field is independent of the building join. To refresh it, use a fresh cache directory with requests, numpy, scipy, shapely and opencv-python-headless installed. The downloaders retain successful previews for resuming after outages. Do not fetch them at runtime.
+
+```sh
+python3 scripts/imperia-panoramax.py /tmp/imperia-photos
+python3 scripts/imperia-karta.py /tmp/imperia-photos
+python3 scripts/imperia-profiles.py /tmp/imperia-photos
+python3 scripts/imperia-coverage.py /tmp/imperia-photos
+npm run build
+```
+
+The Panoramax catalogue is clipped to the municipality. KartaView supplements it with one recent processed image per 50 m cell away from Panoramax positions. The coverage table groups roads and paths by name, pooling unnamed ways. It measures the lengths of segments sampled at most 4 m apart within 12 m of a camera. A position may be on a parallel road or behind an obstruction. The SVG shows camera positions. Neither output measures reconstructed surface area.
+
+The observation file maps each preview ID to local X and Z in metres, lower-frame neutral brightness, warm mid-frame color, green fraction and upper-frame brightness. The four appearance estimates are normalized proxies and can include vehicles or shadows. Each 10.5 m grid cell blends up to eight observations within 30 m. The renderer applies limited changes to pavement, plaster and vegetation with distance falloff. Elsewhere it retains the satellite and mapped material estimates.
+
+The camera-pairs file contains sparse XYZ RGB estimates keyed by consecutive photo IDs. Positive Z points forward from the first camera, X right and Y down. The scale comes from GPS baseline length. The pipeline requires known perspective field of view, matched SIFT descriptors, a consistent relative pose, positive depth and parallax. Spherical thumbnails and uncalibrated cameras contribute appearance only. These independent camera frames remain offline for inspection. A continuous registered mesh would require more overlapping views, calibration and ground control. See [source credits](../public/materials/street-sources.txt).

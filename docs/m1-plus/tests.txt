@@ -1,0 +1,53 @@
+✔ Clearance probe catches the original uncollidable Market bell tower (1.886375ms)
+✔ Rendered town geometry and static colliders clear both lanes of every approach (808.228167ms)
+A13 keys stop 164 ticks 9.5523 m, gear D 0 steering changes, 0 strikes
+A13 keys hairpin 1120 ticks 106.2524 m, gear D 31 steering changes, 0 strikes
+A13 keys curb 344 ticks 14.7101 m, gear D 1 steering changes, 0 strikes
+A13 keys overturned 1 ticks 0.0000 m, gear D 0 steering changes, 0 strikes
+A13 touch stop 164 ticks 9.5523 m, gear D 0 steering changes, 0 strikes
+A13 touch hairpin 1134 ticks 107.5298 m, gear D 2 steering changes, 0 strikes
+A13 touch curb 344 ticks 14.7101 m, gear D 1 steering changes, 0 strikes
+A13 touch overturned 1 ticks 0.0000 m, gear D 0 steering changes, 0 strikes
+✔ A13 · stop / keys / 3 traces at 30 and 60 render groups (135.175ms)
+✔ A13 · hairpin / keys / 3 traces at 30 and 60 render groups (71.157875ms)
+✔ A13 · curb / keys / 3 traces at 30 and 60 render groups (15.209542ms)
+✔ A13 · overturned / keys / 3 traces at 30 and 60 render groups (2.724666ms)
+✔ A13 · stop / touch / 3 traces at 30 and 60 render groups (5.466667ms)
+✔ A13 · hairpin / touch / 3 traces at 30 and 60 render groups (52.595791ms)
+✔ A13 · curb / touch / 3 traces at 30 and 60 render groups (10.986708ms)
+✔ A13 · overturned / touch / 3 traces at 30 and 60 render groups (1.76325ms)
+✔ A13 · hard brake cannot select reverse, recovery on foot leaves courier alone (1.472792ms)
+✔ moored craft move with world time, stay at their berths and resume exactly (82.593209ms)
+✔ quay lamps light local paving and leave unlit stretches (150.373541ms)
+✔ Sign changes only its lettering below 8 or above 12 projected pixels (0.935ms)
+✔ Sculta signs have the same silhouette, mast and arrow after export (1.055667ms)
+✔ Courier skeleton, clip durations, socket names and scale survive GLB export (2.553125ms)
+✔ A6, A12 · journal abort, retry, duplicate, stale and damaged saves (32.592375ms)
+A4 first entry after clearing (s) 0.26666666666666666 grants [ '01', '02', '03', '04' ]
+A12 Waterfront 7015 ticks 125 credits
+A12 Market 6192 ticks 125 credits
+A12 Mixed 11684 ticks 100 credits
+A12 Other 6224 ticks 125 credits
+✔ A1 · intentional movement starts the 60 Hz clock, interruption and restore keep it (127.262959ms)
+✔ A2 · interrupted seat contact, blocked exits, alternate side, no repeated action (13.943834ms)
+✔ A2 · obstruction appearing at contact cancels transfer atomically (1.764083ms)
+✔ A4 · two cars and two walkers yield at a parked crossing and resume in order (52.050917ms)
+✔ A4 · blocked lane replans via open fork and restores in-flight reservations (8.473583ms)
+✔ A4 · a lead van parked in-lane stops the follower, who moves again after clearance (13.1925ms)
+✔ UX2 · guidance follows either viable approach after the fork and disappears in Explore (1.335917ms)
+✔ A5 · deadline order at 7199 ticks, handoff skip, freeze and single horn (5.243208ms)
+✔ A5 · deadline order at 7200 ticks, handoff skip, freeze and single horn (4.058959ms)
+✔ A5 · deadline order at 7201 ticks, handoff skip, freeze and single horn (1.585ms)
+✔ A11 / A14 · reading range, obstructed view, no cargo recreation in Explore (3.7805ms)
+✔ A12 · pedestrian handoff Waterfront, fixed route and time on backtrack (98.088625ms)
+✔ A12 · pedestrian handoff Market, fixed route and time on backtrack (39.343542ms)
+✔ A12 · pedestrian handoff Mixed, fixed route and time on backtrack (69.453ms)
+✔ A12 · pedestrian handoff Other, fixed route and time on backtrack (39.371792ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1088.732542

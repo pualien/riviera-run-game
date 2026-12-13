@@ -1,0 +1,71 @@
+{
+  "browser": "158.0.8127.108",
+  "errors": [],
+  "build": "c42a191f754d3cdd",
+  "lampRed": {
+    "region": [
+      521,
+      547,
+      841,
+      645
+    ],
+    "brighter": 3348,
+    "dimmer": 0
+  },
+  "wetAsphalt": {
+    "region": [
+      25,
+      501,
+      515,
+      750
+    ],
+    "brighter": 28292,
+    "dimmer": 13711
+  },
+  "vanBody": {
+    "region": [
+      600,
+      459,
+      750,
+      588
+    ],
+    "brighter": 0,
+    "dimmer": 0
+  },
+  "sky": {
+    "region": [
+      500,
+      35,
+      800,
+      125
+    ],
+    "brighter": 0,
+    "dimmer": 26990
+  },
+  "orbit": 2.61,
+  "worldTime": {
+    "region": [
+      0,
+      0,
+      1366,
+      768
+    ],
+    "brighter": 37868,
+    "dimmer": 38808
+  },
+  "webgl": 0,
+  "compare": [
+    {
+      "width": 1366,
+      "height": 900,
+      "overflow": false,
+      "cameras": 6
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "overflow": false,
+      "cameras": 6
+    }
+  ]
+}

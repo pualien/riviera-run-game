@@ -1,0 +1,100 @@
+{
+  "build": "b0b13a3b01939898",
+  "checks": [
+    "C3 · 380 earned, boathouse 300, first circuit paid once, balance 240",
+    "C4 · trial restored, blocked swap preserved van, both practice records independent, balance 70",
+    "C5 · first stop survived normal reload, 190 + 160 funded both stages, dusk screening and jobs available"
+  ],
+  "errors": [],
+  "trikeBest": 25,
+  "vanBest": 45,
+  "entries": [
+    {
+      "id": "2f3c48dc-92f8-4771-84be-434d6f369757/stock",
+      "amount": 0,
+      "kind": "reel",
+      "program": false
+    },
+    {
+      "id": "buy/frame",
+      "amount": -100,
+      "item": "frame",
+      "kind": "purchase"
+    },
+    {
+      "id": "125fd829-45e3-4ca4-a879-728eda68e152",
+      "amount": 80,
+      "kind": "chairs"
+    },
+    {
+      "id": "74cda19a-e543-4ba7-9198-aa53d8b5b3a8",
+      "amount": 110,
+      "kind": "projector"
+    },
+    {
+      "id": "211fedf9-6f7d-4c28-ba0e-bfce67c1d808",
+      "amount": 80,
+      "kind": "chairs"
+    },
+    {
+      "id": "f0f62397-1211-49ca-9ebc-8336d694604e",
+      "amount": 110,
+      "kind": "projector"
+    },
+    {
+      "id": "buy/boathouse",
+      "amount": -300,
+      "item": "boathouse",
+      "kind": "purchase"
+    },
+    {
+      "id": "ad6ba572-1a5d-46e3-86d4-c8c502e1cc85",
+      "amount": 160,
+      "kind": "circuit"
+    },
+    {
+      "id": "56ecf752-ac70-4eb6-9e79-63f9d73571b5",
+      "amount": 80,
+      "kind": "chairs"
+    },
+    {
+      "id": "buy/trike",
+      "amount": -250,
+      "item": "trike",
+      "kind": "purchase"
+    },
+    {
+      "id": "cc8d290e-d4d7-4dde-8fc8-5a8c4b8a8ec0",
+      "amount": 160,
+      "kind": "circuit"
+    },
+    {
+      "id": "30312818-9362-4b55-9f79-5d78974fcfc4",
+      "amount": 110,
+      "kind": "projector"
+    },
+    {
+      "id": "buy/paint",
+      "amount": -150,
+      "item": "paint",
+      "kind": "purchase"
+    },
+    {
+      "id": "1b139782-1b6e-4656-a919-7fd621a32976",
+      "amount": 160,
+      "kind": "circuit"
+    },
+    {
+      "id": "buy/lights",
+      "amount": -150,
+      "item": "lights",
+      "kind": "purchase"
+    },
+    {
+      "id": "buy/cinema",
+      "amount": -200,
+      "item": "cinema",
+      "kind": "purchase"
+    }
+  ]
+}

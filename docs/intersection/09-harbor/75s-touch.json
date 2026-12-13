@@ -1,0 +1,167 @@
+{
+  "build": "2f9ade51c97e121d",
+  "bytes": 11215528,
+  "viewport": "844x390 DPR 2, touch emulation",
+  "fromCache": false,
+  "browser": "158.0.8127.108",
+  "launch": {
+    "files": [
+      [
+        "?test&renderer=webgl",
+        1184
+      ],
+      [
+        "index-fJqJJw7B.js",
+        1931133
+      ],
+      [
+        "index-Bkq8pv2N.css",
+        4475
+      ],
+      [
+        "icon-192.png",
+        6365
+      ],
+      [
+        "van.glb",
+        983332
+      ],
+      [
+        "courier.glb",
+        1220972
+      ],
+      [
+        "quay.glb",
+        40080
+      ],
+      [
+        "case.glb",
+        51940
+      ],
+      [
+        "board.glb",
+        24464
+      ],
+      [
+        "mooring.glb",
+        20524
+      ],
+      [
+        "handcart.glb",
+        59316
+      ],
+      [
+        "steel.webp",
+        17360
+      ],
+      [
+        "fork.bin",
+        377130
+      ],
+      [
+        "steel-nr.webp",
+        119518
+      ],
+      [
+        "linen.webp",
+        34722
+      ],
+      [
+        "linen-nr.webp",
+        102948
+      ],
+      [
+        "render.webp",
+        22226
+      ],
+      [
+        "render-nr.webp",
+        207508
+      ],
+      [
+        "road.webp",
+        337774
+      ],
+      [
+        "walk.webp",
+        99872
+      ],
+      [
+        "walk-nr.webp",
+        210706
+      ],
+      [
+        "road-nr.webp",
+        672242
+      ],
+      [
+        "stone-nr.webp",
+        335160
+      ],
+      [
+        "stone.webp",
+        309908
+      ],
+      [
+        "bark.webp",
+        183922
+      ],
+      [
+        "bark-nr.webp",
+        328236
+      ],
+      [
+        "sky.webp",
+        108318
+      ],
+      [
+        "cove-5JJclRjK.js",
+        6781
+      ],
+      [
+        "icon-192.png",
+        0
+      ]
+    ],
+    "bytes": 7818116,
+    "firstMovementMs": 1931.3999999761581,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)"
+  },
+  "metrics": {
+    "duration": 75,
+    "frames": 4500,
+    "p50": 16.69999999999709,
+    "p95": 16.70000000001164,
+    "p99": 16.80000000000291,
+    "max": 16.80000000000291,
+    "scale": {
+      "1": 4501
+    },
+    "laps": [
+      {
+        "i": 1,
+        "z": -189.9416908641734,
+        "done": true,
+        "seconds": 68.69170000001787,
+        "info": {
+          "geometries": 333,
+          "textures": 113
+        }
+      }
+    ],
+    "heap": [
+      {
+        "seconds": 28.06020000002384,
+        "bytes": 98119090,
+        "geometries": 315,
+        "textures": 110
+      },
+      {
+        "seconds": 58.07570000002384,
+        "bytes": 118128296,
+        "geometries": 333,
+        "textures": 113
+      }
+    ]
+  }
+}

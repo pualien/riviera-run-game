@@ -1,0 +1,37 @@
+{
+  "level": {
+    "speed": 1.6,
+    "slope": 0,
+    "steps": 20,
+    "maxDriftM": 0.0017673222417487154,
+    "penetrationM": 7.41962491446202e-10,
+    "maxConsecutive": 0,
+    "phaseStopped": true
+  },
+  "ramp": {
+    "speed": 1.6,
+    "slope": -0.095,
+    "steps": 20,
+    "maxDriftM": 0.0017674050042361918,
+    "penetrationM": 0.00043672988456866513,
+    "maxConsecutive": 0,
+    "phaseStopped": true
+  },
+  "run": {
+    "speed": 4.5,
+    "slope": 0,
+    "steps": 20,
+    "maxDriftM": 0.007530034082926484,
+    "penetrationM": 1.4014988475308243e-9,
+    "maxConsecutive": 0,
+    "phaseStopped": true
+  },
+  "wall": {
+    "stuck": true,
+    "blockedSpeed": 0,
+    "z": 209.1605555555545,
+    "turnZ": 211.73880117134766,
+    "heading": 3.141592653589793
+  },
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)"
+}

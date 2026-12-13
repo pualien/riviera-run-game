@@ -1,0 +1,62 @@
+{
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+  "browser": "158.0.8127.108",
+  "poses": {
+    "van": {
+      "draws": 27,
+      "triangles": 120636
+    },
+    "brake": {
+      "draws": 27,
+      "triangles": 120636
+    },
+    "front": {
+      "draws": 27,
+      "triangles": 120636
+    },
+    "rear": {
+      "draws": 6,
+      "triangles": 52460
+    },
+    "face": {
+      "draws": 6,
+      "triangles": 52460
+    },
+    "props": {
+      "draws": 11,
+      "triangles": 5690
+    },
+    "chase": {
+      "draws": 11,
+      "triangles": 5690
+    },
+    "near": {
+      "draws": 11,
+      "triangles": 5690
+    },
+    "reverse": {
+      "draws": 11,
+      "triangles": 5690
+    },
+    "far": {
+      "draws": 9,
+      "triangles": 4514
+    },
+    "cab": {
+      "draws": 27,
+      "triangles": 120636
+    }
+  },
+  "timing": {
+    "props": {
+      "p50": 16.699999999999818,
+      "p95": 16.700000000000273,
+      "n": 50
+    },
+    "far": {
+      "p50": 16.699999999999818,
+      "p95": 16.800000000000182,
+      "n": 50
+    }
+  }
+}

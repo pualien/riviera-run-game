@@ -1,0 +1,70 @@
+{
+  "origin": "http://127.0.0.1:4173",
+  "browser": "Chrome 158.0.8127.108",
+  "drives": [
+    {
+      "route": "waterfront",
+      "mode": "keys",
+      "viewport": {
+        "width": 1366,
+        "height": 768
+      },
+      "readyTick": 4527,
+      "receiptTicks": 7204,
+      "bonus": 0,
+      "balance": 100,
+      "stamps": [
+        "Waterfront"
+      ],
+      "curbHits": 0,
+      "maxKmh": 43,
+      "simultaneous": true,
+      "looked": true,
+      "wallSeconds": 8.69
+    },
+    {
+      "route": "market",
+      "mode": "touch",
+      "viewport": {
+        "width": 844,
+        "height": 390
+      },
+      "readyTick": 4524,
+      "receiptTicks": 4525,
+      "bonus": 25,
+      "balance": 225,
+      "stamps": [
+        "Waterfront",
+        "Market"
+      ],
+      "curbHits": 0,
+      "maxKmh": 43,
+      "simultaneous": true,
+      "looked": true,
+      "wallSeconds": 20.721
+    }
+  ],
+  "errors": [],
+  "build": "1f27b71a229af13f",
+  "reloads": [
+    {
+      "tag": "keys-waterfront",
+      "offline": false,
+      "tick": 1767,
+      "kmh": 30.5499704774931,
+      "balance": 0,
+      "restoredStateAndProfile": true
+    },
+    {
+      "tag": "touch-market",
+      "offline": true,
+      "tick": 1695,
+      "kmh": 23.21012702122895,
+      "balance": 100,
+      "restoredStateAndProfile": true
+    }
+  ],
+  "finalBalanceAfterRelaunch": 225,
+  "reverse": "touch stop / release / reverse / stop / release / forward",
+  "passed": true
+}

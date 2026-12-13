@@ -1,0 +1,143 @@
+{
+  "build": "0ad2c12d420893b8",
+  "bytes": 9093084,
+  "viewport": "1920x1080",
+  "fromCache": false,
+  "browser": "158.0.8127.108",
+  "launch": {
+    "files": [
+      [
+        "?test&renderer=webgl",
+        1178
+      ],
+      [
+        "index-B-e4DdV1.css",
+        4353
+      ],
+      [
+        "index-BV10UaKm.js",
+        1852385
+      ],
+      [
+        "icon-192.png",
+        6365
+      ],
+      [
+        "van.glb",
+        760616
+      ],
+      [
+        "quay.glb",
+        40080
+      ],
+      [
+        "courier.glb",
+        1110040
+      ],
+      [
+        "case.glb",
+        51940
+      ],
+      [
+        "board.glb",
+        24464
+      ],
+      [
+        "mooring.glb",
+        20524
+      ],
+      [
+        "handcart.glb",
+        59316
+      ],
+      [
+        "canvas.png",
+        190871
+      ],
+      [
+        "enamel.png",
+        583851
+      ],
+      [
+        "plaster.jpg",
+        525897
+      ],
+      [
+        "asphalt.jpg",
+        596734
+      ],
+      [
+        "icon-192.png",
+        0
+      ]
+    ],
+    "bytes": 5828614,
+    "firstMovementMs": 1538.0999999940395,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)"
+  },
+  "metrics": {
+    "duration": 150,
+    "frames": 9000,
+    "p50": 16.69999999999709,
+    "p95": 16.70000000001164,
+    "p99": 16.80000000000291,
+    "max": 16.800000000017462,
+    "scale": {
+      "1": 9001
+    },
+    "laps": [
+      {
+        "i": 1,
+        "z": -189.6820461745448,
+        "done": true,
+        "seconds": 67.95229999998809,
+        "info": {
+          "geometries": 165,
+          "textures": 42
+        }
+      },
+      {
+        "i": 2,
+        "z": -189.74507971124595,
+        "done": true,
+        "seconds": 67.83949999999403,
+        "info": {
+          "geometries": 166,
+          "textures": 42
+        }
+      }
+    ],
+    "heap": [
+      {
+        "seconds": 28.46079999999404,
+        "bytes": 55348554,
+        "geometries": 159,
+        "textures": 40
+      },
+      {
+        "seconds": 58.47619999999404,
+        "bytes": 53585166,
+        "geometries": 165,
+        "textures": 42
+      },
+      {
+        "seconds": 88.49169999999404,
+        "bytes": 48383398,
+        "geometries": 166,
+        "textures": 42
+      },
+      {
+        "seconds": 118.50719999999404,
+        "bytes": 45945528,
+        "geometries": 166,
+        "textures": 42
+      },
+      {
+        "seconds": 148.52259999999404,
+        "bytes": 47627966,
+        "geometries": 166,
+        "textures": 42
+      }
+    ]
+  }
+}

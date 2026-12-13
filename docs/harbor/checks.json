@@ -1,0 +1,15 @@
+{
+  "browser": "158.0.8127.108",
+  "errors": [],
+  "checks": [
+    "Muted handoff at rain tick 5440, large portrait caption, pause, 125 credits",
+    "Help with programs, watch scheduled departure in Explore",
+    "Keyboard shuttle, miss Market, request Cove and loop to Market",
+    "Touch shuttle, miss Market, request Cove and loop to Market",
+    "Launch round trip, automatic landing and van preserved",
+    "Porter completes delivery after loading. Stock, help and invitation survive offline relaunch",
+    "Cove road states and wet dusk views rendered"
+  ],
+  "build": "c42a191f754d3cdd",
+  "webgl": 0
+}

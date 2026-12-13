@@ -1,0 +1,284 @@
+{
+  "browser": "158.0.8127.108",
+  "images": {
+    "fork-low": {
+      "x": 1.7,
+      "y": 0,
+      "z": 135,
+      "yaw": 0,
+      "worldTick": 0,
+      "draw": {
+        "frame": 44,
+        "calls": 431,
+        "triangles": 2653088,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 306,
+        "textures": 104
+      }
+    },
+    "fork-rain-dusk-low": {
+      "x": 1.7,
+      "y": 0,
+      "z": 135,
+      "yaw": 0,
+      "worldTick": 0,
+      "draw": {
+        "frame": 45,
+        "calls": 477,
+        "triangles": 2948100,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 306,
+        "textures": 107
+      }
+    },
+    "market-low": {
+      "x": -43,
+      "y": 5.70303125,
+      "z": 30,
+      "yaw": 0,
+      "worldTick": 0,
+      "draw": {
+        "frame": 46,
+        "calls": 289,
+        "triangles": 1987503,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 310,
+        "textures": 111
+      }
+    },
+    "market-rain-dusk-low": {
+      "x": -43,
+      "y": 5.70303125,
+      "z": 30,
+      "yaw": 0,
+      "worldTick": 0,
+      "draw": {
+        "frame": 47,
+        "calls": 316,
+        "triangles": 2214719,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 310,
+        "textures": 111
+      }
+    },
+    "waterfront-low": {
+      "x": 64.20702351900177,
+      "y": 0,
+      "z": 71.4151632065283,
+      "yaw": 1.2279737658419208,
+      "worldTick": 0,
+      "draw": {
+        "frame": 48,
+        "calls": 150,
+        "triangles": 994008,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 321,
+        "textures": 113
+      }
+    },
+    "waterfront-rain-dusk-low": {
+      "x": 64.20702351900177,
+      "y": 0,
+      "z": 71.4151632065283,
+      "yaw": 1.2279737658419208,
+      "worldTick": 0,
+      "draw": {
+        "frame": 49,
+        "calls": 195,
+        "triangles": 1379054,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 321,
+        "textures": 113
+      }
+    },
+    "fork": {
+      "x": 1.7,
+      "y": 0,
+      "z": 135,
+      "yaw": 0,
+      "worldTick": 0,
+      "draw": {
+        "frame": 92,
+        "calls": 434,
+        "triangles": 2653094,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 390,
+        "textures": 114
+      }
+    },
+    "fork-rain-dusk": {
+      "x": 1.7,
+      "y": 0,
+      "z": 135,
+      "yaw": 0,
+      "worldTick": 0,
+      "draw": {
+        "frame": 96,
+        "calls": 480,
+        "triangles": 2948106,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 390,
+        "textures": 117
+      }
+    },
+    "market": {
+      "x": -43,
+      "y": 5.70303125,
+      "z": 30,
+      "yaw": 0,
+      "worldTick": 0,
+      "draw": {
+        "frame": 100,
+        "calls": 292,
+        "triangles": 1987509,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 393,
+        "textures": 121
+      }
+    },
+    "market-rain-dusk": {
+      "x": -43,
+      "y": 5.70303125,
+      "z": 30,
+      "yaw": 0,
+      "worldTick": 0,
+      "draw": {
+        "frame": 104,
+        "calls": 319,
+        "triangles": 2214725,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 393,
+        "textures": 121
+      }
+    },
+    "waterfront": {
+      "x": 64.20702351900177,
+      "y": 0,
+      "z": 71.4151632065283,
+      "yaw": 1.2279737658419208,
+      "worldTick": 0,
+      "draw": {
+        "frame": 108,
+        "calls": 153,
+        "triangles": 994014,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 401,
+        "textures": 123
+      }
+    },
+    "waterfront-rain-dusk": {
+      "x": 64.20702351900177,
+      "y": 0,
+      "z": 71.4151632065283,
+      "yaw": 1.2279737658419208,
+      "worldTick": 0,
+      "draw": {
+        "frame": 112,
+        "calls": 198,
+        "triangles": 1379204,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 401,
+        "textures": 123
+      }
+    },
+    "market-front": {
+      "x": -3.74,
+      "y": 0,
+      "z": 115,
+      "yaw": -0.73,
+      "worldTick": 0,
+      "draw": {
+        "frame": 120,
+        "calls": 317,
+        "triangles": 2359557,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 402,
+        "textures": 123
+      }
+    },
+    "handoff": {
+      "x": 1,
+      "y": 0,
+      "z": -201.92,
+      "yaw": 0,
+      "worldTick": 1,
+      "draw": {
+        "frame": 128,
+        "calls": 94,
+        "triangles": 776433,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 411,
+        "textures": 125
+      }
+    }
+  },
+  "errors": [],
+  "id": "628c6902a622d735",
+  "offline": {
+    "climate": {
+      "seed": 5476,
+      "phase": 8070,
+      "cloud": 1,
+      "rain": 1,
+      "surface": 0.9877083333332882,
+      "pool": true
+    },
+    "walkers": [
+      {
+        "id": "03",
+        "task": "shelter",
+        "x": -24.903025916141072,
+        "z": -106.38452648157937
+      },
+      {
+        "id": "04",
+        "task": "shelter",
+        "x": -46.857792811356546,
+        "z": -62.81005268660362
+      }
+    ]
+  },
+  "offer": "Hand over reel"
+}

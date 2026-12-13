@@ -1,0 +1,479 @@
+import {crossingPaint} from './streetSurvey'
+import {colombo,colomboFront} from './colombo'
+import {foreshore} from './imperiaSurf'
+import {survey,vegetation,colomboHeight} from './imperiaSurvey'
+import {buildingUse,specialWall} from './imperiaBuildings'
+import {streetDetails,type DetailCell} from './imperiaDetail'
+import {vehicleImages} from './vehicleImages'
+import {beach} from './imperiaBeach'
+import {coachwork,lighting} from './rivieraLight'
+import {greenery,vergePlants,hipRoof,skyline,type Plant} from './rivieraLandscape'
+import {blocks} from './calata'
+import {calata} from './calataView'
+import {photograph,repeatScan,StreetFronts} from './imperiaPhotos'
+import {hinterland,landmarks,surface,waterfront} from './imperiaArt'
+import * as T from 'three'
+import {atmosphere,paint,type surfaces} from './surfaces'
+import {angle,clamp,distance} from './motion'
+import {imperia,person,size,tileKey,inside,type Visit} from './imperia'
+import {cartography,outline} from './imperiaMap'
+import {makeCar} from './motorpool'
+import type {loadModels} from './models'
+import {fabrics} from './life'
+import type {State} from './types'
+
+function facade(){
+  const tex=paint(768,256,g=>{
+    for(let n=0;n<3;n++){
+    g.save();g.translate(n*256,0)
+    g.fillStyle='#f6eadb';g.fillRect(0,0,256,256)
+    g.fillStyle='#aaa39a';g.fillRect(0,0,256,5)
+    g.fillStyle='#fff9eb';g.fillRect(0,5,256,7)
+    g.fillStyle='#bab2a6';g.fillRect(73,51,116,167)
+    g.fillStyle='#fff9ec';g.fillRect(70,46,116,164)
+    g.fillStyle='#243a45';g.fillRect(80,56,96,145)
+    g.fillStyle='#607983';g.fillRect(86,62,83,56)
+    g.fillStyle='#425963';g.fillRect(86,127,83,67)
+    g.fillStyle='#e2dacf';g.fillRect(126,56,5,145);g.fillRect(81,120,95,5)
+    if(n===1){
+      g.fillStyle='#d5bc8d';g.fillRect(85,62,82,130)
+      g.fillStyle='#957858';g.fillRect(125,62,4,130)
+    }
+    for(const x of (n===2?[81,127]:[25,185])){
+      g.fillStyle='#304d49';g.fillRect(x,53,46,150)
+      g.fillStyle='#527269'
+      for(let y=64;y<195;y+=8)g.fillRect(x+4,y,38,3)
+    }
+    g.fillStyle='#ac9e88';g.fillRect(60,211,136,9)
+    g.fillStyle='#fff9e8';g.fillRect(57,202,142,10)
+    if(n===0){
+      g.fillStyle='#323a39';g.fillRect(49,153,158,5)
+      for(let x=50;x<210;x+=12)g.fillRect(x,154,3,47)
+      g.fillStyle='#805435';g.fillRect(69,182,97,18)
+      g.fillStyle='#3e643a';g.fillRect(74,170,87,14)
+      g.fillStyle='#b74131'
+      for(let x=79;x<164;x+=18)g.fillRect(x,165,9,10)
+    }
+    g.restore()
+    }
+  })
+  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4
+  return tex
+}
+
+export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType<typeof loadModels>>,tex:Awaited<ReturnType<typeof surfaces>>,shade:T.Material,renderer:T.WebGLRenderer,small:boolean){
+  const scene=new T.Scene(),sky=atmosphere(scene,tex.clouds,survey)
+  const closeUp=streetDetails(scene,small)
+  const clock={value:0},bob=waterfront(scene)
+  colombo(scene)
+  hinterland(scene);foreshore(scene,clock)
+  const fountain=landmarks(scene),wind=beach(scene,tex)
+  const car=makeCar('coupe',0xbd482c),walker=models.person('courier'),driver=models.person('courier')
+  const footShadow=new T.Mesh(new T.PlaneGeometry(1.03,.82).rotateX(-Math.PI/2),shade)
+  footShadow.position.y=.018;walker.root.add(footShadow)
+  const roadShadow=new T.Mesh(new T.PlaneGeometry(3.2,5.4).rotateX(-Math.PI/2),shade)
+  roadShadow.position.y=.045;car.root.add(roadShadow)
+  driver.root.position.set(-.37,.13,0);driver.root.scale.setScalar(.85);car.root.add(driver.root)
+  scene.add(car.root,walker.root)
+  const shop=paint(512,256,g=>{
+    g.fillStyle='#d9c6ac';g.fillRect(0,0,512,256)
+    for(const x of [18,277]){
+      g.fillStyle='#1f3839';g.fillRect(x,50,207,206)
+      g.fillStyle='#48626a';g.fillRect(x+8,60,191,113)
+      g.fillStyle='#b18651';g.fillRect(x+99,60,7,192)
+      g.fillStyle='#9f4f31';g.fillRect(x+10,197,186,46)
+    }
+    for(let i=0;i<32;i++){
+      g.fillStyle=i%2?'#fff1c8':'#a44c34';g.fillRect(i*16,18,16,42)
+    }
+    g.fillStyle='#35312a';g.fillRect(0,0,512,16)
+  })
+  shop.wrapS=shop.wrapT=T.RepeatWrapping
+  const balcony=photograph('calata'),photo=photograph('oneglia'),dante=photograph('dante')
+  const panes=new T.MeshStandardMaterial({color:0x718588,side:T.DoubleSide,roughness:.18,metalness:.28})
+  panes.onBeforeCompile=s=>{
+    s.uniforms.skySheet={value:tex.clouds};s.uniforms.night=lights.late
+    s.fragmentShader='uniform sampler2D skySheet;uniform float night;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 ray=transformDirectionByInverseViewMatrix(reflect(-normalize(vViewPosition),normal),viewMatrix);
+      vec3 reflected=texture2D(skySheet,vec2(.55+atan(ray.x,-ray.z)*.15915,max(.0,ray.y*.8))).rgb;
+      float horizon=smoothstep(-.19,.18,ray.y);
+      outgoingLight+=mix(vec3(.032,.048,.025),reflected*.47,horizon)*(1.-night*.81);
+      #include <opaque_fragment>`)
+  }
+  const shutter=new T.MeshStandardMaterial({map:repeatScan('shutter'),side:T.DoubleSide,metalness:.27,roughness:.55})
+  const stores=new T.MeshStandardMaterial({map:shop,side:T.DoubleSide})
+  const plaster=new T.MeshStandardMaterial({map:facade(),vertexColors:true,side:T.DoubleSide,roughness:.89})
+  const solid=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.94})
+  solid.onBeforeCompile=s=>{
+    s.uniforms.masonry={value:tex.wall.map}
+    s.vertexShader='varying vec3 localWall;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      localWall=position;`)
+    s.fragmentShader='varying vec3 localWall;uniform sampler2D masonry;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec3 n=normalize(cross(dFdx(localWall),dFdy(localWall)));
+      float run=dot(localWall.xz,vec2(-n.z,n.x));
+      vec3 plasterSample=texture2D(masonry,vec2(run,localWall.y)*.19).rgb;
+      diffuseColor.rgb*=.72+.57*plasterSample;`)
+  }
+  const colors=[0xf2bc84,0xe89c7f,0xf5dfb2,0xeabc9f,0xffdd97,0xe1c0ae,0xe5d6b2,0xd39872].map(c=>new T.Color(c))
+  const roofs=[0xa45b45,0x904935,0xc2714c,0x786f65].map(c=>new T.Color(c))
+  const roofsMaterial=new T.MeshStandardMaterial({map:repeatScan('coppi'),vertexColors:true,side:T.DoubleSide,roughness:.89})
+  const fixtureBox=new T.BoxGeometry(),fixtureFinish=new T.MeshStandardMaterial({roughness:.73})
+  const plant=greenery(),verges=vergePlants(),district=skyline(scene)
+  const island:Plant[]=[]
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4
+    island.push([2371+7.7*Math.cos(a),11.23,1148+7.7*Math.sin(a),1.25,1.1])
+  }
+  plant(scene,island)
+  const marker=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xffbd3d}))
+  scene.add(marker)
+  const lights=lighting(),reflections=coachwork(scene,car.root,walker.root,marker,renderer,small)
+  vehicleImages(car.root,false,lights,tex.clouds)
+  const height=(x:number,z:number)=>imperia.height(x,z)
+  // Avoid repeating a single photo at the same brightness on every block.
+  for(const mat of [photo,balcony,dante,plaster,stores]){
+    mat.onBeforeCompile=s=>{
+      s.uniforms.rvLate=lights.late
+      s.uniforms.frontage={value:survey.streets}
+      s.vertexShader='varying vec3 wallPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        wallPoint=position;`)
+      s.fragmentShader='varying vec3 wallPoint;uniform sampler2D frontage;uniform float rvLate;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+        #include <map_fragment>
+        vec3 face=normalize(cross(dFdx(wallPoint),dFdy(wallPoint)));
+        float along=dot(wallPoint.xz,vec2(-face.z,face.x));
+        float window=1.-smoothstep(.013,.052,dot(diffuseColor.rgb,vec3(.29,.64,.07)));
+        float salt=fract(52.982*fract(dot(floor(vec2(along,wallPoint.y)*39.),vec2(.06711,.005837))));
+        diffuseColor.rgb*=.91+.14*salt+.067*sin(along*.71+sin(wallPoint.y));
+        vec4 streetTone=texture2D(frontage,wallPoint.xz/10752.+.5);
+        float plasterWarmth=(streetTone.g-.38)*streetTone.a;
+        diffuseColor.rgb*=1.+vec3(.29,.03,-.39)*plasterWarmth;
+        float occupied=fract(sin(dot(floor(vec2(along,wallPoint.y)/3.3),vec2(23.6,71.2)))*952.55);
+        totalEmissiveRadiance+=vec3(.48,.215,.067)*window*rvLate*step(.74,occupied);
+      `)
+    }
+  }
+  function chunk(i:number,j:number){
+    const x=i*size,z=j*size,key=tileKey(x,z),tile=imperia.tiles.get(key)
+    const group=new T.Group()
+    const cell:DetailCell={faces:[],stones:[]}
+    const texture=paint(768,768,g=>{
+      g.fillStyle='#8c9969';g.fillRect(0,0,768,768)
+      g.scale(4,4);g.translate(-x,-z)
+      outline(g,imperia.sea);g.fillStyle='#0048ec';g.fill()
+      if(!tile)return
+      // Pavement under the dense blocks leaves green terraces between villages.
+      g.fillStyle='#c9b9a2'
+      for(const b of tile.buildings){
+        outline(g,b[2])
+        g.lineJoin='round';g.lineWidth=5.6;g.strokeStyle='#c9b9a2'
+        g.fill();g.stroke()
+      }
+      cartography(g,tile,true)
+      crossingPaint(g,x,z)
+      for(const b of tile.buildings){
+        outline(g,b[2]);g.strokeStyle='rgba(48,38,26,.21)';g.lineWidth=1.2;g.stroke()
+      }
+    })
+    texture.anisotropy=8
+    const terrain=new T.PlaneGeometry(size,size,24,24).rotateX(-Math.PI/2)
+    const pos=terrain.attributes.position
+    for(let k=0;k<pos.count;k++){
+      const u=x+size/2+pos.getX(k),v=z+size/2+pos.getZ(k)
+      pos.setY(k,height(u,v))
+    }
+    terrain.computeVertexNormals()
+    const base=new T.Mesh(terrain,surface(texture,clock,tex.road.map!,tex.pavers.map,lights))
+    base.position.set(x+size/2,0,z+size/2);base.receiveShadow=true;group.add(base)
+    const fronts=new StreetFronts(),square=new StreetFronts('piazza'),ochre=new StreetFronts('calata')
+    const trim:number[]=[],trimColors:number[]=[]
+    function cornice(a:T.Vector2,b:T.Vector2,y:number){
+      const d=a.distanceTo(b)
+      if(d<1)return
+      const x=(b.y-a.y)*.24/d,z=(a.x-b.x)*.24/d
+      const ax=a.x+x,az=a.y+z,bx=b.x+x,bz=b.y+z
+      trim.push(ax,y,az,bx,y,bz,bx,y-.24,bz,ax,y,az,bx,y-.24,bz,ax,y-.24,az,
+        ax,y,az,bx,y,bz,b.x,y,b.y,ax,y,az,b.x,y,b.y,a.x,y,a.y)
+      for(let n=0;n<12;n++)trimColors.push(.47,.36,.25)
+    }
+    const details:{m:T.Matrix4,tint:number}[]=[]
+    function fixture(x:number,y:number,z:number,yaw:number,w:number,h:number,d:number,tint:number){
+      const m=new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(w,h,d)).setPosition(x,y,z)
+      details.push({m,tint})
+    }
+    const storefront:number[]=[],frontUV:number[]=[]
+    const walls:number[]=[],tints:number[]=[],uv:number[]=[],top:number[]=[],tiles:number[]=[]
+    const shutters:number[]=[],shutterUV:number[]=[],glazing:number[]=[]
+    const geometry={panes:glazing,solid:trim,colors:trimColors,shutters,uv:shutterUV,put:fixture}
+    for(const [estimate,index,path,tag] of tile?.buildings??[]){
+      const yellowHouse=path[0]===-211&&path[1]===3290.8
+      const h=yellowHouse?colomboHeight:estimate
+      if(tileKey(path[0],path[1])!==key)continue
+      if(inside(path,460,2725)||inside(path,426,2713)||inside(path,433,2747))continue // San Maurizio has its own mesh.
+      const points:T.Vector2[]=[]
+      let low=Infinity,high=-Infinity
+      for(let n=0;n<path.length-2;n+=2){
+        const a=path[n],b=path[n+1],y=height(a,b)
+        points.push(new T.Vector2(a,b));low=Math.min(low,y);high=Math.max(high,y)
+      }
+      const floor=low-1.6,roof=high+h
+      const outward=T.ShapeUtils.isClockWise(points)?1:-1
+      const use=buildingUse(tag)
+      let entry=0
+      if(use){
+        let best=Infinity
+        for(let k=0;k<points.length;k++){
+          const a=points[k],b=points[(k+1)%points.length]
+          if(a.distanceTo(b)<2.8)continue
+          const d=imperia.street({x:(a.x+b.x)*.5,z:(a.y+b.y)*.5}).d
+          if(d<best){best=d;entry=k}
+        }
+      }
+      if(!use&&h>=6&&index%3!==2){
+        const center=points.reduce((p,b)=>p.add(b),new T.Vector2()).multiplyScalar(1/points.length)
+        const chimney=points[0].clone().lerp(center,.37)
+        if(inside(path,chimney.x,chimney.y)){
+          const height=points.length===4?2.54:1.04
+          fixture(chimney.x,roof+height/2,chimney.y,0,.62,height,.64,0xd1ae88)
+          fixture(chimney.x,roof+height,chimney.y,0,.81,.21,.82,0x704237)
+        }
+      }
+      const tint=colors[index],color=use&&use!=='church'?new T.Color(use==='glass'?0x86aaa8:0x858480):roofs[index%4]
+      for(let k=0;k<points.length;k++){
+        const a=points[k],b=points[(k+1)%points.length],w=Math.max(1,Math.round(a.distanceTo(b)/3.45))
+        if(yellowHouse&&k===0){
+          colomboFront(group,a,b,low,roof-low)
+          cornice(a,b,roof)
+          continue
+        }
+        if(use){
+          specialWall(use,a,b,outward,roof,floor,height((a.x+b.x)/2,(a.y+b.y)/2),k===entry,geometry)
+          continue
+        }
+        if(h>=6)cornice(a,b,roof)
+        const store=h>8&&index%3!==0&&w>=2
+        const port=a.x>2420&&a.x<2820&&a.y>1340&&a.y<1395
+        const central=Math.hypot(a.x-2371,a.y-1148)<185
+        const len=a.distanceTo(b)
+        if(!port&&len>2.8&&len<72&&h>=3){
+          const dx=(b.x-a.x)/len,dz=(b.y-a.y)/len,x=(a.x+b.x)/2,z=(a.y+b.y)/2
+          if(!imperia.blocked(x-dz*outward*.52,z+dx*outward*.52))
+            cell.faces.push({x,z,dx,dz,sign:outward,width:len,roof,base:high,index,plaster:!central&&(h<6||w<2||index===3)})
+        }
+        if(h>=6&&!port&&w>=2&&index!==7){
+          const dx=b.x-a.x,dz=b.y-a.y,len=a.distanceTo(b)
+          const nx=-dz/len*outward,nz=dx/len*outward,angle=-Math.atan2(dz,dx)
+          const x=a.x+dx*.5+nx*.65,z=a.y+dz*.5+nz*.65
+          if(!imperia.blocked(x,z)){
+            const by=roof-(roof-low)/Math.max(2,Math.round((roof-low)/3.45))*2
+            fixture(a.x+dx*.04+nx*.1,(roof+low)/2,a.y+dz*.04+nz*.1,angle,.115,roof-low,.13,0x65594f)
+            if(h>=9&&index%2===0&&by>high+2.7){
+              const span=Math.min(len*.78,5.4)
+              fixture(x,by,z,angle,span,.19,1.43,0xcdbca3)
+              fixture(x+nx*.63,by+1,z+nz*.63,angle,span,.067,.067,0x31332d)
+              for(let j=0;j<=10;j++){
+                const along=(j/10-.5)*span
+                fixture(x+nx*.63+dx*along/len,by+.55,z+nz*.63+dz*along/len,angle,.045,.93,.051,0x3c3934)
+              }
+              for(const side of [-.5,.5]){
+                fixture(x+dx*side*span/len,by+1,z+dz*side*span/len,angle,.071,.071,1.35,0x31332d)
+              }
+            }
+          }
+        }
+        if(central&&w>=2&&h>=6&&index%4!==2){
+          square.wall(a,b,low-.15,roof,index,true)
+          continue
+        }
+        if(h>=6&&w>=2&&(port||index!==3)){
+          if((index===1||index===5)&&h>=9){
+            const base=low+(roof-low)/Math.round((roof-low)/3.45)
+            fronts.wall(a,b,low-.3,base,index,true)
+            ochre.wall(a,b,base,roof,index,false)
+          }else fronts.wall(a,b,low-.3,roof,index,port||store)
+          // Continue the foundation below the lowest corner on hillside lots.
+          walls.push(a.x,floor,a.y,b.x,floor,b.y,b.x,low,b.y,a.x,floor,a.y,b.x,low,b.y,a.x,low,a.y)
+          uv.push(0,0,0,0,0,0,0,0,0,0,0,0)
+          for(let n=0;n<6;n++)tints.push(.34,.28,.21)
+          continue
+        }
+        if(store){
+          const ay=height(a.x,a.y)+3.36,by=height(b.x,b.y)+3.36
+          storefront.push(a.x,floor,a.y,b.x,floor,b.y,b.x,by,b.y,a.x,floor,a.y,b.x,by,b.y,a.x,ay,a.y)
+          const units=Math.max(1,Math.round(w*.52))
+          frontUV.push(0,(floor-ay)/3.36+1,units,(floor-by)/3.36+1,units,1,0,(floor-ay)/3.36+1,units,1,0,1)
+        }
+        const bottomA=store?height(a.x,a.y)+3.36:floor,bottomB=store?height(b.x,b.y)+3.36:floor
+        const v=1-(roof-bottomA)/3.25,t=1-(roof-bottomB)/3.25
+        walls.push(a.x,bottomA,a.y,b.x,bottomB,b.y,b.x,roof,b.y,a.x,bottomA,a.y,b.x,roof,b.y,a.x,roof,a.y)
+        uv.push(0,v,w/3,t,w/3,1,0,v,w/3,1,0,1)
+        for(let n=0;n<6;n++)tints.push(tint.r,tint.g,tint.b)
+      }
+      if((h>=6||use==='glass')&&hipRoof(points,roof,top)){
+        for(let i=0;i<18;i++)tiles.push(color.r,color.g,color.b)
+        continue
+      }
+      for(const triangle of T.ShapeUtils.triangulateShape(points,[]))
+        for(const n of triangle){top.push(points[n].x,roof,points[n].y);tiles.push(color.r,color.g,color.b)}
+    }
+    function batch(vertices:number[],colors:number[],mat:T.Material,coords?:number[]){
+      if(!vertices.length)return
+      const geo=new T.BufferGeometry()
+      geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+      if(colors.length)geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+      if(coords)geo.setAttribute('uv',new T.Float32BufferAttribute(coords,2))
+      geo.computeVertexNormals()
+      const mesh=new T.Mesh(geo,mat)
+      mesh.castShadow=mesh.receiveShadow=true;group.add(mesh)
+    }
+    if(details.length){
+      const fittings=new T.InstancedMesh(fixtureBox,fixtureFinish,details.length)
+      details.forEach(({m,tint},i)=>{fittings.setMatrixAt(i,m);fittings.setColorAt(i,new T.Color(tint))})
+      fittings.castShadow=fittings.receiveShadow=true
+      group.add(fittings)
+    }
+    batch(glazing,[],panes)
+    batch(shutters,[],shutter,shutterUV)
+    batch(ochre.vertices,[],balcony,ochre.uvs)
+    batch(square.vertices,[],dante,square.uvs)
+    batch(trim,trimColors,solid)
+    batch(fronts.vertices,[],photo,fronts.uvs)
+    const roofUV:number[]=[]
+    for(let i=0;i<top.length;i+=3){
+      roofUV.push(top[i]/4,top[i+2]/4)
+      tiles[i]*=3.6;tiles[i+1]*=4.5;tiles[i+2]*=4.9
+    }
+    batch(storefront,[],stores,frontUV);batch(walls,tints,plaster,uv);batch(top,tiles,roofsMaterial,roofUV)
+    const trees=(tile?.trees??[]).filter(([a,b])=>tileKey(a,b)===key)
+    // Scatter in satellite-green areas outside the mapped carriageway.
+    const tufts:Plant[]=[]
+    for(const road of tile?.roads??[]){
+      const [kind,w,,tunnel,q]=road
+      if(kind||tunnel||tufts.length>850)continue
+      for(let n=2;n<q.length;n+=2){
+        const ax=q[n-2],az=q[n-1],du=q[n]-ax,dv=q[n+1]-az
+        const l=Math.hypot(du,dv)
+        if(!l||Math.max(ax,q[n])<x-15||Math.min(ax,q[n])>x+size+15||
+           Math.max(az,q[n+1])<z-15||Math.min(az,q[n+1])>z+size+15)continue
+        for(let d=.7;d<l;d+=small?1.81:.85){
+          for(const side of [-1,1]){
+            const seed=Math.sin(ax*59+az*173+d*13+side)
+            const offset=side*(w*.5+1.72+Math.sin(d*1.41+az)*.65)
+            const a=ax+(du*d-dv*offset)/l,b=az+(dv*d+du*offset)/l
+            if(tileKey(a,b)!==key||height(a,b)<12||vegetation(a,b)<.31||imperia.blocked(a,b))continue
+            if(imperia.street({x:a,z:b}).d<w*.5+.71)continue
+            tufts.push([a,height(a,b),b,.41+seed*.12,1.95+seed*.34])
+            if(!small&&seed>.25){
+              const tx=a-side*(1+seed)*dv/l,tz=b+side*(1+seed)*du/l
+              if(!imperia.blocked(tx,tz)&&imperia.street({x:tx,z:tz}).d>w*.5+1)
+                tufts.push([tx,height(tx,tz),tz,.36+seed*.21,2.4])
+            }
+          }
+        }
+      }
+    }
+    verges(group,tufts)
+    // Fill hillside orchards with irregular olives, keeping mapped ways clear.
+    for(let k=0;k<(small?126:205);k++){
+      const a=x+Math.abs(Math.sin(k*447+i*12+j)*7543)%size
+      const b=z+Math.abs(Math.sin(k*67-i*572-j*54)*6223)%size
+      if(Math.hypot(a-2371,b-1148)<12||height(a,b)<6||imperia.blocked(a,b))continue
+      if(tile?.roads.some(r=>r[4].some((u,n,q)=>n%2===0&&Math.abs(u-a)<9&&Math.abs(q[n+1]-b)<9)))continue
+      const green=vegetation(a,b)
+      if(green<.21)continue
+      if(green>.43&&imperia.street({x:a,z:b}).d>7)tufts.push([a,height(a,b),b,.43+.19*Math.sin(a),2.65])
+      if(k<54||green>.52||tile?.land.some(([kind,q])=>kind==='green'&&inside(q,a,b))){
+        if(!tile?.roads.length||imperia.street({x:a,z:b}).d>8)trees.push([a,b])
+      }
+    }
+    for(let n=0;n<trees.length;n+=3){
+      const [x,z]=trees[n],a=x+.95,b=z+.59
+      if(height(a,b)>12&&!imperia.blocked(a,b)&&imperia.street({x:a,z:b}).d>8)cell.stones.push({x:a,z:b})
+    }
+    plant(group,trees.map(([a,b])=>[a,height(a,b),b,2.38+.69*Math.sin(a),1.46+.49*Math.cos(b)]))
+    scene.add(group)
+    return {...cell,group,dispose(){
+      scene.remove(group)
+      group.children.forEach(o=>{if(o instanceof T.InstancedMesh)o.dispose();else if(o instanceof T.Mesh){o.geometry.dispose();if(o.userData.ownMaterial)o.material.dispose()}})
+      texture.dispose();base.material.dispose()
+    }}
+  }
+  const chunks=new Map<number,ReturnType<typeof chunk>>()
+  let promenade:ReturnType<typeof calata>|undefined
+  let lastCar:Visit['car']|undefined
+  let previous='',yaw=0,tilt=0,idle=0,lastDrive=false
+  function load(v:Visit){
+    const p=person(v),a=Math.floor(p.x/size),b=Math.floor(p.z/size)
+    const id=a+','+b
+    if(id===previous)return
+    previous=id
+    const keep=new Set<number>()
+    for(let i=a-2;i<=a+2;i++)for(let j=b-2;j<=b+2;j++)keep.add(i*1000+j)
+    district(p.x,p.z,keep)
+    for(const [k,t] of chunks)if(!keep.has(k)){t.dispose();chunks.delete(k)}
+    for(let i=a-2;i<=a+2;i++)for(let j=b-2;j<=b+2;j++){
+      const k=i*1000+j
+      if(!chunks.has(k))chunks.set(k,chunk(i,j))
+    }
+  }
+  const aim=new T.Vector3(),arm=new T.Vector3()
+  function view(s:State,dt:number,look:{x:number,y:number,center:boolean},low:boolean,reset:boolean){
+    const v=s.imperia!,p=person(v),c=v.car
+    load(v)
+    closeUp(p,chunks.values(),s.dusk)
+    if(!promenade&&p.x>2160&&p.x<3080&&p.z>1050&&p.z<1710){
+      promenade=calata(scene,tex,models,shade,lights)
+      const pots:Plant[]=[]
+      for(const [x,z,u,w] of blocks){
+        if(u-x<8)continue
+        pots.push([x+.47,1.67,z+1.6,.41,.42],[u-.48,1.67,w+1.6,.32,.38])
+      }
+      plant(scene,pots)
+    }
+    promenade?.(v,dt,low,s.dusk)
+    clock.value=v.tick/60;bob(clock.value,s.dusk);fountain(clock.value);wind(clock.value,p.x,p.z)
+    const y=height(p.x,p.z),sin=Math.sin(c.heading),cos=Math.cos(c.heading)
+    car.root.position.set(c.x,height(c.x,c.z)+.04,c.z)
+    const pitch=Math.atan((height(c.x+sin*1.5,c.z-cos*1.5)-height(c.x-sin*1.5,c.z+cos*1.5))/3)
+    const roll=Math.atan((height(c.x+cos,c.z+sin)-height(c.x-cos,c.z-sin))/2)
+    car.root.rotation.set(pitch,-c.heading,roll,'YXZ')
+    car.update(v.travel,v.steer,c.speed<0,0,s.dusk,v.tick)
+    driver.root.visible=v.driving
+    if(v.driving){driver.jacket(fabrics[s.life.outfit]);driver.update(dt,0,'seated')}
+    walker.root.position.set(p.x,y+.04,p.z);walker.root.rotation.y=-p.heading
+    if(!v.driving){walker.jacket(fabrics[s.life.outfit]);walker.update(dt,p.speed,'idle')}
+    marker.visible=!!v.goal
+    if(v.goal)marker.position.set(v.goal.x,height(v.goal.x,v.goal.z)+4,v.goal.z)
+    if(reset||lastCar!==v.car||lastDrive!==v.driving||look.center){yaw=p.heading;tilt=idle=0}
+    if(lastCar!==v.car&&v.driving){
+      if(distance(p,{x:390,z:2730})<2){tilt=.29;yaw+=.15}
+      if(distance(p,{x:2358,z:1139})<2){yaw=2.18;tilt=.09}
+      if(distance(p,{x:2640,z:1378})<2){yaw+=.46;tilt=.13}
+    }
+    lastCar=v.car;lastDrive=v.driving
+    if(look.x||look.y){yaw+=look.x;tilt=clamp(tilt+look.y,-.58,.29);idle=1.35}
+    else if(idle>0)idle-=dt
+    else if(v.driving&&Math.abs(c.speed)>.12){
+      yaw+=angle(c.heading-yaw)*(1-Math.exp(-dt*7));tilt*=Math.exp(-dt*3)
+    }
+    const vertical=camera.aspect<.86,back=(v.driving?7.3:4)*(vertical?1.26:1)
+    aim.set(p.x,y+1.48,p.z)
+    arm.set(-Math.sin(yaw),(v.driving?.26:.17)-tilt-(v.driving?pitch:0),Math.cos(yaw))
+    let len=back
+    for(let d=.4;d<back;d+=.22)if(imperia.blocked(p.x+d*arm.x,p.z+d*arm.z)){len=d;break}
+    walker.root.visible=!v.driving&&len>.8
+    camera.position.copy(aim).addScaledVector(arm,len)
+    camera.position.y=Math.max(camera.position.y,height(camera.position.x,camera.position.z)+.55)
+    aim.y+=tilt*2-.18
+    if(v.driving)aim.addScaledVector(new T.Vector3(Math.sin(yaw),pitch,-Math.cos(yaw)),3)
+    camera.lookAt(aim);camera.far=4900;camera.fov=vertical?68:58;camera.updateProjectionMatrix()
+    lights.late.value=+s.dusk;lights.wet.value=+s.wet
+    lights.car.value.set(c.x,c.z,cos,sin)
+    sky(v.tick/60,s.dusk,camera.position,low,s.wet?.28:0)
+    reflections.update(v,s.dusk,s.wet)
+    return yaw
+  }
+  return {scene,view,dispose:reflections.dispose,reset(){previous='';lastDrive=!lastDrive}}
+}

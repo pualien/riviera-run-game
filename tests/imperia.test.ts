@@ -1,0 +1,81 @@
+import {advanceService,blocks,cafes,lap,promenade,serviceDistance,servicePose} from '../src/calata'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {gunzipSync} from 'node:zlib'
+import {readFileSync} from 'node:fs'
+import {Imperia,sights,visit,inside} from '../src/imperia'
+
+const city=new Imperia(JSON.parse(gunzipSync(readFileSync('public/imperia.bin')).toString()))
+const start=visit().car
+
+test('Imperia covers the coast and hills with a separate sea mask',()=>{
+  assert.equal(city.data.dem.length,673**2)
+  assert.ok(city.data.buildings.length>17000)
+  assert.ok(city.places.length>600)
+  assert.ok(inside(city.sea,800,4000))
+  assert.ok(!inside(city.sea,0,-5000))
+  assert.ok(!city.blocked(start.x,start.z))
+  assert.ok(city.blocked(460,2725))
+})
+test('Landmarks and localities have routes and clear landing spots',()=>{
+  const stops=[...sights,...city.data.places.map(([name,x,z])=>({name,x,z}))]
+  for(const stop of stops){
+    const road=city.street(stop,true)
+    assert.ok(Number.isFinite(road.d)&&!city.blocked(road.x,road.z),stop.name)
+    assert.ok(inside(city.data.boundary,road.x,road.z),stop.name)
+    assert.ok(!inside(city.sea,road.x,road.z),stop.name)
+    assert.ok(city.route(start,road).length,stop.name)
+  }
+})
+
+test('Harbor levels, promenade and Piazza Dante match the playable geometry',()=>{
+  for(const [x,z] of [[2640,1397],[2640,1378],[805,2570]]){
+    assert.ok(Math.abs(city.height(x,z)-1.2)<.01)
+  }
+  assert.ok(city.height(-2084,-2014)>35)
+  const quay=city.street(sights[1],true)
+  assert.match(city.street(quay).name,/Cuneo/)
+  assert.ok(city.clearRoad(quay.x,quay.z,quay.heading))
+  assert.ok(city.blocked(2371,1148))
+})
+
+
+test('Calata Cuneo preserves a full loop and clear pedestrian paths',()=>{
+  assert.ok(blocks.at(-1)![2]-blocks[0][0]>=300)
+  for(const c of cafes)assert.ok(city.blocked(c.x,c.z))
+  for(let s=0;s<lap;s+=.5){
+    const p=servicePose(s)
+    assert.ok(city.clearRoad(p.x,p.z,p.heading))
+    assert.ok(Math.abs(city.height(p.x,p.z)-1.2)<.01)
+  }
+  for(let i=0;i<14;i++)for(let t=0;t<600;t+=2){
+    const {x,z}=promenade(i,t)
+    assert.ok(inside(city.data.boundary,x,z)&&!city.blocked(x,z))
+  }
+})
+
+test('Quay pickup yields to the parked car and resumes after it leaves',()=>{
+  const v=visit()
+  Object.assign(v.car,servicePose(141))
+  for(let i=0;i<640;i++)advanceService(v)
+  assert.equal(v.deliverySpeed,0)
+  assert.ok(serviceDistance(v.car,v.delivery!)>3)
+  const stopped=v.delivery!
+  Object.assign(v.car,start)
+  for(let i=0;i<120;i++)advanceService(v)
+  assert.ok(v.delivery!>stopped+2)
+})
+
+test('Beach layouts stay within the coast and keep the mapped road clear',()=>{
+  const {rows,items}=city.beach
+  assert.ok(rows.length>=20&&items.length>=100)
+  for(const [x,z] of [...rows,...items.map(p=>[p.x,p.z])]){
+    assert.ok(inside(city.data.boundary,x,z))
+    assert.ok(city.blocked(x,z))
+    assert.ok(city.street({x,z}).d>3.9)
+  }
+  for(const s of sights){
+    const landing=city.street(s,true)
+    assert.ok(city.clearRoad(landing.x,landing.z,landing.heading),s.name)
+  }
+})

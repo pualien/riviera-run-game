@@ -1,0 +1,113 @@
+{
+  "build": "628c6902a622d735",
+  "browser": "158.0.8127.108",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "errors": [],
+  "visits": [
+    {
+      "city": true,
+      "firstFrames": [
+        16.7,
+        349.9,
+        33.4,
+        16.7,
+        16.7,
+        16.6,
+        16.6,
+        16.8
+      ],
+      "longest": 349.9,
+      "slowestFrame": 2,
+      "geometries": 454,
+      "textures": 158
+    },
+    {
+      "city": false,
+      "firstFrames": [
+        16.6,
+        16.7,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.6,
+        16.7
+      ],
+      "longest": 16.8,
+      "slowestFrame": 22,
+      "geometries": 454,
+      "textures": 158
+    },
+    {
+      "city": true,
+      "firstFrames": [
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.6,
+        16.8,
+        16.6,
+        16.7
+      ],
+      "longest": 16.8,
+      "slowestFrame": 6,
+      "geometries": 454,
+      "textures": 158
+    },
+    {
+      "city": false,
+      "firstFrames": [
+        16.7,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.7,
+        16.6
+      ],
+      "longest": 16.8,
+      "slowestFrame": 28,
+      "geometries": 458,
+      "textures": 158
+    },
+    {
+      "city": true,
+      "firstFrames": [
+        16.7,
+        16.6,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.6,
+        16.7
+      ],
+      "longest": 16.8,
+      "slowestFrame": 10,
+      "geometries": 458,
+      "textures": 158
+    },
+    {
+      "city": false,
+      "firstFrames": [
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.7,
+        16.7,
+        16.6,
+        16.7
+      ],
+      "longest": 16.8,
+      "slowestFrame": 42,
+      "geometries": 458,
+      "textures": 158
+    }
+  ]
+}

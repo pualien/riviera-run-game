@@ -1,0 +1,37 @@
+import * as T from 'three'
+
+async function field(file:string,width:number,height:number,packed=false,channels:2|4=4){
+  const r=await fetch('/materials/imperia-'+file+'.bin')
+  if(!r.ok||!r.body)throw Error('Missing Imperia '+file)
+  const data=new Uint8Array(await (packed?new Response(r.body.pipeThrough(new DecompressionStream('gzip'))):r).arrayBuffer())
+  if(data.length!==width*height*channels)throw Error('Invalid Imperia '+file)
+  const map=new T.DataTexture(data,width,height,channels===2?T.RGFormat:T.RGBAFormat)
+  map.magFilter=T.LinearFilter
+  map.minFilter=channels===2?T.LinearFilter:T.LinearMipmapLinearFilter
+  map.generateMipmaps=channels===4
+  map.needsUpdate=true
+  return map
+}
+type Stereo={levels:number[],marks:Record<string,[number,number,number]>}
+export let colomboHeight:number
+export let cathedral:Stereo
+export let survey:{satellite:T.DataTexture,shore:T.DataTexture,streets:T.DataTexture}
+export async function prepareSurvey(){
+  if(survey)return
+  const [satellite,shore,streets,stereo,coastHouse]=await Promise.all([
+    field('sentinel',1024,1024),field('shore',4096,2048,true,2),field('streets',1024,1024,true),
+    fetch('/materials/maurizio-survey.json').then(r=>r.json()),
+    fetch('/materials/colombo.json').then(r=>r.json())
+  ])
+  colomboHeight=coastHouse.height
+  cathedral=stereo
+  survey={satellite,shore,streets}
+}
+
+export function vegetation(x:number,z:number){
+  const u=Math.floor(x/10.5+512),v=Math.floor(z/10.5+512)
+  if(u<0||u>=1024||v<0||v>=1024)return 0
+  const offset=4*(v*1024+u),local=survey.streets.image.data!
+  const ndvi=survey.satellite.image.data![offset+3]/127.5-1
+  return ndvi+(local[offset+2]/255-.18)*.24*local[offset+3]/255
+}

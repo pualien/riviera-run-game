@@ -1,0 +1,17 @@
+{
+  "build": "2f9ade51c97e121d",
+  "checks": [
+    "program",
+    "return",
+    "purchase and reload",
+    "postcard",
+    "rest",
+    "shower",
+    "offline rain restore and actor destinations",
+    "van rest cancellation, confirmation and postcard replacement offline",
+    "three late trips, decline, ignore, accept after reload, return always offered",
+    "cancel preview, duplicate activation, both marquee stages restored with zero credits",
+    "skip invitation, recognition, after-hours drop box and no duplicate invitation"
+  ],
+  "errors": []
+}

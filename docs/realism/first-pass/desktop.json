@@ -1,0 +1,300 @@
+{
+  "build": "bc6451d37b011279",
+  "bytes": 9251444,
+  "viewport": "1920x1080",
+  "fromCache": false,
+  "browser": "158.0.8127.108",
+  "launch": {
+    "files": [
+      [
+        "?test&renderer=webgl",
+        1178
+      ],
+      [
+        "index-BxGMBGFK.js",
+        1871399
+      ],
+      [
+        "index-B-e4DdV1.css",
+        4353
+      ],
+      [
+        "icon-192.png",
+        6365
+      ],
+      [
+        "van.glb",
+        930380
+      ],
+      [
+        "courier.glb",
+        1097216
+      ],
+      [
+        "quay.glb",
+        40080
+      ],
+      [
+        "case.glb",
+        51940
+      ],
+      [
+        "board.glb",
+        24464
+      ],
+      [
+        "mooring.glb",
+        20524
+      ],
+      [
+        "handcart.glb",
+        59316
+      ],
+      [
+        "enamel.png",
+        433979
+      ],
+      [
+        "plaster.jpg",
+        525897
+      ],
+      [
+        "canvas.png",
+        207837
+      ],
+      [
+        "rough.png",
+        85467
+      ],
+      [
+        "asphalt.jpg",
+        596734
+      ],
+      [
+        "icon-192.png",
+        0
+      ]
+    ],
+    "bytes": 5957129,
+    "firstMovementMs": 7183.4000000059605,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)"
+  },
+  "metrics": {
+    "duration": 600,
+    "frames": 35976,
+    "p50": 16.699999999982538,
+    "p95": 16.70000000006985,
+    "p99": 16.800000000017462,
+    "max": 50,
+    "scale": {
+      "1": 35077,
+      "0.87": 300,
+      "0.92": 300,
+      "0.9700000000000001": 300
+    },
+    "laps": [
+      {
+        "i": 1,
+        "z": -189.8515831357975,
+        "done": true,
+        "seconds": 67.89670000001789,
+        "info": {
+          "geometries": 169,
+          "textures": 56
+        }
+      },
+      {
+        "i": 2,
+        "z": -189.79073814399493,
+        "done": true,
+        "seconds": 67.83640000001789,
+        "info": {
+          "geometries": 171,
+          "textures": 57
+        }
+      },
+      {
+        "i": 3,
+        "z": -190.0776926847492,
+        "done": true,
+        "seconds": 67.9895,
+        "info": {
+          "geometries": 171,
+          "textures": 57
+        }
+      },
+      {
+        "i": 4,
+        "z": -189.74507971124595,
+        "done": true,
+        "seconds": 67.83979999999998,
+        "info": {
+          "geometries": 171,
+          "textures": 57
+        }
+      },
+      {
+        "i": 5,
+        "z": -190.02793119815192,
+        "done": true,
+        "seconds": 67.98690000000596,
+        "info": {
+          "geometries": 171,
+          "textures": 57
+        }
+      },
+      {
+        "i": 6,
+        "z": -190.01787221462274,
+        "done": true,
+        "seconds": 67.8856000000179,
+        "info": {
+          "geometries": 171,
+          "textures": 57
+        }
+      },
+      {
+        "i": 7,
+        "z": -189.7483658761649,
+        "done": true,
+        "seconds": 67.88719999999401,
+        "info": {
+          "geometries": 171,
+          "textures": 57
+        }
+      },
+      {
+        "i": 8,
+        "z": -189.9837799672367,
+        "done": true,
+        "seconds": 67.90180000001786,
+        "info": {
+          "geometries": 171,
+          "textures": 57
+        }
+      }
+    ],
+    "heap": [
+      {
+        "seconds": 22.80750000001192,
+        "bytes": 88685533,
+        "geometries": 157,
+        "textures": 54
+      },
+      {
+        "seconds": 52.823000000011916,
+        "bytes": 62415907,
+        "geometries": 168,
+        "textures": 56
+      },
+      {
+        "seconds": 82.83840000001193,
+        "bytes": 66872505,
+        "geometries": 171,
+        "textures": 57
+      },
+      {
+        "seconds": 112.85390000001193,
+        "bytes": 65024155,
+        "geometries": 171,
+        "textures": 57
+      },
+      {
+        "seconds": 142.86940000001192,
+        "bytes": 68494047,
+        "geometries": 171,
+        "textures": 57
+      },
+      {
+        "seconds": 172.88490000001192,
+        "bytes": 70338057,
+        "geometries": 171,
+        "textures": 57
+      },
+      {
+        "seconds": 202.90030000001192,
+        "bytes": 66014069,
+        "geometries": 171,
+        "textures": 57
+      },
+      {
+        "seconds": 232.91580000001193,
+        "bytes": 59577949,
+        "geometries": 171,
+        "textures": 57
+      },
+      {
+        "seconds": 262.9313000000119,
+        "bytes": 61432742,
+        "geometries": 171,
+        "textures": 57
+      },
+      {
+        "seconds": 292.94680000001193,
+        "bytes": 61203055,
+        "geometries": 171,
+        "textures": 57
+      },
+      {
+        "seconds": 322.96220000001193,
+        "bytes": 64331973,
+        "geometries": 171,
+        "textures": 57
+      },
+      {
+        "seconds": 352.97760000001193,
+        "bytes": 64037759,
+        "geometries": 171,
+        "textures": 57
+      },
+      {
+        "seconds": 382.9931000000119,
+        "bytes": 63254728,
+        "geometries": 171,
+        "textures": 57
+      },
+      {
+        "seconds": 413.0085000000119,
+        "bytes": 61228758,
+        "geometries": 171,
+        "textures": 57
+      },
+      {
+        "seconds": 443.0241000000119,
+        "bytes": 63303133,
+        "geometries": 171,
+        "textures": 57
+      },
+      {
+        "seconds": 473.0395000000119,
+        "bytes": 62826841,
+        "geometries": 171,
+        "textures": 57
+      },
+      {
+        "seconds": 503.05500000001194,
+        "bytes": 63120272,
+        "geometries": 171,
+        "textures": 57
+      },
+      {
+        "seconds": 533.0705000000119,
+        "bytes": 62579232,
+        "geometries": 171,
+        "textures": 57
+      },
+      {
+        "seconds": 563.0859000000119,
+        "bytes": 63975662,
+        "geometries": 171,
+        "textures": 57
+      },
+      {
+        "seconds": 593.101400000012,
+        "bytes": 60569645,
+        "geometries": 171,
+        "textures": 57
+      }
+    ]
+  }
+}

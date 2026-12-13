@@ -1,0 +1,293 @@
+{
+  "build": "26cbfd736e9f0831",
+  "bytes": 9089671,
+  "viewport": "1920x1080",
+  "fromCache": false,
+  "browser": "158.0.8127.108",
+  "launch": {
+    "files": [
+      [
+        "?test&renderer=webgl",
+        1178
+      ],
+      [
+        "index-Bv0xI_0I.js",
+        1851114
+      ],
+      [
+        "index-B-e4DdV1.css",
+        4353
+      ],
+      [
+        "icon-192.png",
+        6365
+      ],
+      [
+        "van.glb",
+        760616
+      ],
+      [
+        "courier.glb",
+        1110040
+      ],
+      [
+        "quay.glb",
+        40080
+      ],
+      [
+        "case.glb",
+        51940
+      ],
+      [
+        "board.glb",
+        24464
+      ],
+      [
+        "mooring.glb",
+        20524
+      ],
+      [
+        "handcart.glb",
+        59316
+      ],
+      [
+        "enamel.png",
+        583851
+      ],
+      [
+        "asphalt.jpg",
+        596734
+      ],
+      [
+        "canvas.png",
+        190871
+      ],
+      [
+        "plaster.jpg",
+        525897
+      ],
+      [
+        "icon-192.png",
+        0
+      ]
+    ],
+    "bytes": 5827343,
+    "firstMovementMs": 1041.699999988079,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)"
+  },
+  "metrics": {
+    "duration": 600,
+    "frames": 35995,
+    "p50": 16.699999999982538,
+    "p95": 16.70000000006985,
+    "p99": 16.800000000017462,
+    "max": 116.59999999997672,
+    "scale": {
+      "1": 35996
+    },
+    "laps": [
+      {
+        "i": 1,
+        "z": -189.74649238866942,
+        "done": true,
+        "seconds": 67.90319999999404,
+        "info": {
+          "geometries": 164,
+          "textures": 42
+        }
+      },
+      {
+        "i": 2,
+        "z": -189.74507971124595,
+        "done": true,
+        "seconds": 67.8384,
+        "info": {
+          "geometries": 164,
+          "textures": 42
+        }
+      },
+      {
+        "i": 3,
+        "z": -190.0776926847492,
+        "done": true,
+        "seconds": 67.99179999998809,
+        "info": {
+          "geometries": 164,
+          "textures": 42
+        }
+      },
+      {
+        "i": 4,
+        "z": -189.83068789661462,
+        "done": true,
+        "seconds": 67.89209999999404,
+        "info": {
+          "geometries": 164,
+          "textures": 42
+        }
+      },
+      {
+        "i": 5,
+        "z": -189.76741199016047,
+        "done": true,
+        "seconds": 67.93839999998809,
+        "info": {
+          "geometries": 164,
+          "textures": 42
+        }
+      },
+      {
+        "i": 6,
+        "z": -189.74507971124595,
+        "done": true,
+        "seconds": 67.842,
+        "info": {
+          "geometries": 164,
+          "textures": 42
+        }
+      },
+      {
+        "i": 7,
+        "z": -189.8526203844035,
+        "done": true,
+        "seconds": 67.93999999998806,
+        "info": {
+          "geometries": 164,
+          "textures": 42
+        }
+      },
+      {
+        "i": 8,
+        "z": -190.12659661801064,
+        "done": true,
+        "seconds": 67.9425,
+        "info": {
+          "geometries": 164,
+          "textures": 42
+        }
+      }
+    ],
+    "heap": [
+      {
+        "seconds": 28.9445,
+        "bytes": 55312692,
+        "geometries": 162,
+        "textures": 40
+      },
+      {
+        "seconds": 58.959900000000005,
+        "bytes": 59845738,
+        "geometries": 164,
+        "textures": 42
+      },
+      {
+        "seconds": 88.9754,
+        "bytes": 51878644,
+        "geometries": 164,
+        "textures": 42
+      },
+      {
+        "seconds": 118.99080000000001,
+        "bytes": 56499006,
+        "geometries": 164,
+        "textures": 42
+      },
+      {
+        "seconds": 149.00629999999998,
+        "bytes": 51665672,
+        "geometries": 164,
+        "textures": 42
+      },
+      {
+        "seconds": 179.02179999999998,
+        "bytes": 56546288,
+        "geometries": 164,
+        "textures": 42
+      },
+      {
+        "seconds": 209.0372,
+        "bytes": 42037703,
+        "geometries": 164,
+        "textures": 42
+      },
+      {
+        "seconds": 239.0528,
+        "bytes": 43740433,
+        "geometries": 164,
+        "textures": 42
+      },
+      {
+        "seconds": 269.0682,
+        "bytes": 46059733,
+        "geometries": 164,
+        "textures": 42
+      },
+      {
+        "seconds": 299.0837,
+        "bytes": 44373125,
+        "geometries": 164,
+        "textures": 42
+      },
+      {
+        "seconds": 329.09909999999996,
+        "bytes": 44615822,
+        "geometries": 164,
+        "textures": 42
+      },
+      {
+        "seconds": 359.1146,
+        "bytes": 43506096,
+        "geometries": 164,
+        "textures": 42
+      },
+      {
+        "seconds": 389.13009999999997,
+        "bytes": 46502864,
+        "geometries": 164,
+        "textures": 42
+      },
+      {
+        "seconds": 419.1455,
+        "bytes": 46375690,
+        "geometries": 164,
+        "textures": 42
+      },
+      {
+        "seconds": 449.161,
+        "bytes": 43733518,
+        "geometries": 164,
+        "textures": 42
+      },
+      {
+        "seconds": 479.1764,
+        "bytes": 46861742,
+        "geometries": 164,
+        "textures": 42
+      },
+      {
+        "seconds": 509.19190000000003,
+        "bytes": 42360648,
+        "geometries": 164,
+        "textures": 42
+      },
+      {
+        "seconds": 539.2074,
+        "bytes": 45950216,
+        "geometries": 164,
+        "textures": 42
+      },
+      {
+        "seconds": 569.2229,
+        "bytes": 49098714,
+        "geometries": 164,
+        "textures": 42
+      },
+      {
+        "seconds": 599.2384000000001,
+        "bytes": 42984017,
+        "geometries": 164,
+        "textures": 42
+      }
+    ]
+  }
+}

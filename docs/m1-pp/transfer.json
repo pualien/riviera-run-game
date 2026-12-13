@@ -1,0 +1,215 @@
+{
+  "build": "8af6586fc997196a",
+  "browser": "158.0.8127.108",
+  "viewport": "1920x1080",
+  "throughMotion": 7030811,
+  "throughReady": 7030811,
+  "atMovement": 41,
+  "responses": [
+    {
+      "url": "/?test",
+      "status": 200,
+      "body": 886
+    },
+    {
+      "url": "/assets/index-LQ0K5DRN.js",
+      "status": 200,
+      "body": 1902629
+    },
+    {
+      "url": "/assets/index-B-e4DdV1.css",
+      "status": 200,
+      "body": 4053
+    },
+    {
+      "url": "/icon-192.png",
+      "status": 200,
+      "body": 6065
+    },
+    {
+      "url": "/models/van.glb",
+      "status": 200,
+      "body": 983028
+    },
+    {
+      "url": "/models/courier.glb",
+      "status": 200,
+      "body": 1219096
+    },
+    {
+      "url": "/models/quay.glb",
+      "status": 200,
+      "body": 39780
+    },
+    {
+      "url": "/models/handcart.glb",
+      "status": 200,
+      "body": 59016
+    },
+    {
+      "url": "/models/enamel.png",
+      "status": 200,
+      "body": 433679
+    },
+    {
+      "url": "/models/case.glb",
+      "status": 200,
+      "body": 51640
+    },
+    {
+      "url": "/models/canvas.png",
+      "status": 200,
+      "body": 207537
+    },
+    {
+      "url": "/models/board.glb",
+      "status": 200,
+      "body": 24164
+    },
+    {
+      "url": "/models/mooring.glb",
+      "status": 200,
+      "body": 20224
+    },
+    {
+      "url": "/models/rough.png",
+      "status": 200,
+      "body": 85167
+    },
+    {
+      "url": "/materials/plaster.jpg",
+      "status": 200,
+      "body": 525597
+    },
+    {
+      "url": "/materials/asphalt.jpg",
+      "status": 200,
+      "body": 596434
+    },
+    {
+      "url": "/materials/clouds.jpg",
+      "status": 200,
+      "body": 304109
+    },
+    {
+      "url": "/materials/oak.png",
+      "status": 200,
+      "body": 513922
+    },
+    {
+      "url": "/sw.js",
+      "status": 200,
+      "body": 3318
+    },
+    {
+      "url": "/assets/index-B-e4DdV1.css",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/assets/index-LQ0K5DRN.js",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/icon-192.png",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/icon-512.png",
+      "status": 200,
+      "body": 16673
+    },
+    {
+      "url": "/index.html",
+      "status": 200,
+      "body": 886
+    },
+    {
+      "url": "/manifest.webmanifest",
+      "status": 200,
+      "body": 579
+    },
+    {
+      "url": "/maskable.png",
+      "status": 200,
+      "body": 14608
+    },
+    {
+      "url": "/materials/asphalt.jpg",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/materials/clouds.jpg",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/materials/oak.png",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/materials/plaster.jpg",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/board.glb",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/canvas.png",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/case.glb",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/courier.glb",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/enamel.png",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/handcart.glb",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/mooring.glb",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/quay-far.glb",
+      "status": 200,
+      "body": 7204
+    },
+    {
+      "url": "/models/quay.glb",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/rough.png",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/van.glb",
+      "status": 304,
+      "body": 0
+    }
+  ]
+}

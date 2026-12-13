@@ -1,0 +1,67 @@
+{
+  "build": "0ad2c12d420893b8",
+  "url": "http://127.0.0.1:4173",
+  "browser": "158.0.8127.108",
+  "checks": [
+    {
+      "id": "A1 real pause and mid-trip restore",
+      "tick": 30,
+      "pauseMs": 30588,
+      "deadline": 7200
+    },
+    {
+      "id": "A2, A14 interrupted entry and committed seat restore"
+    },
+    {
+      "id": "A2 blocked doors and alternate exit in production collision world"
+    },
+    {
+      "id": "A11, A14 parked van, poster hysteresis, touch to keyboard, Awaiting reel"
+    },
+    {
+      "id": "A5, A6, A11–A12 Waterfront",
+      "tick": 7199,
+      "paid": 125
+    },
+    {
+      "id": "A5, A6, A11–A12 Market",
+      "tick": 7200,
+      "paid": 225
+    },
+    {
+      "id": "A6 failed ordinary save then failed receipt locks Replay until Retry"
+    },
+    {
+      "id": "A5, A6, A11–A12 Mixed",
+      "tick": 7201,
+      "paid": 325
+    },
+    {
+      "id": "A6 failed receipt locks Replay until Retry"
+    },
+    {
+      "id": "A5, A6, A11–A12 Other",
+      "tick": 6123,
+      "paid": 450
+    },
+    {
+      "id": "A12, A14 restart after partial, four best times, two stamps, single ledger",
+      "balance": 450,
+      "best": {
+        "Other": 6123,
+        "Mixed": 7201,
+        "Waterfront": 7199,
+        "Market": 7200
+      },
+      "stamps": [
+        "Waterfront",
+        "Market"
+      ]
+    },
+    {
+      "id": "Chrome installability audit",
+      "installabilityErrors": []
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,51 @@
+{
+  "origin": "http://127.0.0.1:4173",
+  "browser": "Chrome 158.0.8127.108",
+  "drives": [
+    {
+      "route": "waterfront",
+      "mode": "keys",
+      "viewport": {
+        "width": 1366,
+        "height": 768
+      },
+      "readyTick": 4581,
+      "receiptTicks": 7204,
+      "bonus": 0,
+      "balance": 100,
+      "stamps": [
+        "Waterfront"
+      ],
+      "curbHits": 0,
+      "maxKmh": 43,
+      "simultaneous": true,
+      "looked": true,
+      "wallSeconds": 4.276
+    },
+    {
+      "route": "market",
+      "mode": "touch",
+      "viewport": {
+        "width": 844,
+        "height": 390
+      },
+      "readyTick": 4611,
+      "receiptTicks": 4612,
+      "bonus": 25,
+      "balance": 225,
+      "stamps": [
+        "Waterfront",
+        "Market"
+      ],
+      "curbHits": 0,
+      "maxKmh": 43,
+      "simultaneous": true,
+      "looked": true,
+      "wallSeconds": 20.44
+    }
+  ],
+  "errors": [],
+  "build": "2f9ade51c97e121d",
+  "reverse": "touch stop / release / reverse / stop / release / forward",
+  "passed": true
+}

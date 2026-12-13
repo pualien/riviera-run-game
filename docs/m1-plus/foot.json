@@ -1,0 +1,44 @@
+{
+  "origin": "http://127.0.0.1:4173",
+  "browser": "Chrome 158.0.8127.108",
+  "drives": [
+    {
+      "route": "Waterfront",
+      "tick": 7015,
+      "credits": 125,
+      "closestCarCentreM": 50.86693578104592,
+      "gates": [
+        "Waterfront"
+      ]
+    },
+    {
+      "route": "Market",
+      "tick": 6199,
+      "credits": 250,
+      "closestCarCentreM": 2.2502048268066144,
+      "gates": [
+        "Market"
+      ]
+    },
+    {
+      "route": "Mixed",
+      "tick": 11700,
+      "credits": 350,
+      "closestCarCentreM": 1.9381586099090673,
+      "gates": [
+        "Market",
+        "Waterfront"
+      ]
+    },
+    {
+      "route": "Other",
+      "tick": 6227,
+      "credits": 475,
+      "closestCarCentreM": 1.9381586099090673,
+      "gates": []
+    }
+  ],
+  "errors": [],
+  "build": "7f3a1111e3963b64",
+  "passed": true
+}

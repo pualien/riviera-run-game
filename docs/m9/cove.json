@@ -1,0 +1,10 @@
+{
+  "checks": [
+    "office → Market → cove in two rides",
+    "swim, buoys, ladder and dry recovery",
+    "jacket",
+    "offline missing cove chunk, suspended circuit, base save, online restore, single final payment"
+  ],
+  "errors": [],
+  "build": "628c6902a622d735"
+}

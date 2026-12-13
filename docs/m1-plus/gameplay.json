@@ -1,0 +1,34 @@
+{
+  "browser": "158.0.8127.108",
+  "frames": 872,
+  "fps": 30,
+  "shots": [
+    {
+      "route": "waterfront",
+      "weather": "sun",
+      "firstFrame": 0,
+      "frames": 482,
+      "lastTick": 963,
+      "curbHits": 0
+    },
+    {
+      "route": "market",
+      "weather": "wet",
+      "firstFrame": 482,
+      "frames": 195,
+      "lastTick": 1367,
+      "curbHits": 0
+    },
+    {
+      "route": "waterfront",
+      "weather": "dusk",
+      "firstFrame": 677,
+      "frames": 195,
+      "lastTick": 1475,
+      "curbHits": 0
+    }
+  ],
+  "errors": [],
+  "build": "7f3a1111e3963b64",
+  "exit": 0
+}

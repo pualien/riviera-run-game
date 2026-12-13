@@ -1,0 +1,104 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {makeCar,type CarKind} from '../src/motorpool'
+import {buildingUse,specialWall} from '../src/imperiaBuildings'
+
+test('Fleet geometry stays finite through steering, damage and repair',()=>{
+  const fleet:CarKind[]=['coupe','pickup','police','sedan','military','federal','ambulance']
+  for(const kind of fleet){
+    const car=makeCar(kind)
+    const wheels=car.root.getObjectByName('Road wheels') as T.InstancedMesh
+    const shell=car.root.getObjectByName('Coachwork') as T.Mesh
+    assert.equal(wheels.count,4)
+    assert.ok(shell.geometry.attributes.position.array.every(Number.isFinite))
+    const original=wheels.instanceMatrix.array.slice()
+    car.update(3,.4,true,1,true,2)
+    assert.notDeepEqual(wheels.instanceMatrix.array,original)
+    assert.ok(wheels.instanceMatrix.array.every(Number.isFinite))
+    assert.ok(shell.geometry.morphAttributes.position![0].array.every(Number.isFinite))
+    assert.equal(shell.morphTargetInfluences![0],1)
+    car.update(0,0,false,0,false,0)
+    assert.deepEqual(wheels.instanceMatrix.array,original)
+    assert.equal(shell.morphTargetInfluences![0],0)
+  }
+})
+
+test('Special building walls keep vertex and texture arrays aligned on either winding',()=>{
+  for(const tag of ['chapel','industrial','garage','greenhouse','roof'])for(const sign of [-1,1]){
+    const solid:number[]=[],colors:number[]=[],shutters:number[]=[],uv:number[]=[]
+    let beams=0
+    specialWall(buildingUse(tag)!,new T.Vector2(10,5),new T.Vector2(18,9),sign,14,2,4,true,
+      {solid,colors,shutters,uv,put(...args){assert.ok(args.every(Number.isFinite));beams++}})
+    assert.ok(beams>0)
+    assert.equal(solid.length,colors.length)
+    assert.equal(shutters.length*2,uv.length*3)
+    assert.ok([...solid,...colors,...shutters,...uv].every(Number.isFinite))
+    if(tag==='garage')assert.ok(shutters.length>0)
+    if(tag==='roof')assert.equal(solid.length,0)
+  }
+})
+
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+
+test('Survey channels distinguish land, protected berths and open sea',()=>{
+  const shore=gunzipSync(readFileSync('public/materials/imperia-shore.bin'))
+  assert.equal(shore.length,4096*2048*2)
+  function sample(x:number,z:number){
+    const i=2*(Math.floor((x+3456)/2.125)+4096*Math.floor((z-768)/2))
+    return [shore[i],shore[i+1]]
+  }
+  assert.equal(sample(805,2597)[0],0)
+  assert.ok(sample(820,2570)[0]>0 && sample(820,2570)[1]<32)
+  assert.deepEqual(sample(1000,3100),[255,255])
+  const field=readFileSync('public/materials/imperia-sentinel.bin')
+  assert.equal(field.length,1024*1024*4)
+  assert.ok(field[4*(Math.floor(3100/10.5+512)*1024+Math.floor(1000/10.5+512))+3]<128)
+})
+
+test('Two-view survey has ordered capitals and a recessed upper window',()=>{
+  const {marks,cloud,levels}=JSON.parse(readFileSync('public/materials/maurizio-survey.json','utf8'))
+  assert.ok(cloud.length>=20)
+  for(let n=1;n<6;n++)assert.ok(marks['capital'+n][0]<marks['capital'+(n+1)][0])
+  assert.ok(marks.windowTL[2]>marks.capital1[2]+2)
+  assert.ok(-marks.apex[1]>levels[2])
+})
+
+test('Street layers align with the entire district and preserve route geometry',async()=>{
+  const {roadFinish,attachStreets,streetObjects}=await import('../src/streetSurvey')
+  const {Imperia}=await import('../src/imperia')
+  const data=JSON.parse(gunzipSync(readFileSync('public/imperia.bin')).toString())
+  const layer=JSON.parse(gunzipSync(readFileSync('public/materials/street-map.bin')).toString())
+  const city=new Imperia(data)
+  assert.equal(layer.roadInfo.length,data.roads.length)
+  assert.ok(layer.furniture.length>2900&&layer.edges.length>650)
+  assert.ok(Object.keys(layer.heights).length>5500)
+  const before=JSON.stringify(data.roads)
+  attachStreets(city,layer)
+  for(const [index,height] of Object.entries(layer.heights)){
+    assert.equal(data.buildings[index][0],height)
+    assert.ok(Number(height)>=2.5&&Number(height)<=45)
+  }
+  let objects=0
+  const verify=(...args:(number|undefined)[])=>{assert.ok(args.every(Number.isFinite));objects++}
+  for(let i=0;i<layer.furniture.length;i+=75){
+    const [,x,z]=layer.furniture[i]
+    streetObjects(city,{x,z},114,verify,verify,verify)
+  }
+  assert.ok(objects>100)
+  assert.equal(JSON.stringify(data.roads),before)
+  assert.ok(data.roads.some((r:typeof data.roads[number])=>roadFinish(r).dirt))
+  assert.ok(data.roads.some((r:typeof data.roads[number])=>roadFinish(r).blocks))
+})
+
+test('Street photograph measurements have a bounded footprint',()=>{
+  const field=gunzipSync(readFileSync('public/materials/imperia-streets.bin'))
+  assert.equal(field.length,1024*1024*4)
+  let covered=0
+  for(let i=3;i<field.length;i+=4)if(field[i])covered++
+  assert.ok(covered>4000&&covered<1024*1024/4)
+  const refs=readFileSync('public/materials/street-sources.txt','utf8')
+  assert.match(refs,/api.panoramax.xyz/)
+  assert.match(refs,/kartaview.org/)
+})

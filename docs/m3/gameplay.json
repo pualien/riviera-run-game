@@ -1,0 +1,64 @@
+{
+  "browser": "158.0.8127.108",
+  "frames": 631,
+  "fps": 30,
+  "shots": [
+    {
+      "name": "Workshop stop",
+      "firstFrame": 0,
+      "frames": 23,
+      "lastTick": 50
+    },
+    {
+      "name": "Emi boards",
+      "firstFrame": 23,
+      "frames": 57,
+      "lastTick": 164
+    },
+    {
+      "name": "Fork and flyover",
+      "firstFrame": 80,
+      "frames": 109,
+      "lastTick": 218
+    },
+    {
+      "name": "Staged contact",
+      "firstFrame": 189,
+      "frames": 36,
+      "lastTick": 292
+    },
+    {
+      "name": "After contact",
+      "firstFrame": 225,
+      "frames": 30,
+      "lastTick": 352
+    },
+    {
+      "name": "Evening shower",
+      "firstFrame": 255,
+      "frames": 84,
+      "lastTick": 7168
+    },
+    {
+      "name": "Cable shuttle",
+      "firstFrame": 339,
+      "frames": 100,
+      "lastTick": 958
+    },
+    {
+      "name": "Buoy course",
+      "firstFrame": 439,
+      "frames": 96,
+      "lastTick": 454
+    },
+    {
+      "name": "Cinema del Mare",
+      "firstFrame": 535,
+      "frames": 96,
+      "lastTick": 554
+    }
+  ],
+  "errors": [],
+  "build": "b0b13a3b01939898",
+  "exit": 0
+}

@@ -1,0 +1,35 @@
+{
+  "browser": "158.0.8127.108",
+  "viewport": "960x540",
+  "errors": [],
+  "scales": [
+    {
+      "interval": 50,
+      "scale": 1,
+      "width": 960,
+      "ticks": 3,
+      "glError": 0,
+      "drawCalls": 247
+    },
+    {
+      "interval": 50,
+      "scale": 0.74,
+      "width": 710,
+      "ticks": 903,
+      "glError": 0,
+      "drawCalls": 234
+    },
+    {
+      "interval": 16,
+      "scale": 0.79,
+      "width": 758,
+      "ticks": 1194,
+      "glError": 0,
+      "drawCalls": 222
+    }
+  ],
+  "build": "1f27b71a229af13f",
+  "noContextMessage": true,
+  "contextLossPaused": true,
+  "retryRendered": true
+}

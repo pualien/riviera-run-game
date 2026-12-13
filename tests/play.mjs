@@ -1,0 +1,233 @@
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright'
+import {mkdir,writeFile} from 'node:fs/promises'
+const browser=await chromium.launchPersistentContext('',{channel:process.env.CHANNEL||'chrome',viewport:{width:1366,height:768},hasTouch:true})
+const url=process.env.BASE_URL||'http://127.0.0.1:4173'
+const dir=url.endsWith('5173')?'output/playwright/dev-edges':'output/playwright/edges'
+await mkdir(dir,{recursive:true})
+const errors=[],checks=[]
+const page=browser.pages()[0]||await browser.newPage()
+const button=name=>page.locator('[data-action="'+name+'"]').first()
+const press=name=>button(name).click()
+const advance=n=>page.evaluate(n=>lf.advance(n),n)
+const fixture=name=>page.evaluate(name=>lf.fixture(name),name)
+const key=async (k,n)=>{await page.keyboard.down(k);await advance(n);await page.keyboard.up(k)}
+const interact=async (n=1)=>{await key('e',n);await advance(1)}
+const state=()=>page.evaluate(()=>lf.state)
+const balance=()=>page.evaluate(()=>lf.profile.balance)
+const panel=name=>page.waitForSelector('#menu[data-panel="'+name+'"]')
+const ready=async()=>{
+  await page.waitForFunction(()=>window.lf?.ready)
+  if(url.endsWith('5173'))await page.waitForLoadState('networkidle')
+}
+const saved=()=>page.waitForFunction(()=>document.querySelector('#status')?.textContent==='Saved on this device')
+const snap=name=>page.screenshot({path:dir+'/'+name+'.jpg',quality:90})
+const check=(id,data={})=>{checks.push({id,...data});console.log('PASS',id,JSON.stringify(data))}
+page.on('pageerror',e=>errors.push(String(e)))
+page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+page.on('requestfailed',r=>errors.push(r.url()+' '+r.failure()?.errorText))
+try {
+  const build=url.endsWith('5173')?'dev':(await (await page.request.get(url+'/pack.json')).json()).id
+  // Real RAF for the thirty-second pause, followed by deterministic 1/60 s boundary cases.
+  await page.goto(url+'/?test&renderer=webgl')
+  await ready()
+  await press('start')
+  await page.keyboard.down('l')
+  await page.waitForTimeout(380)
+  await page.keyboard.up('l')
+  await page.keyboard.press('h')
+  assert.equal((await state()).tick,0)
+  await page.keyboard.press('c')
+  await page.keyboard.down('w')
+  await page.waitForFunction(()=>lf.state.tick>=30)
+  await page.keyboard.press('Escape')
+  await page.keyboard.up('w')
+  await saved()
+  const frozen=await state()
+  const wall=Date.now()
+  await page.waitForTimeout(process.env.QUICK?500:30000)
+  assert.deepEqual(await state(),frozen)
+  await press('resume')
+  await page.waitForFunction(()=>lf.state.tick>0)
+  await page.keyboard.press('Escape')
+  await saved()
+  const last=await state()
+  await page.goto(url+'/?test&manual&renderer=webgl')
+  await ready()
+  assert.deepEqual(await state(),last)
+  check('A1 real pause and mid-trip restore',{tick:last.tick,pauseMs:Date.now()-wall,deadline:last.deadline})
+  await press('start')
+  await advance(1)
+  await fixture('start')
+  await key('w',320)
+  assert.equal(await page.evaluate(()=>lf.action()),'Enter van')
+  await interact(9)
+  assert.equal((await state()).cargo,'hand')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(()=>document.querySelector('#status')?.textContent.includes('last stable position'))
+  assert.ok(await button('save').isDisabled())
+  await snap('paused-transfer')
+  await page.reload()
+  await ready()
+  assert.equal((await state()).cargo,'hand')
+  await press('start')
+  await advance(2)
+  await interact(33)
+  assert.equal((await state()).cargo,'van')
+  await page.keyboard.press('Escape')
+  await saved()
+  await page.reload()
+  await ready()
+  assert.equal((await state()).cargo,'van')
+  assert.equal((await state()).seated,true)
+  check('A2, A14 interrupted entry and committed seat restore')
+  await press('start')
+  await advance(1)
+  await page.evaluate(()=>lf.blockDoors([-1,1]))
+  await interact(29)
+  assert.equal((await state()).cargo,'van')
+  assert.match(await page.textContent('#hint'),/Exit blocked/)
+  await snap('blocked')
+  await page.evaluate(()=>lf.blockDoors([-1]))
+  await advance(1)
+  await interact(30)
+  assert.equal((await state()).cargo,'hand')
+  assert.ok((await state()).foot.x>2.8)
+  await page.evaluate(()=>lf.blockDoors([]))
+  check('A2 blocked doors and alternate exit in production collision world')
+  await fixture('board')
+  // Park the driver door beside the board. The camera faces the poster.
+  await page.evaluate(()=>{
+    Object.assign(lf.state.van,{x:6.5,z:-196.05,y:0,heading:0,speed:0})
+    lf.advance(1)
+  })
+  assert.equal(await page.evaluate(()=>lf.action()),'Read poster')
+  await page.evaluate(()=>{lf.state.foot.z=-196.38;lf.advance(1)})
+  assert.equal(await page.evaluate(()=>lf.actionState),'Step closer')
+  await interact()
+  assert.equal(await page.evaluate(()=>lf.playing),true)
+  await page.evaluate(()=>{lf.state.foot.z=-196.9;lf.advance(1)})
+  await page.tap('#action')
+  await advance(1)
+  await panel('poster')
+  assert.match(await page.textContent('#menu'),/Awaiting reel/)
+  await snap('awaiting')
+  await page.keyboard.press('Escape')
+  await advance(1)
+  assert.equal((await state()).seated,false)
+  assert.equal(await balance(),0)
+  check('A11, A14 parked van, poster hysteresis, touch to keyboard, Awaiting reel')
+  const routes=['Waterfront','Market','Mixed','Other']
+  for(let i=0;i<4;i++){
+    const tick=[7199,7200,7201,6123][i]
+    if(i===2){
+      // A regular write fails before the handoff. A second failure during
+      // payment must still block Replay and offer Retry for this receipt.
+      await page.evaluate(()=>{
+        const original=IDBDatabase.prototype.transaction
+        IDBDatabase.prototype.transaction=function(...args){
+          const tx=original.apply(this,args)
+          if(args[1]==='readwrite'){
+            IDBDatabase.prototype.transaction=original
+            queueMicrotask(()=>tx.abort())
+          }
+          return tx
+        }
+      })
+      await page.keyboard.press('Escape')
+      await page.waitForFunction(()=>lf.status.failed && !lf.status.pending)
+      await press('resume')
+      await advance(1)
+    }
+    await fixture('handoff')
+    await page.evaluate(({tick,i})=>{
+      const s=lf.state
+      s.started=true;s.gates=[['Waterfront'],['Market'],['Waterfront','Market'],[]][i]
+      s.tick=tick-1
+      if(i>=2)lf.abortNext()
+    },{tick,i})
+    await interact()
+    assert.equal((await state()).receipt.ticks,tick)
+    await interact()
+    await key('Enter',1)
+    await advance(73)
+    await panel('result')
+    const result=await state()
+    assert.equal(result.receipt.route,routes[i])
+    assert.equal(result.receipt.bonus,tick<7200?25:0)
+    if(i>=2){
+      await page.waitForFunction(()=>lf.status.failed)
+      assert.equal(await balance(),i===2?225:325)
+      assert.equal(await button('replay').isDisabled(),true)
+      assert.match(await page.textContent('#balance'),/Credit pending/)
+      check(i===2?'A6 failed ordinary save then failed receipt locks Replay until Retry':'A6 failed receipt locks Replay until Retry')
+      await snap('uncommitted')
+      await press('retry')
+      await saved()
+    }
+    await saved()
+    const paid=[125,225,325,450][i]
+    assert.equal(await balance(),paid)
+    await snap('receipt-'+routes[i])
+    await press('explore')
+    await advance(10)
+    await fixture('board')
+    await advance(1)
+    await interact()
+    await panel('poster')
+    const text=await page.textContent('#menu')
+    assert.ok(text.includes(tick<7200?'Reel aboard':'Booked for next sailing'))
+    await page.keyboard.press('Escape')
+    await advance(1)
+    await page.keyboard.press('Escape')
+    await saved()
+    await press('save')
+    await saved()
+    const prior=await state()
+    await page.reload()
+    await ready()
+    assert.deepEqual(await state(),prior)
+    assert.equal(await balance(),paid)
+    await press('start')
+    await advance(2)
+    assert.equal((await state()).phase,'explore')
+    assert.equal((await state()).tick,tick)
+    assert.equal((await state()).cargo,'delivered')
+    check('A5, A6, A11–A12 '+routes[i],{tick,paid})
+    await page.keyboard.press('Escape')
+    await saved()
+    await press('replay')
+    await advance(2)
+    assert.equal((await state()).receipt,null)
+    assert.notEqual((await state()).id,prior.id)
+  }
+  const profile=await page.evaluate(()=>lf.profile)
+  assert.deepEqual(profile.stamps,['Waterfront','Market'])
+  assert.deepEqual(profile.best,{Waterfront:7199,Market:7200,Mixed:7201,Other:6123})
+  await key('w',24)
+  const partial=await state()
+  await page.keyboard.press('Escape')
+  await saved()
+  await press('restart')
+  await press('confirm')
+  await advance(2)
+  assert.notEqual((await state()).id,partial.id)
+  assert.equal((await state()).tick,0)
+  assert.deepEqual(await page.evaluate(()=>lf.profile),profile)
+  check('A12, A14 restart after partial, four best times, two stamps, single ledger',profile)
+  if(!url.endsWith('5173')){
+    await page.evaluate(async()=>{await navigator.serviceWorker.ready})
+    const cdp=await page.context().newCDPSession(page)
+    const result=await cdp.send('Page.getInstallabilityErrors')
+    assert.deepEqual(result.installabilityErrors,[])
+    check('Chrome installability audit',result)
+  }
+  assert.deepEqual(errors,[])
+  await writeFile(dir+'/report.json',JSON.stringify({build,url,browser:browser.browser().version(),checks,errors},null,2))
+} catch(e){
+  await snap('failure')
+  console.log(errors,await page.evaluate(()=>[window.lf?.status,window.lf?.state?.foot,document.body.innerText]))
+  throw e
+} finally {
+  await browser.close()
+}

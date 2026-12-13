@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Last Ferry · M8 and M9</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0b2028;color:#f8f2e7;font:16px/1.45 system-ui,sans-serif;margin:0}
+main{width:min(1366px,94%);margin:3vh auto}
+header,nav,footer{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.04em;font-weight:580;margin:0}
+a{color:#ffd17c;text-underline-offset:.25em}
+nav{margin:18px 0;justify-content:start}
+select,label{font:inherit;color:inherit;min-height:48px;display:inline-flex;align-items:center;gap:7px}
+select{border:1px solid #618084;border-radius:5px;background:#16323d;padding:0 12px}
+input{accent-color:#ffc869}
+#scene{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:1366/768;background:#142e37;--left:44%}
+img,#split{position:absolute;inset:0;width:100%;height:100%;margin:0}
+#old{clip-path:inset(0 calc(100% - var(--left)) 0 0)}
+#rail{position:absolute;inset:0 auto 0 var(--left);width:2px;background:#fff7e6;box-shadow:0 0 6px #05131e}
+#rail:after{content:"↔";position:absolute;top:50%;transform:translate(-50%,-50%);background:#fff7e6;color:#102631;border-radius:50%;font-size:23px;width:42px;text-align:center;line-height:42px}
+#split{opacity:0;cursor:ew-resize}
+#scene:focus-within{outline:3px solid #ffc869;outline-offset:3px}
+footer{margin-top:12px;font-variant-numeric:tabular-nums}
+small{color:#c3d6d7;font-size:14px}
+@media(max-width:670px){nav{gap:4px 12px;margin:6px 0}footer small{order:3;flex-basis:100%}#rail:after{font-size:19px;width:32px;line-height:32px}}
+</style>
+<main>
+  <header><h1>Last Ferry · M8 and M9</h1><a href="README.md">Release notes</a></header>
+  <nav aria-label="Comparison settings">
+    <select id="pose" aria-label="Scene">
+      <option value="market-front">Shopfronts</option><option value="market">Market climb</option><option value="fork">Road fork</option>
+      <option value="waterfront">Waterfront</option><option value="handoff">Reel handoff</option>
+      <option value="shelter-3">Market awning</option><option value="shelter-4">Hillside awning</option>
+      <option value="shelter-5">Quay pavement</option>
+    </select>
+    <label><input id="dusk" type="checkbox">Wet dusk</label>
+    <label><input id="low" type="checkbox">Low graphics</label>
+  </nav>
+  <div id="scene">
+    <img id="current" alt="M9"><img id="old" alt="M8"><div id="rail"></div>
+    <input id="split" type="range" min="0" max="100" value="44" aria-label="Percentage of M8 visible on the left">
+  </div>
+  <footer><b>M8 · 0.8.0</b><small>Drag the divider or use the arrow keys to compare the same camera.</small><b>M9 · 0.9.0</b></footer>
+</main>
+<script>
+const get=id=>document.getElementById(id)
+const pose=get('pose'),dusk=get('dusk'),low=get('low')
+function update(){
+  const driving=['market','waterfront','fork'].includes(pose.value)
+  dusk.parentElement.style.display=low.parentElement.style.display=driving?'':'none'
+  const file=pose.value+(driving&&dusk.checked?'-rain-dusk':'')+(driving&&low.checked?'-low':'')+'.jpg'
+  for(const [id,folder] of [['old','before'],['current','after']]){
+    get(id).src=folder+'/'+file
+    get(id).alt=(id==='old'?'M8':'M9')+' · '+pose.selectedOptions[0].text
+  }
+}
+for(const control of [pose,dusk,low])control.onchange=update
+get('split').oninput=e=>get('scene').style.setProperty('--left',e.target.value+'%')
+update()
+</script>
+</html>

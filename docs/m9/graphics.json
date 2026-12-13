@@ -1,0 +1,36 @@
+{
+  "browser": "158.0.8127.108",
+  "viewport": "960x540",
+  "errors": [],
+  "scales": [
+    {
+      "interval": 50,
+      "scale": 1,
+      "width": 960,
+      "ticks": 3,
+      "glError": 0,
+      "drawCalls": 522
+    },
+    {
+      "interval": 50,
+      "scale": 0.74,
+      "width": 710,
+      "ticks": 903,
+      "glError": 0,
+      "drawCalls": 521
+    },
+    {
+      "interval": 16,
+      "scale": 0.79,
+      "width": 758,
+      "ticks": 1192,
+      "glError": 0,
+      "drawCalls": 506
+    }
+  ],
+  "build": "628c6902a622d735",
+  "noContextMessage": true,
+  "diagnostics": "In progress · 19 / 600 s · 30.3 fps · 50.0 ms p95 · 50 ms longest frame · 74% minimum scale · 0 s in Porto Alba",
+  "contextLossPaused": true,
+  "retryRendered": true
+}

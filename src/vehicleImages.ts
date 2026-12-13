@@ -1,0 +1,99 @@
+import * as T from 'three'
+import {paint} from './surfaces'
+import {repeatScan} from './imperiaPhotos'
+import type {Lighting} from './rivieraLight'
+
+function registration(number:string){
+  return paint(768,180,g=>{
+    const finish=g.createLinearGradient(0,0,0,180)
+    finish.addColorStop(0,'#aaa79d');finish.addColorStop(.21,'#fffef2');finish.addColorStop(1,'#d7d4be')
+    g.fillStyle=finish;g.fillRect(0,0,768,180)
+    g.fillStyle='#153977'
+    for(const x of [0,697])g.fillRect(x,0,71,180)
+    g.fillStyle='#f7c545'
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6
+      g.fillRect(33+20*Math.sin(a),42+20*Math.cos(a),5,5)
+    }
+    g.textAlign='center';g.fillStyle='white';g.font='bold 54px Arial'
+    g.fillText('I',36,144);g.font='bold 36px Arial';g.fillText('IM',732,139)
+    g.fillStyle='#111621';g.font='bold 146px Arial'
+    Array.from(number).forEach((letter,i)=>g.fillText(letter,128+i*79+Number(i>1)*18+Number(i>4)*18,143,72))
+    for(const x of [90,678])for(const y of [16,164]){
+      g.fillStyle='#646461';g.beginPath();g.arc(x,y,6,0,Math.PI*2);g.fill()
+      g.fillStyle='#cdcdbd';g.fillRect(x-4,y-3,8,3)
+    }
+  })
+}
+
+// Project in model space before suspension, steering and instance transforms.
+// The original batched parts have no UVs. Keep their draw calls and lamp states.
+export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds:T.Texture){
+  const plate=registration(pickup?'IS482LF':'IS316LF')
+  const badge=paint(512,80,g=>{
+    g.font='bold italic 66px Arial';g.fillStyle='white'
+    Array.from(pickup?'PORTO':'LAMPO').forEach((letter,i)=>g.fillText(letter,27+i*100,64))
+  })
+  const enamel=repeatScan('enamel'),rubber=repeatScan('rubber')
+  function detail(name:string,declaration:string,chunk:string,code:string){
+    const mesh=root.getObjectByName(name) as T.Mesh<T.BufferGeometry,T.Material>
+    mesh.material.customProgramCacheKey=()=>name+'-imperia'
+    mesh.material.onBeforeCompile=s=>{
+      Object.assign(s.uniforms,{badge:{value:badge},skyPhoto:{value:clouds},evening:lights.late,enamel:{value:enamel},rubber:{value:rubber},registration:{value:plate},
+        plateY:{value:new T.Vector2(pickup?.421:.351,pickup?.824:.662)},rain:lights.wet})
+      s.vertexShader='varying vec3 part;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        part=position;`)
+      s.fragmentShader='varying vec3 part;\n'+declaration+'\n'+s.fragmentShader.replace(chunk,chunk+'\n'+code)
+    }
+  }
+  detail('Coachwork','uniform sampler2D enamel, registration, badge; uniform vec2 plateY; uniform float rain;',
+    '#include <roughnessmap_fragment>',`
+    vec2 uvBody=vec2(part.x+part.z*.63,part.y-part.z*.34);
+    float scuff=texture2D(enamel,uvBody*.68).r;
+    float dust=(1.-smoothstep(.19,.62,part.y))*(1.-rain*.8);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.29,.215,.142),dust*scuff*.57);
+    roughnessFactor=clamp(roughnessFactor+(scuff-.27)*.62+dust*.16-rain*.08,.1,.79);
+    vec2 badgeUV=vec2(part.x,part.y-plateY.y-.112)/vec2(.332,.05)+.5;
+    float chrome=texture2D(badge,badgeUV).a;
+    if(part.z>2.029 && all(lessThan(abs(badgeUV-.5),vec2(.5)))){
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.85,.83,.76),chrome);
+      roughnessFactor=mix(roughnessFactor,.15,chrome);
+    }
+    vec2 plateUV=vec2(part.x*sign(part.z),part.y-(part.z>0.?plateY.y:plateY.x))/vec2(.512,.119)+.5;
+    vec3 ink=texture2D(registration,plateUV).rgb;
+    if(abs(part.z)>2.119 && all(lessThan(abs(plateUV-.5),vec2(.5)))){
+      diffuseColor.rgb=ink;
+      roughnessFactor=.48;
+    }`)
+  detail('Road wheels','uniform sampler2D rubber; uniform float rain;','#include <roughnessmap_fragment>',`
+    if(length(part.yz)>.218 && diffuseColor.r<.05){
+      float grain=texture2D(rubber,part.yz*.31+vec2(.127,.371)).r;
+      float ring=abs(part.x);
+      float groove=abs(fract(ring*23.)-.5);
+      float cut=abs(fract(atan(part.z,part.y)*9.5493-ring*9.)-.5);
+      float tread=(1.-smoothstep(.06,.14,min(groove,cut)))*(1.-smoothstep(.08,.1,ring));
+      diffuseColor.rgb*=max(.15,grain*1.72-.65*tread);
+      roughnessFactor=mix(grain,.39,rain);
+    }`)
+  detail('Glazing','uniform sampler2D enamel,skyPhoto; uniform float rain,evening;','#include <lights_physical_fragment>',`
+    float film=texture2D(enamel,part.xy*.32+part.z*.16).r;
+    material.roughness+=.14*film*(1.-rain);
+    vec3 eye=normalize(vViewPosition);
+    vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+    vec2 skyUV=vec2(.55+atan(ray.x,-ray.z)*.159155,asin(clamp(ray.y,0.,.999))*.63662);
+    vec3 cloud=texture2D(skyPhoto,skyUV).rgb*mix(vec3(.82,.94,1.),vec3(.42,.21,.23),evening);
+    float fresnel=pow(1.-clamp(dot(eye,normal),0.,1.),3.);
+    totalEmissiveRadiance+=cloud*(.17+.38*fresnel)*smoothstep(.0,.32,ray.y);
+    
+    if(part.z>.42 && abs(part.x)<.8){
+      float line=abs(fract(part.y*23.)-.5);
+      material.diffuseColor*=1.-.45*(1.-smoothstep(.012,.065,line))*(1.-smoothstep(.09,.5,fwidth(part.y)*23.));
+    }`)
+  detail('Signal lenses','','#include <color_fragment>',`
+    vec2 cell=part.xy*vec2(54.,86.);
+    vec2 rib=abs(fract(cell)-.5);
+    float fade=1.-smoothstep(.25,1.,max(fwidth(cell.x),fwidth(cell.y)));
+    diffuseColor.rgb*=.89+fade*(.41-.72*max(rib.x,rib.y));
+    diffuseColor.rgb+=vec3(.19,.12,.08)*smoothstep(.42,.49,rib.y)*fade;`)
+}

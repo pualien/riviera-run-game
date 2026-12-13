@@ -1,0 +1,332 @@
+import {vehicleImages} from './vehicleImages'
+import {roadLighting,type Lighting} from './rivieraLight'
+import {fishingBerths} from './marina'
+import * as T from 'three'
+import {blocks,cafes,lip,local,promenade,servicePose} from './calata'
+import {imperia,person,type Visit} from './imperia'
+import {photograph} from './imperiaPhotos'
+import type {loadModels} from './models'
+import {makeCar} from './motorpool'
+import {paint,perturb,type surfaces} from './surfaces'
+
+type Textures=Awaited<ReturnType<typeof surfaces>>
+type Models=Awaited<ReturnType<typeof loadModels>>
+const iron=0x293535,marble=0xeee0bf,umber=0x593d2e
+const shutters=[0x244439,0x345149,0x384239,0x53463a]
+const shops=['GELATERIA','OSTERIA','CAFFÈ','PESCHERIA','FOCACCERIA','TRATTORIA']
+const canvas=[0x9d4739,0x26554a,0xd4b378,0x334950]
+
+// Each arcade has a continuous soffit. The back wall is set behind the piers.
+function arch(){
+  const s=new T.Shape()
+  s.moveTo(-.5,0)
+  for(let n=0;n<=20;n++)s.lineTo(-.45*Math.cos(n*Math.PI/20),Math.sin(n*Math.PI/20))
+  s.lineTo(.5,0);s.lineTo(.5,1.08);s.lineTo(-.5,1.08);s.closePath()
+  return new T.ExtrudeGeometry(s,{depth:1,bevelEnabled:false})
+}
+function architecture(parent:T.Group,tex:Textures,lights:Lighting){
+  const box=new T.BoxGeometry(),vault=arch(),plane=new T.PlaneGeometry()
+  const finish=new T.MeshStandardMaterial({roughness:.79})
+  const glass=new T.MeshStandardMaterial({roughness:.24,metalness:.15,emissive:0x14252a})
+  glass.onBeforeCompile=s=>{
+    s.uniforms.rvLate=lights.late
+    s.vertexShader='varying float occupancy;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      occupancy=fract(dot(instanceMatrix[3].xyz,vec3(.173,.127,.326)));
+    `)
+    s.fragmentShader='varying float occupancy;uniform float rvLate;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`
+      totalEmissiveRadiance+=rvLate*step(.68,occupancy)*vec3(1.06,.53,.17);
+    `)
+  }
+  const image=photograph('oneglia')
+  const windows=shopGlass()
+  // Window with a balcony on the yellow house in the photograph.
+  const uv=plane.attributes.uv
+  for(let k=0;k<4;k++){
+    const u=uv.getX(k),v=uv.getY(k)
+    uv.setXY(k,(421+116*u-5*v)/620,1-(229-29*u-v*(63+15*u))/465)
+  }
+  const lettering=paint(1024,768,g=>{
+    g.font='bold 72px Georgia';g.textAlign='center'
+    shops.forEach((name,i)=>{
+      g.fillStyle='#ffedcd';g.fillText(name,512,i*128+92)
+    })
+  })
+  const signs=new T.MeshBasicMaterial({map:lettering,transparent:true,depthWrite:false,side:T.DoubleSide})
+  const areas:{x:number,near:T.Group}[]=[]
+  for(let first=0;first<blocks.length;first+=4){
+    const near=new T.Group()
+    parent.add(near)
+    const group=blocks.slice(first,first+4)
+    areas.push({x:(group[0][0]+group[group.length-1][2])/2,near})
+    const parts=new Map<T.Material,Map<T.BufferGeometry,{matrix:T.Matrix4,color:number}[]>>()
+    const vertices:number[]=[],coords:number[]=[]
+    for(const [offset,[x,z,end,last,floors,color]] of group.entries()){
+      const id=first+offset,width=Math.hypot(end-x,last-z)
+      const frame=new T.Matrix4().makeRotationY(-Math.atan2(last-z,end-x)).setPosition(x,1.2,z)
+      const put=(mat:T.Material,shape:T.BufferGeometry,c:number,u:number,y:number,d:number,w:number,h:number,l:number,tilt=0)=>{
+        if(!parts.has(mat))parts.set(mat,new Map())
+        const shapes=parts.get(mat)!
+        if(!shapes.has(shape))shapes.set(shape,[])
+        const matrix=new T.Matrix4().makeRotationX(tilt).scale(new T.Vector3(w,h,l)).setPosition(u,y,d).premultiply(frame)
+        shapes.get(shape)!.push({matrix,color:c})
+      }
+      const trim=(c:number,u:number,y:number,d:number,w:number,h:number,l:number,tilt=0)=>put(finish,box,c,u,y,d,w,h,l,tilt)
+      if(width>=8)for(const edge of [.47,width-.48]){
+        trim(0x995039,edge,.24,1.6,.55,.49,.55)
+        trim(0xc1704f,edge,.48,1.6,.62,.11,.62)
+        trim(0x503425,edge,.55,1.6,.53,.04,.53)
+      }
+      const height=4.4+floors*3.23,count=Math.max(1,Math.round(width/3.5)),span=width/count
+      const shade=shutters[id%4]
+      put(tex.wall,box,color,width/2,(height+4.18)/2,-.26,width,height-4.18,2.1)
+      trim(0xb7a189,width/2,4.23,.99,width,.26,.45)
+      trim(marble,width/2,4.41,1.02,width,.13,.54)
+      trim(marble,width/2,height,0,width+.1,.32,2.3)
+      trim(0x9b593d,width/2,height+.46,-2,width+.15,.23,6.6,.12)
+      trim(0x665544,width/2,height-.26,1.06,width,.095,.15)
+      for(let j=0;j<count;j++){
+        const u=(j+.5)*span
+        put(finish,vault,color,u,2.52,.05,span,1.51,1.06)
+        put(tex.stone,box,marble,u-span*.5,1.28,.6,.36,2.62,1.08)
+        trim(marble,u-span*.5,2.5,.65,.52,.17,1.15)
+        trim(0x716456,u-span*.5,.23,.65,.51,.5,1.1)
+        put(windows,box,0xffffff,u,1.96,.14,span-.13,4,.12)
+        for(const s of [-1,0,1])trim(umber,u+s*span*.27,1.4,.225,.07,2.8,.12)
+        trim(0x92816a,u,.33,.23,span-.26,.18,.11)
+        trim(0xdac392,u,2.52,.23,span-.26,.055,.11)
+        for(const side of [-1,1]){
+          trim(0xe4cc94,u+side*.22,1.3,.31,.036,.4,.055)
+          trim(0xfde5b1,u+side*.67,2.23,.29,.25,.085,.08)
+        }
+        trim(0x51372d,u,2.87,.26,span-.25,.57,.16)
+        const sign=id%shops.length
+        for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+          const p=new T.Vector3(u+(a-.5)*(span-.54),2.62+b*.49,.35).applyMatrix4(frame)
+          vertices.push(p.x,p.y,p.z);coords.push(a,1-(sign+1-b)/shops.length)
+        }
+        if((id+j)%3===1){
+          trim(canvas[id%4],u,3.06,1.94,span-.3,.07,1.85,.29)
+          trim(canvas[id%4],u,2.69,2.8,span-.3,.24,.065)
+          for(const s of [-1,1])trim(iron,u+s*(span/2-.23),2.69,1.9,.05,.05,1.85)
+        }
+        for(let f=0;f<floors;f++){
+          const y=4.52+f*3.23,balcony=(j+id)%3===0&&f<2||f===0&&id%4===0
+          const base=y+(balcony?.04:.59),h=y+2.6-base
+          trim(marble,u,base+h/2,.83,1.49,h+.25,.13)
+          put(glass,box,0x233d47,u,base+h/2,.91,1.26,h,.06)
+          if((id+j+f)%4===0)put(image,plane,0xffffff,u,base+h/2,.955,1.24,h,1)
+          else{
+            trim(0xe4ddca,u,base+h/2,.96,.048,h,.05)
+            trim(0xe4ddca,u,base+h*.64,.96,1.24,.05,.05)
+          }
+          const closed=(j*7+id+f*3)%6===1
+          for(const s of [-1,1]){
+            const a=u+s*(closed?.31:.99)
+            trim(shade,a,base+h/2,1.01,.61,h,.092)
+            for(let k=1;k<9;k++)trim(0x192f2a,a,base+k*h/9,1.065,.51,.034,.024)
+          }
+          trim(marble,u,base-.09,1,1.63,.13,.49)
+          if(!balcony)continue
+          const w=Math.min(span-.32,2.88)
+          trim(marble,u,base-.11,1.44,w,.18,1.35)
+          for(const dh of [.08,.88,.99])trim(iron,u,base+dh,2.05,w,.042,.044)
+          for(let k=0;k<=16;k++)trim(iron,u+w*(k/16-.5),base+.48,2.05,.026,1,.026)
+          for(const s of [-1,1])trim(iron,u+s*w/2,base+.99,1.48,.05,.05,1.18)
+          if((id+j)%2===0){
+            trim(0x8e482f,u,base+.89,2.11,1.2,.23,.29)
+            for(let k=0;k<8;k++)trim(k%3?0x385635:0xad2927,u-.5+k*.14,base+1.06+.05*Math.sin(k),2.15,.16,.17,.22)
+          }
+        }
+      }
+    }
+    for(const [mat,shapes] of parts)for(const [shape,list] of shapes){
+      // Keep structural parts visible. Fine ironwork has a shorter draw range.
+      for(const fine of [false,true]){
+        const rows=list.filter(a=>{
+          const m=a.matrix.elements
+          return (Math.min(Math.hypot(m[0],m[2]),Math.hypot(m[5],m[6]))<.081)===fine
+        })
+        if(!rows.length)continue
+        const mesh=new T.InstancedMesh(shape,mat,rows.length)
+        rows.forEach(({matrix,color},n)=>{mesh.setMatrixAt(n,matrix);mesh.setColorAt(n,new T.Color(color))})
+        mesh.castShadow=!fine;mesh.receiveShadow=true
+        const target=fine?near:parent
+        target.add(mesh)
+      }
+    }
+    const letters=new T.BufferGeometry()
+    letters.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+    letters.setAttribute('uv',new T.Float32BufferAttribute(coords,2))
+    near.add(new T.Mesh(letters,signs))
+  }
+  return (x:number,low:boolean)=>{for(const a of areas)a.near.visible=Math.abs(a.x-x)<(low?57:96)}
+}
+
+export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material,lights:Lighting){
+  const root=new T.Group()
+  scene.add(root)
+  const details=architecture(root,tex,lights)
+  pavement(root,tex,lights)
+  const bob=fishingBerths(root,lip)
+  const contact=new T.InstancedMesh(new T.PlaneGeometry(4.5,2.65).rotateX(-Math.PI/2),shade,cafes.length)
+  cafes.forEach(({x,z},i)=>contact.setMatrixAt(i,new T.Matrix4().makeTranslation(x,1.235,z)))
+  root.add(contact)
+  const pickup=makeCar('pickup',0x5c8481)
+  const shadow=new T.Mesh(new T.PlaneGeometry(3.2,5.4).rotateX(-Math.PI/2),shade)
+  shadow.position.y=.045
+  vehicleImages(pickup.root,true,lights,tex.clouds)
+  pickup.root.add(shadow)
+  root.add(pickup.root)
+  const driver=models.person('crew')
+  driver.root.position.set(-.37,.29,0);driver.root.scale.setScalar(.85)
+  pickup.root.add(driver.root)
+  const styles=['Emi','Teo','vendor','walker','Nico','Lina'] as const
+  const walkers=new Map<number,ReturnType<Models['person']>>()
+  const guests:ReturnType<Models['person']>[]=[]
+  return (v:Visit,dt:number,low:boolean,dusk:boolean)=>{
+    const p=person(v)
+    root.visible=p.x>2160&&p.x<3080&&p.z>1050&&p.z<1710
+    if(!root.visible)return
+    bob(v.tick/60)
+    details(p.x,low)
+    const s=v.delivery??122,a=servicePose(s)
+    pickup.root.visible=local(p)
+    if(pickup.root.visible){
+      pickup.root.position.set(a.x,imperia.height(a.x,a.z)+.035,a.z)
+      pickup.root.rotation.y=-a.heading
+      pickup.update(s,0,(v.deliverySpeed??0)<1,0,dusk,v.tick)
+      driver.update(dt,0,'seated')
+    }
+    for(const m of walkers.values())m.root.visible=false
+    if(!local(p)){for(const guest of guests)guest.root.visible=false;return}
+    let seat=0
+    for(const [i,{x,z}] of cafes.entries()){
+      if(i%3===0||Math.hypot(p.x-x,p.z-z)>(low?21:34))continue
+      for(const side of [-1,1]){
+        if(seat>=(low?4:8))break
+        if(!guests[seat]){
+          const model=models.person(styles[seat%styles.length])
+          model.root.scale.setScalar(.96);root.add(model.root)
+          guests.push(model)
+        }
+        const model=guests[seat++]
+        model.root.visible=true;model.root.rotation.y=side*Math.PI/2
+        model.root.position.set(x+side*1.04,1.23,z)
+        model.update(dt,0,'seated')
+      }
+    }
+    for(;seat<guests.length;seat++)guests[seat].root.visible=false
+    for(let i=0;i<14;i++){
+      const b=promenade(i,v.tick/60)
+      if(Math.hypot(p.x-b.x,p.z-b.z)>(low?48:78))continue
+      let m=walkers.get(i)
+      if(!m){
+        m=models.person(styles[i%styles.length])
+        walkers.set(i,m);root.add(m.root)
+      }
+      const avoid=Math.max(0,1-Math.hypot(b.x-v.car.x,b.z-v.car.z)/6)
+      const z=Math.min(lip(b.x)-1.4,b.z+(b.z>v.car.z?3:-3)*avoid)
+      m.root.visible=true;m.root.position.set(b.x,imperia.height(b.x,z)+.035,z)
+      m.root.rotation.y=-b.dir*Math.PI/2+.069
+      m.update(dt,b.speed,'idle')
+    }
+  }
+}
+
+// A continuous apron preserves the grain of the scanned road and the width of
+// painted lines at street level. Shared coordinates keep the curves aligned
+// with pedestrians, bollards and the delivery loop.
+function pavement(parent:T.Group,tex:Textures,lights:Lighting){
+  const g=new T.PlaneGeometry(308,29.8,77,1).rotateX(-Math.PI/2)
+  const pos=g.attributes.position
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i)+2618
+    pos.setXYZ(i,x,1.216,lip(x)+pos.getZ(i)-15.97)
+  }
+  const mat=new T.MeshStandardMaterial({map:tex.road.map,normalMap:tex.road.normalMap,roughness:.94})
+  mat.onBeforeCompile=s=>{
+    s.uniforms.stoneMap={value:tex.stone.map}
+    s.vertexShader='varying vec2 street;\n'+s.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      street=vec2(position.x-2465.,1403.9-(position.x-2465.)*.069-position.z);
+      vMapUv=street*.24;vNormalMapUv=vMapUv;`)
+    s.fragmentShader='varying vec2 street;uniform sampler2D stoneMap;\n'+s.fragmentShader
+      .replace('#include <map_fragment>',`
+        #include <map_fragment>
+        float d=street.y;
+        float aa=clamp(fwidth(d),.006,.26);
+        float lane=abs(d-12.4);
+        float seam=abs(fract(street.x*.17)*5.88-2.94);
+        float tar=texture2D(map,street*.039).r;
+        vec3 road=diffuseColor.rgb*(.62+1.6*tar);
+        road*=1.-.095*exp(-pow(abs(lane-2.1)*1.8,2.));
+        float lines=1.-smoothstep(.049,.05+aa,min(abs(lane-4.45),abs(lane-4.75)));
+        float dash=(1.-smoothstep(.055,.058+aa,lane))*smoothstep(1.34,1.49,seam);
+        vec3 pavement=texture2D(stoneMap,street*.44).rgb*vec3(1.16,1.12,1.02);
+        vec2 joint=abs(fract(street*vec2(.95,1.6))-.5);
+        pavement*=.78+.22*smoothstep(.0,.034,.5-max(joint.x,joint.y));
+        road=mix(road,vec3(.88,.61,.18),lines*clamp(tar*3.4,.31,.89));
+        road=mix(road,vec3(.85,.79,.64),dash*.65);
+        float edge=smoothstep(5.96,6.+aa,lane);
+        diffuseColor.rgb=mix(road,pavement,edge);
+        diffuseColor.rgb*=1.-.35*smoothstep(20.,23.,d);
+        diffuseColor.rgb*=1.-.45*exp(-abs(lane-6.)*6.);
+        diffuseColor.rgb*=1.-.21*exp(-abs(lane-5.62)*35.);`)
+      .replace('#include <roughnessmap_fragment>',`
+        vec3 surfaceNR=texture2D(normalMap,vNormalMapUv).rgb;
+        float roughnessFactor=clamp(surfaceNR.b,.61,.99);`)
+      .replace('#include <normal_fragment_maps>',perturb)
+    roadLighting(s,lights,true)
+  }
+  const mesh=new T.Mesh(g,mat)
+  mesh.receiveShadow=true;parent.add(mesh)
+}
+
+// A reflected view of Oneglia moves with the eye. A second, recessed plane
+// gives the shop displays parallax without modelling inaccessible rooms.
+function shopGlass(){
+  const mat=photograph('oneglia-port')
+  const display=paint(1024,512,g=>{
+    g.fillStyle='#281e1a';g.fillRect(0,0,1024,512)
+    for(let i=0;i<8;i++){
+      const x=64+i*128
+      const light=g.createRadialGradient(x,114,4,x,114,96)
+      light.addColorStop(0,'#ffd688');light.addColorStop(1,'#482b1b00')
+      g.fillStyle=light;g.fillRect(x-96,14,192,200)
+      g.fillStyle='#fff3bf';g.fillRect(x-17,106,34,6)
+    }
+    for(let row=0;row<3;row++){
+      const y=212+row*65
+      g.fillStyle='#a67746';g.fillRect(0,y,1024,6)
+      for(let j=0;j<52;j++){
+        const x=j*20,h=19+13*Math.sin(j*71+row)
+        g.fillStyle=['#835033','#485332','#b3915b','#754237'][(row+j)%4]
+        g.fillRect(x,y-h,13,h);g.fillRect(x+4,y-h-9,5,9)
+        g.fillStyle='#eed19a';g.fillRect(x+1,y-h*.8,11,h*.38)
+      }
+    }
+    g.fillStyle='#815334';g.fillRect(0,351,1024,21)
+  })
+  display.wrapS=T.RepeatWrapping
+  mat.onBeforeCompile=s=>{
+    s.uniforms.display={value:display}
+    s.vertexShader='varying vec3 shopPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      shopPoint=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;`)
+    s.fragmentShader='varying vec3 shopPoint;uniform sampler2D display;\n'+s.fragmentShader
+      .replace('#include <map_fragment>',`
+        vec3 eyeRay=normalize(cameraPosition-shopPoint);
+        float edge=pow(1.-abs(eyeRay.z),3.);
+        vec2 q=vec2(.5-.42*eyeRay.x,.49-.38*eyeRay.y);
+        vec3 port=texture2D(map,q).rgb;
+        vec2 room=vec2(shopPoint.x*.17,(shopPoint.y-1.2)*.24)-eyeRay.xy*.18;
+        vec3 shelves=texture2D(display,room).rgb;
+        diffuseColor.rgb=vec3(.039,.061,.063);
+      `).replace('#include <emissivemap_fragment>',`
+        totalEmissiveRadiance=port*(.52+edge*.51)+shelves*(.46-edge*.27);
+      `)
+  }
+  mat.addEventListener('dispose',()=>display.dispose())
+  return mat
+}

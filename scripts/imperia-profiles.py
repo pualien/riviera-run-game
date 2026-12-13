@@ -1,0 +1,122 @@
+"""Offline material estimates and two-view structure from licensed street previews."""
+import sys,json,gzip,math,collections
+from pathlib import Path
+import cv2 as cv
+import numpy as np
+from scipy.spatial import cKDTree
+cv.setNumThreads(1)
+root=Path(sys.argv[1])
+out=Path('output/imperia-survey/streets')
+out.mkdir(parents=True,exist_ok=True)
+assets=Path('public/materials')
+images={}
+for directory in (root,root/'karta'):
+    if not (directory/'index.json').exists():continue
+    for uid,m in json.loads((directory/'index.json').read_text()).items():
+        path=directory/(uid+'.jpg')
+        if path.is_file():images[uid]=(m,path)
+
+def profile(im):
+    # Estimate pavement from low-chroma lower-frame pixels, normalize for exposure.
+    b,g,r=cv.split(im[::3,::3].astype(np.float32))
+    y,x=np.indices(g.shape)/np.array(g.shape)[:,None,None]
+    lum=.2126*r+.7152*g+.0722*b
+    white=max(95,np.percentile(lum,90))
+    road=(y>.64)&(y<.88)&(abs(x-.5)<.31)&(lum>30)&(lum<208)&(abs(r-b)<21)&(abs(g-r)<13)
+    stone=(y>.24)&(y<.65)&(abs(x-.5)>.16)&(lum>60)&(lum<235)&(r>=g)&(g>=b)
+    plants=(g>r*1.03)&(g>b*1.18)&(g>36)&(y<.82)
+    sky=(y<.36)&(lum>.75*white)&(b>r*.98)&(b>=g*.98)
+    asphalt=np.median(lum[road])/white if road.sum()>140 else .48
+    warmth=np.median((r[stone]-b[stone])/lum[stone]) if stone.sum()>110 else .19
+    return np.clip([asphalt, warmth*2, plants.mean()*3, sky.mean()/.36],0,1).round(4).tolist()
+
+sift=cv.SIFT_create(nfeatures=650)
+matcher=cv.BFMatcher()
+def features(im,fov):
+    h,w=im.shape[:2]
+    focal=.5*w/math.tan(math.radians(fov/2))
+    K=np.array([[focal,0,w/2],[0,focal,h/2],[0,0,1.]])
+    kp,desc=sift.detectAndCompute(cv.cvtColor(im,cv.COLOR_BGR2GRAY),None)
+    return np.float64([k.pt for k in kp]),desc,K
+
+def triangulate(first,last,baseline,im):
+    a,d,K=first
+    b,e,_=last
+    if len(a)<20 or len(b)<20:return []
+    matches=[m for m,n in matcher.knnMatch(d,e,k=2) if m.distance<.74*n.distance]
+    if len(matches)<20:return []
+    u=a[[m.queryIdx for m in matches]]
+    v=b[[m.trainIdx for m in matches]]
+    try:E,mask=cv.findEssentialMat(u,v,K,cv.RANSAC,.999,1.15)
+    except cv.error:return []  # Degenerate polynomial from repeated features
+    if E is None or E.shape!=(3,3):return []
+    n,R,t,mask=cv.recoverPose(E,u,v,K,mask=mask)
+    if n<max(16,.49*len(u)):return []
+    u,v=u[mask.ravel()!=0],v[mask.ravel()!=0]
+    q=cv.triangulatePoints(K@np.eye(3,4),K@np.c_[R,t],u.T,v.T)
+    xyz=q[:3]/q[3]
+    other=R@xyz+t
+    angle=np.linalg.norm(xyz/np.linalg.norm(xyz,axis=0)-R.T@(other/np.linalg.norm(other,axis=0)),axis=0)
+    good=(angle>.036)&(xyz[2]*baseline<85)&(xyz[2]*baseline>1)&(other[2]>0)
+    if good.sum()<14:return []
+    x,y=np.int32(v[good]).T
+    return np.c_[(xyz[:,good].T*baseline).round(2),im[y,x,::-1]].tolist()
+
+sequences=collections.defaultdict(list)
+for uid,(m,path) in images.items():sequences[m['seq']].append(uid)
+rows=[]
+records={}
+pairs={}
+cache=root/'stereo-cache.json'
+if cache.exists():pairs=json.loads(cache.read_text())
+used={}
+credits=['Street measurements and two-view point estimates adapted under CC BY-SA 4.0','https://creativecommons.org/licenses/by-sa/4.0/']
+for seq,ids in sorted(sequences.items()):
+    prev=None
+    for uid in sorted(ids,key=lambda i:int(images[i][0]['rank'] or 0)):
+        m,path=images[uid]
+        im=cv.imread(str(path))
+        if im is None:continue
+        pos=np.array([m['x'],m['z']])
+        features4=profile(im)
+        rows.append([*pos,*features4])
+        records[uid]=rows[-1]
+        url=f'https://kartaview.org/details/{seq}/{m["rank"]}' if 'id' in m else f'https://api.panoramax.xyz/api/collections/{seq}/items/{uid}'
+        credits.append(f'{m["author"]}  {url}')
+        # A cropped spherical preview has no calibrated focal length.
+        if not 30<(m.get('fov') or 0)<125:continue
+        current=None
+        if prev:
+            pid,p,old=prev
+            key=pid+' '+uid
+            baseline=np.linalg.norm(pos-p)
+            if 1.5<baseline<18:
+                if key not in pairs:
+                    if old is None:old=features(cv.imread(str(images[pid][1])),images[pid][0]['fov'])
+                    current=features(im,m['fov'])
+                    pairs[key]=triangulate(old,current,baseline,im)
+                if pairs[key]:used[key]=pairs[key]
+        prev=uid,pos,current
+cache.write_text(json.dumps(pairs,separators=(',',':')))
+def save(name,data):
+    (out/name).write_bytes(gzip.compress(json.dumps(data,separators=(',',':')).encode(),mtime=0))
+save('camera-pairs.json.gz',used)
+save('observations.json.gz',records)
+(assets/'street-sources.txt').write_text('\n'.join(credits)+'\n')
+# Interpolate only inside the survey radius. Fourth channel is support confidence.
+samples=np.array(rows)
+tree=cKDTree(samples[:,:2])
+size=1024
+grid=np.zeros((size,size,4),np.uint8)
+for row in range(0,size,32):
+    z,x=np.mgrid[row:row+32,0:size]
+    d,idx=tree.query((np.c_[x.ravel(),z.ravel()]+.5-size/2)*10.5,k=min(8,len(rows)),distance_upper_bound=30)
+    weights=np.maximum(0,1-d/30)**2
+    vals=samples[np.minimum(idx,len(samples)-1),2:]
+    avg=(vals*weights[:,:,None]).sum(1)/np.maximum(.00001,weights.sum(1,keepdims=True))
+    strength=np.clip((30-d[:,0])/17,0,1)
+    # Combine sky exposure and asphalt brightness as a gentle shading correction.
+    colors=np.c_[avg[:,0]*.78+avg[:,3]*.22,avg[:,1],avg[:,2],strength]
+    grid[row:row+32]=np.uint8(255*colors).reshape(32,size,4)
+(assets/'imperia-streets.bin').write_bytes(gzip.compress(grid.tobytes(),mtime=0))
+print('photos',len(records),'pairs',len(used),'points',sum(map(len,used.values())),'grid cells',np.count_nonzero(grid[:,:,3]),'quartiles',np.percentile(samples[:,2:],[25,50,75],axis=0))

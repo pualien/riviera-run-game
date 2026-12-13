@@ -1,0 +1,66 @@
+{
+  "quay": {
+    "bytes": 39780,
+    "gzip": 7121,
+    "triangles": 664,
+    "materials": 5,
+    "primitives": 5
+  },
+  "quay-far": {
+    "bytes": 7204,
+    "gzip": 1692,
+    "triangles": 76,
+    "materials": 4,
+    "primitives": 4
+  },
+  "case": {
+    "bytes": 51640,
+    "gzip": 18752,
+    "triangles": 2088,
+    "materials": 6,
+    "primitives": 7
+  },
+  "board": {
+    "bytes": 24164,
+    "gzip": 4226,
+    "triangles": 384,
+    "materials": 5,
+    "primitives": 8
+  },
+  "handcart": {
+    "bytes": 59016,
+    "gzip": 10904,
+    "triangles": 1344,
+    "materials": 5,
+    "primitives": 12
+  },
+  "mooring": {
+    "bytes": 20224,
+    "gzip": 5958,
+    "triangles": 452,
+    "materials": 3,
+    "primitives": 4
+  },
+  "van": {
+    "bytes": 983032,
+    "gzip": 280983,
+    "triangles": 30580,
+    "materials": 10,
+    "primitives": 10
+  },
+  "courier": {
+    "bytes": 1220672,
+    "gzip": 405056,
+    "triangles": 24140,
+    "materials": 1,
+    "primitives": 1
+  },
+  "linen": {
+    "bytes": 34422,
+    "resident": 1400832
+  },
+  "linen-nr": {
+    "bytes": 102648,
+    "resident": 350891
+  }
+}

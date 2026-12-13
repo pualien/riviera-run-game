@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Last Ferry · Market and Waterfront</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10181b;color:#f4efe5;font:16px/1.45 system-ui,sans-serif}
+main{width:min(1366px,94%);margin:2.5vh auto 4rem}
+header,.row,nav{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}
+header,.row{justify-content:space-between}
+header{border-bottom:1px solid #435355;padding:.6rem 0 1.1rem}
+h1{font-size:clamp(1.3rem,3vw,2rem);font-weight:560;letter-spacing:-.03em;margin:0}
+a{color:#f5c780;text-underline-offset:.2em}
+button,select{font:inherit;color:inherit;background:#203135;border:1px solid #425457;border-radius:.32rem;padding:.54em .7em;min-height:44px}
+button{cursor:pointer}
+button[aria-pressed=true]{color:#102226;background:#eabe79;border-color:#eabe79}
+nav{margin:1rem 0;gap:.4rem}
+#stage{position:relative;overflow:hidden;background:#19262a;aspect-ratio:1366/768;--split:42%;isolation:isolate}
+img,#divider,#stage input{position:absolute;inset:0;width:100%;height:100%}
+img{object-fit:contain}
+#before{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#divider{left:var(--split);background:#fff;width:2px;box-shadow:0 0 4px #0008}
+#divider:after{content:'↔';position:absolute;top:50%;transform:translate(-50%,-50%);background:#fff;color:#152026;border-radius:50%;width:2.35rem;text-align:center;line-height:2.35rem}
+#stage input{opacity:0;margin:0;cursor:ew-resize}
+#stage:focus-within{outline:3px solid #eabe79}
+.row{margin-top:.7rem}label{display:flex;align-items:center;gap:.45rem}
+p{color:#bdd0cd;max-width:76ch;margin:.75rem 0}
+video{width:100%;display:block;max-height:68vh}
+h2{font-size:1.26rem;margin:1.7rem 0 .4rem}
+small{color:#c4cfcf}
+@media(max-width:680px){nav{display:grid;grid-template-columns:repeat(4,1fr)}button{padding:.32em;font-size:.81rem}label{width:100%;justify-content:space-between}select{width:75%}}
+</style>
+<main>
+<header><h1>Market and Waterfront</h1><a href="README.md">Field notes and measurements</a></header>
+<nav aria-label="Gameplay camera"></nav>
+<div id="stage">
+  <img id="after" alt="Updated approach">
+  <img id="before" alt="Original approach">
+  <div id="divider"></div>
+  <input type="range" min="0" max="100" value="42" aria-label="Share of left image">
+</div>
+<div class="row"><label>Left <select id="left"></select></label><small>Drag the divider or use the arrow keys</small><label>Right <select id="right"></select></label></div>
+<p id="note"></p>
+<h2>In motion</h2>
+<p>Follow the van through the intersection, walk past the stalls or look across the boats after rain. Captured at two simulation steps per frame, played at 30 fps.</p>
+<nav aria-label="Clip"></nav>
+<video controls playsinline loop muted preload="none" poster="09-harbor/approach.jpg" src="drive.mp4"></video>
+</main>
+<script>
+const passes=["00-m3","01-scans","02-buildings","03-bounce","04-people","05-trees","06-steel","07-lod","08-final","09-harbor"]
+const captions=['M3','Scanned surfaces','Storefronts','Indirect light','People','Foliage','Van paint','Trees and ironwork','Swells and motion','Harbor finish']
+const cameras={
+  approach:['Approach','Look at the asphalt between the tires, the shadow under the canopy and the outline of each palm.'],
+  fork:['Fork','Compare the shutters and balconies behind the signs and the edge of the curb.'],
+  wet:['Rain','Notice the change in pavement roughness and how the puddles pick up the buildings.'],
+  evening:['Dusk','Compare the reflection of the low sun and the light spilling out of the market.'],
+  market:['Market','Look at the space behind the awning and along the shop thresholds.'],
+  quay:['Quay','Compare the rigging, reflections, tree crowns and the courier’s jacket.'],
+  shops:['Shops','Check the recesses, shelves, fabric edges and warm light under the valances.'],
+  touch:['Touch','Low tier on a desktop browser with touch emulation. The same view uses a smaller render buffer.']
+}
+const $=s=>document.querySelector(s)
+let view='approach'
+function show(){
+  for(const [a,b] of [['#left','#before'],['#right','#after']]){
+    const i=$(a).selectedIndex
+    $(b).src=passes[i]+'/'+view+'.jpg'
+    $(b).alt=captions[i]+' · '+cameras[view][0]
+  }
+  $('#stage').style.aspectRatio=view==='touch'?'844/390':'1366/768'
+  $('#note').textContent=cameras[view][1]
+}
+for(const id of ['#left','#right']){
+  for(const [i,name] of captions.entries())$(id).add(new Option('0'+i+' · '+name))
+  $(id).onchange=show
+}
+$('#right').selectedIndex=passes.length-1
+$('input').oninput=e=>$('#stage').style.setProperty('--split',e.target.value+'%')
+function choices(nav,items,onselect){
+  for(const [key,[title]] of Object.entries(items)){
+    const b=document.createElement('button')
+    b.textContent=title
+    b.setAttribute('aria-pressed',String(!nav.children.length))
+    nav.append(b)
+    b.onclick=()=>{
+      for(const item of nav.children)item.setAttribute('aria-pressed',String(b===item))
+      onselect(key)
+    }
+  }
+}
+choices($('nav'),cameras,key=>{view=key;show()})
+choices($('nav[aria-label="Clip"]'),{drive:['Drive'],walk:['Walk'],'quay-motion':['Waterfront']},key=>{
+  const player=$('video')
+  player.src=key+'.mp4'
+  player.play()
+})
+show()
+</script>
+</html>

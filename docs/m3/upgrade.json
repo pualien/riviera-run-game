@@ -1,0 +1,40 @@
+{
+  "from": "7f3a1111e3963b64",
+  "build": "b0b13a3b01939898",
+  "before": {
+    "id": "1abe52c6-5139-4482-b740-56ac16a70488",
+    "balance": 125,
+    "stamps": [
+      "Market"
+    ],
+    "phase": "explore",
+    "actors": 5
+  },
+  "restored": {
+    "id": "1abe52c6-5139-4482-b740-56ac16a70488",
+    "balance": 125,
+    "stamps": [
+      "Market"
+    ],
+    "phase": "explore",
+    "actors": 5
+  },
+  "replay": {
+    "id": "c7639ea4-1ad3-4f85-bb7a-2499bc6d6b82",
+    "balance": 125,
+    "stamps": [
+      "Market"
+    ],
+    "phase": "outbound",
+    "actors": 9
+  },
+  "second": {
+    "id": "6371c6b3-0efc-4075-8403-f028039f05a7",
+    "balance": 0,
+    "stamps": [],
+    "phase": "outbound",
+    "actors": 9
+  },
+  "recoveredSecond": true,
+  "errors": []
+}

@@ -1,0 +1,94 @@
+import * as T from 'three'
+import {headlights} from './headlights'
+import {imperia,type Visit} from './imperia'
+
+export function lighting(){
+  return {wet:{value:0},late:{value:0},car:{value:new T.Vector4()}}
+}
+export type Lighting=ReturnType<typeof lighting>
+
+// Share a world-anchored wetness pattern between the mapped terrain and the
+// detailed quay. The alpha channel carries reflection strength to finish().
+export function roadLighting(s:T.WebGLProgramParametersWithUniforms,lights:Lighting,quay=false){
+  s.uniforms.rvWet=lights.wet;s.uniforms.rvLate=lights.late;s.uniforms.rvCar=lights.car
+  s.vertexShader='varying vec2 rvPoint;\n'+s.vertexShader.replace('#include <project_vertex>',`
+    rvPoint=(modelMatrix*vec4(transformed,1.)).xz;
+    #include <project_vertex>`)
+  s.fragmentShader=`
+    varying vec2 rvPoint;
+    uniform vec4 rvCar;
+    uniform float rvWet,rvLate;
+    float rvHash(vec2 q){
+      vec3 a=fract(vec3(q.xyx)*vec3(.1031,.103,.0973));
+      a+=dot(a,a.yzx+33.33);
+      return fract((a.x+a.y)*a.z);
+    }
+    float rvNoise(vec2 q){
+      vec2 i=floor(q),f=fract(q);
+      f=f*f*(3.-2.*f);
+      return mix(mix(rvHash(i),rvHash(i+vec2(1,0)),f.x),
+                 mix(rvHash(i+vec2(0,1)),rvHash(i+1.),f.x),f.y);
+    }
+    `+s.fragmentShader.replace('#include <lights_physical_fragment>',`
+      float surfaceMask=${quay?'1.':'max(road,1.-smoothstep(.06,.14,distance(base,vec3(.59,.48,.36))))'};
+      float waterFilm=0.;
+      if(rvWet>.0&&surfaceMask>.01){
+        float pools=rvNoise(rvPoint*.39)*.58+rvNoise(rvPoint*1.27)*.26+rvNoise(rvPoint*4.6)*.16;
+        waterFilm=rvWet*surfaceMask*(.18+.82*smoothstep(.42,.67,pools));
+        roughnessFactor=mix(roughnessFactor,.112,waterFilm);
+        diffuseColor.rgb*=1.-waterFilm*.64;
+      }
+      #include <lights_physical_fragment>`)
+    .replace('#include <opaque_fragment>',`
+      if(rvLate>.0){
+        vec2 delta=rvPoint-rvCar.xy;
+        float side=abs(dot(delta,rvCar.zw))-.78;
+        float rear=dot(delta,vec2(-rvCar.w,rvCar.z));
+        outgoingLight+=vec3(.23,.009,.002)*exp(-side*side*4.-abs(rear-2.46)*1.5)*(.5+waterFilm);
+        ${quay?`
+          float along=mod(rvPoint.x-2495.+10.,20.)-10.;
+          float across=rvPoint.y-1398.+(rvPoint.x-2495.)*.064;
+          float lamp=exp(-.066*(along*along+across*across))*step(2487.,rvPoint.x)*step(rvPoint.x,2724.);
+          float cafe=smoothstep(15.,24.,street.y)*(.63+.37*sin(street.x*1.8));
+          outgoingLight+=(lamp*1.4+cafe*.83)*vec3(1.,.51,.19)*(diffuseColor.rgb+.06+waterFilm*.16);
+        `:''}
+      }
+      #include <opaque_fragment>
+      gl_FragColor.a=1.-.91*waterFilm;`)
+}
+
+// Capture the actual local streets, excluding the Lampo and player. Refresh
+// on arrival or once parked in a different block, never on every driving frame.
+export function coachwork(scene:T.Scene,root:T.Group,walker:T.Object3D,marker:T.Object3D,renderer:T.WebGLRenderer,small:boolean){
+  const lamps=headlights(scene,small,(x,z)=>imperia.height(x,z))
+  const shell=root.getObjectByName('Coachwork') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+  const glass=root.getObjectByName('Glazing') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+  const coat=new T.MeshPhysicalMaterial({vertexColors:true,side:T.DoubleSide,roughness:.27,metalness:.31,
+    clearcoat:.88,clearcoatRoughness:.137,envMapIntensity:1.04})
+  shell.material.dispose();shell.material=coat
+  glass.material.roughness=.064;glass.material.envMapIntensity=1.48
+  const probe=small||!renderer.extensions.has('EXT_color_buffer_float')?null:
+    new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType})
+  const camera=probe&&new T.CubeCamera(.32,4900,probe)
+  const last=new T.Vector3(Infinity,0,0)
+  let evening=false,wet=false
+  return {
+    update(v:Visit,dusk:boolean,rain:boolean){
+      lamps.update(root,false,v.driving&&dusk)
+      if(!camera||!probe||!v.driving||Math.abs(v.car.speed)>.15)return
+      if(last.distanceTo(root.position)<65&&evening===dusk&&rain===wet)return
+      const old=renderer.shadowMap.autoUpdate,visible=marker.visible
+      root.visible=walker.visible=marker.visible=false
+      camera.position.copy(root.position);camera.position.y+=1.38
+      try{
+        renderer.shadowMap.autoUpdate=false
+        camera.update(renderer,scene)
+        coat.envMap=glass.material.envMap=probe.texture
+        last.copy(root.position);evening=dusk;wet=rain
+      }finally{
+        renderer.shadowMap.autoUpdate=old;root.visible=true;marker.visible=visible
+      }
+    },
+    dispose(){probe?.dispose();lamps.dispose()}
+  }
+}

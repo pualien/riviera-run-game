@@ -1,0 +1,314 @@
+import {bay} from './tide'
+import {basinField} from './drainage'
+import {exposureDistance} from './shelters'
+import * as T from 'three'
+import {asphaltGLSL} from './wear'
+import {ground,halfWidth,nearest,roads,side,type RoadName} from './roads'
+
+export function paint(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>void){
+  const canvas=document.createElement('canvas')
+  canvas.width=w;canvas.height=h
+  draw(canvas.getContext('2d')!)
+  const texture=new T.CanvasTexture(canvas)
+  texture.colorSpace=T.SRGBColorSpace
+  texture.anisotropy=4
+  return texture
+}
+
+// All dimensions in metres. Only base colour gets an sRGB transfer function.
+// The normal and roughness share a losslessly encoded, mipmapped RGB texture.
+export async function scan(loader:T.TextureLoader,name:string){
+  const [map,normalMap]=await Promise.all(['','-nr'].map(suffix=>loader.loadAsync('/materials/'+name+suffix+'.webp')))
+  map.colorSpace=T.SRGBColorSpace
+  for(const tex of [map,normalMap]){
+    tex.wrapS=tex.wrapT=T.RepeatWrapping
+    tex.anisotropy=8
+  }
+  return {map,normalMap}
+}
+
+// Three r187 builds tbn from vNormalMapUv and the view-space surface derivatives.
+// Decode the positive hemisphere *after* mip filtering, then transform exactly once.
+export const perturb=`
+  vec2 slope=(surfaceNR.rg*255.-128.)/127.;
+  float nz=sqrt(max(.0001,1.-dot(slope,slope)));
+  normal=normalize(tbn*vec3(slope*normalScale,nz));
+`
+
+function masonry(textures:Awaited<ReturnType<typeof scan>>,metres:number){
+  const mat=new T.MeshStandardMaterial({...textures,roughness:1})
+  mat.onBeforeCompile=s=>{
+    s.uniforms.repeatMetres={value:metres}
+    s.vertexShader='uniform float repeatMetres; varying float heightLF;\n'+s.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      vec3 scaleLF=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+      vec2 span=vec2(abs(normal.x)>.5?scaleLF.z:scaleLF.x,abs(normal.y)>.5?scaleLF.z:scaleLF.y);
+      vec3 origin=instanceMatrix[3].xyz;
+      vec2 offset=vec2(dot(origin,normalize(abs(normal.x)>.5?instanceMatrix[2].xyz:instanceMatrix[0].xyz)),origin.y);
+      vMapUv=((uv-.5)*span+offset)/repeatMetres;
+      vNormalMapUv=vMapUv;
+      heightLF=origin.y+position.y*scaleLF.y;
+    `)
+    s.fragmentShader='varying float heightLF;\n'+s.fragmentShader
+      .replace('#include <map_fragment>',`
+        #include <map_fragment>
+        // Limewash pigment comes from the instance colour. Keep salt staining at grade.
+        diffuseColor.rgb*=vec3(1.43,1.53,1.66)*(1.-.26*(1.-smoothstep(.06,1.05,heightLF)));
+      `)
+      .replace('#include <roughnessmap_fragment>',`
+        vec3 surfaceNR=texture2D(normalMap,vNormalMapUv).rgb;
+        float roughnessFactor=roughness*surfaceNR.b;
+      `)
+      .replace('#include <normal_fragment_maps>',perturb)
+  }
+  return mat
+}
+
+export async function surfaces(){
+  const loader=new T.TextureLoader()
+  const [plaster,tar,pavers,blocks,bark,clouds]=await Promise.all([
+    scan(loader,'render'),scan(loader,'road'),scan(loader,'walk'),scan(loader,'stone'),scan(loader,'bark'),loader.loadAsync('/materials/sky.webp')
+  ])
+  clouds.colorSpace=T.SRGBColorSpace
+  clouds.wrapS=T.RepeatWrapping
+  const wood=new T.MeshStandardMaterial({...bark,color:0xb8a794,roughness:1})
+  wood.onBeforeCompile=s=>{
+    s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      vMapUv.y*=length(instanceMatrix[1].xyz)/1.3;
+      vNormalMapUv=vMapUv;
+    `)
+    s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      vec3 surfaceNR=texture2D(normalMap,vNormalMapUv).rgb;
+      float roughnessFactor=surfaceNR.b;
+    `).replace('#include <normal_fragment_maps>',perturb)
+  }
+  const wet={value:0},pool={value:0}
+  const driver={value:new T.Vector4()},lamps={value:new T.Vector2()}
+  const wall=masonry(plaster,2.23),stone=masonry(blocks,2)
+  const road=new T.MeshStandardMaterial({...tar,roughness:1})
+  const drainage=new T.DataTexture(basinField,512,512,T.RedFormat)
+  drainage.wrapS=drainage.wrapT=T.RepeatWrapping
+  drainage.minFilter=drainage.magFilter=T.LinearFilter
+  drainage.needsUpdate=true
+  road.addEventListener('dispose',()=>{pavers.map.dispose();pavers.normalMap.dispose();drainage.dispose()})
+  road.onBeforeCompile=shader=>{
+    shader.uniforms.pavers={value:pavers.map}
+    shader.uniforms.paversNR={value:pavers.normalMap}
+    shader.uniforms.uWet=wet
+    shader.uniforms.uPool=pool
+    shader.uniforms.drainage={value:drainage}
+    shader.uniforms.uDriver=driver
+    shader.uniforms.uLamps=lamps
+    shader.uniforms.lime={value:plaster.map}
+    shader.vertexShader='attribute vec4 lane; attribute float illumination; varying float vLight; varying vec4 vLane; varying vec3 vSite;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vLight=illumination;
+      vLane=lane;
+      vSite=position;`)
+    shader.fragmentShader=noise+'varying float vLight; varying vec4 vLane; varying vec3 vSite; uniform sampler2D lime,pavers,paversNR,drainage; uniform float uWet,uPool; uniform vec4 uDriver; uniform vec2 uLamps;\n'+shader.fragmentShader
+      .replace('#include <map_fragment>',`
+        ${asphaltGLSL}
+      `).replace('#include <roughnessmap_fragment>',`
+        vec3 surfaceNR=mix(texture2D(normalMap,vNormalMapUv).rgb,texture2D(paversNR,st*.5).rgb,curb);
+        float dry=surfaceNR.b-.065*rubbed-.1*repair;
+        float roughnessFactor=mix(dry,dry*.61,rain);
+        roughnessFactor=mix(roughnessFactor,.135,puddle);
+        roughnessFactor=mix(roughnessFactor,.51+.32*grainBoard,apron);
+      `).replace('#include <normal_fragment_maps>',`
+        // Both horizontal surfaces share the same +X,+Z tangent axes.
+        surfaceNR.rg=mix(surfaceNR.rg,vec2(128./255.),max(puddle,apron));
+        ${perturb}
+      `).replace('#include <opaque_fragment>',`
+        // Bound the grazing highlight so it cannot wash out the painted turn.
+        vec3 sunGlint=reflectedLight.directSpecular;
+        outgoingLight-=(sunGlint-sunGlint/(1.+sunGlint*mix(2.32,3.85,rain)));
+        float evening=1.-smoothstep(1.5,4.,directionalLights[0].color.r);
+        outgoingLight+=vec3(1.,.52,.184)*vLight*evening*(diffuseColor.rgb+.018+puddle*.063)*1.61;
+        // Only the close tail lamp reflection is baked into this material.
+        vec2 deltaLF=st-uDriver.xy;
+        float offsetLF=abs(dot(deltaLF,uDriver.zw));
+        float forwardLF=dot(deltaLF,vec2(uDriver.w,-uDriver.z));
+        if(forwardLF< -2. && uLamps.y>0.){
+          vec2 pool=vec2(offsetLF-.84,(forwardLF+2.69)*.71);
+          float tail=exp(-2.37*dot(pool,pool))*smoothstep(2.,2.44,-forwardLF);
+          outgoingLight+=vec3(1.,.022,.003)*uLamps.y*tail*(.053+rain*.101)*(.55+grit*6.);
+        }
+        #include <opaque_fragment>
+        gl_FragColor.a=1.-puddle*.95;
+      `)
+  }
+  return {wall,stone,wood,road,pavers,wet,pool,driver,lamps,clouds}
+}
+
+export function paving(material:T.Material){
+  const vertices:number[]=[],lane:number[]=[],uv:number[]=[],indices:number[]=[]
+  const lighting:number[]=[]
+  // Bake the pools under the lamps along the quay once. No light list
+  // per fragment and no floating decals on grades or curved pavement.
+  const lights=(['start','waterfront','end'] as RoadName[]).flatMap(name=>
+    roads[name].flatMap((p,i,pts)=>{
+      if(i%11!==5||i===pts.length-1||name==='end'&&p.z< -183||
+        name==='waterfront'&&(p.s<12||p.z< -125))return []
+      const a=side(p,halfWidth(name)+1.44),b=side(pts[i+1],halfWidth(name)+1.44)
+      return [{x:(a.x+b.x)/2,z:(a.z+b.z)/2}]
+    }))
+  for(let n=0;n<9;n++)lights.push({x:-8.5,z:201-n*11.12})
+  // A single continuous surface prevents overlapping strips through the fork.
+  const grid=new Map<number,number>()
+  const step=.625
+  for(let i=-110;i<=203;i++){
+    for(let j=-347;j<350;j++){
+      const x=i*step,z=j*step
+      const n=nearest(x,z)
+      let edge=n.distance-halfWidth(n.road)
+      const width=z>207.95?4:z< -184?12:z>190?9:0
+      if(width)edge=Math.abs(x)-width+2.8
+      const court=x>=-36.5&&x<=-19.5&&z>=-23.5&&z<=-6.5
+      if(z>216.5||z< -207.5||(!court&&edge>3.9)) continue
+      const k=i*1024+j
+      const a=vertices.length/3
+      grid.set(k,a)
+      const raised=.043*Math.min(1,Math.max(0,edge*5))*Math.min(1,Math.max(0,Math.abs(z+160)-1.5))
+      vertices.push(x,ground(x,z)+raised,z)
+      lane.push(edge,n.offset,n.s,exposureDistance(x,z))
+      let irradiance=0
+      for(const light of lights){
+        const r2=(light.x-x)**2+(light.z-z)**2
+        if(r2<110)irradiance+=(1-r2/110)**3/(1+r2*.079)
+      }
+      lighting.push(irradiance)
+      uv.push(x/4.04,z/4.04)
+      const b=grid.get(k-1),c=grid.get(k-1024),d=grid.get(k-1025)
+      if(b!==undefined&&c!==undefined&&d!==undefined)indices.push(d,c,b,c,a,b)
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setAttribute('lane',new T.Float32BufferAttribute(lane,4))
+  geo.setAttribute('illumination',new T.Float32BufferAttribute(lighting,1))
+  geo.setIndex(indices);geo.computeVertexNormals()
+  const mesh=new T.Mesh(geo,material)
+  mesh.receiveShadow=true
+  return mesh
+}
+
+export const noise=`
+float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
+float noise(vec2 p){
+  vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);
+}
+float fbm(vec2 p){
+  return .54*noise(p)+.25*noise(p*2.15)+.13*noise(p*4.4)+.08*noise(p*8.9);
+}
+`
+const afternoon=new T.Vector3(-.21,.39,-.91).normalize()
+// The district uses north at -Z. Light the south-facing port from the sea.
+const rivieraSun=new T.Vector3(-.84,.93,.54).normalize()
+const rivieraLate=new T.Vector3(-1,.18,.16).normalize()
+const sunset=new T.Vector3(.39,.149,-1).normalize()
+export const sunDir=afternoon.clone()
+export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Texture,satellite:T.Texture}){
+  const clock={value:0}, evening={value:0}
+  const overcast={value:0}
+  const uniforms={overcast,t:clock,dusk:evening,sun:{value:sunDir},clouds:{value:clouds}}
+  const shader=(geo:T.BufferGeometry,fragment:string)=>{
+    const mat=new T.ShaderMaterial({uniforms,side:T.DoubleSide,depthWrite:false,
+      vertexShader:`varying vec3 pt;
+        void main(){pt=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(pt,1.);}`,
+      fragmentShader:`varying vec3 pt; uniform float t; uniform float dusk; uniform vec3 sun;
+        uniform sampler2D clouds; uniform float overcast;
+        ${noise}
+        void main(){
+          vec3 ray=normalize(pt-cameraPosition);
+          vec3 haze=mix(vec3(.756,.694,.64),vec3(.55,.302,.29),dusk);
+          vec3 sky=mix(vec3(.124,.295,.58),vec3(.03,.045,.147),dusk);
+          ${fragment}
+          gl_FragColor=vec4(col,1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`})
+    const mesh=new T.Mesh(geo,mat)
+    scene.add(mesh);return mesh
+  }
+  const dome=shader(new T.SphereGeometry(720,42,18),`
+    float mu=clamp(dot(ray,sun),0.,1.),h=max(0.,ray.y);
+    // The texture contains only clouds and sky. Sample by direction so the
+    // clouds stay at infinity, fading to an analytic zenith before the pole.
+    float az=atan(ray.x,-ray.z)*.159154943;
+    float elevation=asin(min(h,.999));
+    float u=.602+az-atan(sun.x,-sun.z)*.159154943+.012*sin(t*.004);
+    vec3 sheet=texture2D(clouds,vec2(u,elevation*.636619772)).rgb;
+    vec3 zenith=mix(vec3(.038,.146,.331),vec3(.009,.02,.065),dusk);
+    vec3 horizon=mix(vec3(.774,.828,.941),vec3(.42,.159,.124),dusk);
+    float cotton=smoothstep(.09,.57,sheet.r);
+    vec3 noon=sheet*vec3(.75,.95,1.21)+cotton*sheet*.17;
+    vec3 late=sheet*mix(vec3(.109,.13,.245),vec3(.64,.28,.318),cotton);
+    late+=vec3(.73,.186,.062)*exp(-h*7.)*(.46+.54*cotton);
+    vec3 col=mix(mix(noon,late,dusk),zenith,smoothstep(1.21,1.56,elevation));
+    col=mix(horizon,col,smoothstep(-.048,.136,ray.y));
+    vec3 solar=mix(vec3(1.,.777,.503),vec3(1.,.39,.127),dusk);
+    col+=solar*(pow(mu,8.)*.188+pow(mu,44.)*(.41+dusk*.51)+pow(mu,480.)*2.15);
+    col+=vec3(1.,.82,.55)*(pow(mu,2900.)*2.+smoothstep(.999950,.999971,mu)*15.);
+    col=mix(col,vec3(.27,.336,.41)*(.56+.87*sheet.g)*(1.-dusk*.59),overcast*.92);
+  `)
+  dome.material.addEventListener('dispose',()=>clouds.dispose())
+  dome.renderOrder=-10
+  const ocean=bay(scene,clock,evening,sunDir,coast&&{...coast,clouds})
+  if(coast)dome.scale.setScalar(6)
+  const sun=new T.DirectionalLight()
+  sun.castShadow=true
+  sun.shadow.mapSize.set(2048,2048)
+  Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:1,far:175})
+  sun.shadow.normalBias=.022;sun.shadow.bias=-.000065;sun.shadow.radius=2.35
+  const fill=new T.HemisphereLight(0xfffaff,0xd7b595)
+  scene.add(sun,sun.target,fill)
+  const fog=scene.fog=new T.FogExp2(0xf6d8b7,.00356)
+  const right=new T.Vector3(),up=new T.Vector3()
+  let last=-1
+  return (time:number,dusk:boolean,p:T.Vector3,low:boolean,cloud=0)=>{
+    const shadowSize=low?1024:2048
+    if(sun.shadow.mapSize.x!==shadowSize){
+      sun.shadow.mapSize.set(shadowSize,shadowSize)
+      sun.shadow.map?.dispose()
+      sun.shadow.map=null
+    }
+    sunDir.copy(coast?(dusk?rivieraLate:rivieraSun):(dusk?sunset:afternoon))
+    if(last!==+dusk){
+      last=evening.value=+dusk
+      right.crossVectors(sun.up,sunDir).normalize()
+      up.crossVectors(sunDir,right)
+      sun.color.set(dusk?0xff9659:0xffe1b5)
+      sun.intensity=dusk?1.38:6.28
+      fill.color.set(dusk?0xb7c9fa:0xc9dfff)
+      fill.intensity=dusk?.834:1.13
+      fog.color.set(dusk?0xb38381:0xb7cade)
+      fog.density=dusk?.0042:.00356
+      scene.environmentIntensity=dusk?.71:.73
+    }
+    overcast.value=cloud
+    sun.intensity=(dusk?1.38:6.28)*(1-cloud*.83)
+    fill.intensity=(dusk?.834:1.13)+cloud*.36
+    fog.density=(dusk?.0042:.00356)+cloud*.0029
+    clock.value=time
+    dome.position.copy(p)
+    if(coast){
+      ocean.position.set(Math.round(p.x/4)*4,0,Math.round(p.z/4)*4)
+      fog.density=dusk?.0011:.00078
+      sun.intensity=dusk?2.45:4.65
+      sun.color.set(dusk?0xff9962:0xffe6c6)
+      fill.intensity=dusk?.64:.84
+      scene.environmentIntensity=dusk?.38:.5
+    }
+    // Stabilize the shadow grid in the light's own basis when driving.
+    const texel=72/shadowSize
+    const center=sun.target.position.copy(p)
+    for(const axis of [right,up]){
+      const offset=center.dot(axis)
+      center.addScaledVector(axis,Math.round(offset/texel)*texel-offset)
+    }
+    sun.position.copy(sun.target.position).addScaledVector(sunDir,89)
+  }
+}

@@ -1,0 +1,315 @@
+{
+  "build": "2f9ade51c97e121d",
+  "browser": "158.0.8127.108",
+  "viewport": "1920x1080",
+  "throughMotion": 7868688,
+  "throughReady": 7868688,
+  "atMovement": 61,
+  "responses": [
+    {
+      "url": "/?test",
+      "status": 200,
+      "body": 884
+    },
+    {
+      "url": "/assets/index-fJqJJw7B.js",
+      "status": 200,
+      "body": 1930833
+    },
+    {
+      "url": "/assets/index-Bkq8pv2N.css",
+      "status": 200,
+      "body": 4175
+    },
+    {
+      "url": "/icon-192.png",
+      "status": 200,
+      "body": 6065
+    },
+    {
+      "url": "/models/courier.glb",
+      "status": 200,
+      "body": 1220672
+    },
+    {
+      "url": "/models/van.glb",
+      "status": 200,
+      "body": 983032
+    },
+    {
+      "url": "/models/quay.glb",
+      "status": 200,
+      "body": 39780
+    },
+    {
+      "url": "/models/case.glb",
+      "status": 200,
+      "body": 51640
+    },
+    {
+      "url": "/models/board.glb",
+      "status": 200,
+      "body": 24164
+    },
+    {
+      "url": "/models/mooring.glb",
+      "status": 200,
+      "body": 20224
+    },
+    {
+      "url": "/models/handcart.glb",
+      "status": 200,
+      "body": 59016
+    },
+    {
+      "url": "/materials/steel.webp",
+      "status": 200,
+      "body": 17060
+    },
+    {
+      "url": "/materials/fork.bin",
+      "status": 200,
+      "body": 376830
+    },
+    {
+      "url": "/materials/steel-nr.webp",
+      "status": 200,
+      "body": 119218
+    },
+    {
+      "url": "/models/linen.webp",
+      "status": 200,
+      "body": 34422
+    },
+    {
+      "url": "/models/linen-nr.webp",
+      "status": 200,
+      "body": 102648
+    },
+    {
+      "url": "/materials/render-nr.webp",
+      "status": 200,
+      "body": 207208
+    },
+    {
+      "url": "/materials/render.webp",
+      "status": 200,
+      "body": 21926
+    },
+    {
+      "url": "/materials/road.webp",
+      "status": 200,
+      "body": 337474
+    },
+    {
+      "url": "/materials/road-nr.webp",
+      "status": 200,
+      "body": 671942
+    },
+    {
+      "url": "/materials/walk.webp",
+      "status": 200,
+      "body": 99572
+    },
+    {
+      "url": "/materials/walk-nr.webp",
+      "status": 200,
+      "body": 210406
+    },
+    {
+      "url": "/materials/stone.webp",
+      "status": 200,
+      "body": 309608
+    },
+    {
+      "url": "/materials/stone-nr.webp",
+      "status": 200,
+      "body": 334860
+    },
+    {
+      "url": "/materials/bark.webp",
+      "status": 200,
+      "body": 183622
+    },
+    {
+      "url": "/materials/bark-nr.webp",
+      "status": 200,
+      "body": 327936
+    },
+    {
+      "url": "/materials/sky.webp",
+      "status": 200,
+      "body": 108018
+    },
+    {
+      "url": "/assets/cove-5JJclRjK.js",
+      "status": 200,
+      "body": 6481
+    },
+    {
+      "url": "/sw.js",
+      "status": 200,
+      "body": 4021
+    },
+    {
+      "url": "/assets/cove-5JJclRjK.js",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/assets/index-Bkq8pv2N.css",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/assets/index-fJqJJw7B.js",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/icon-192.png",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/icon-512.png",
+      "status": 200,
+      "body": 16673
+    },
+    {
+      "url": "/index.html",
+      "status": 200,
+      "body": 884
+    },
+    {
+      "url": "/manifest.webmanifest",
+      "status": 200,
+      "body": 579
+    },
+    {
+      "url": "/maskable.png",
+      "status": 200,
+      "body": 14608
+    },
+    {
+      "url": "/materials/bark-nr.webp",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/materials/bark.webp",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/materials/fork.bin",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/materials/render-nr.webp",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/materials/render.webp",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/materials/road-nr.webp",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/materials/road.webp",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/materials/sky.webp",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/materials/steel-nr.webp",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/materials/steel.webp",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/materials/stone-nr.webp",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/materials/stone.webp",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/materials/walk-nr.webp",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/materials/walk.webp",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/board.glb",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/case.glb",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/courier.glb",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/handcart.glb",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/linen-nr.webp",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/linen.webp",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/mooring.glb",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/quay-far.glb",
+      "status": 200,
+      "body": 7204
+    },
+    {
+      "url": "/models/quay.glb",
+      "status": 304,
+      "body": 0
+    },
+    {
+      "url": "/models/van.glb",
+      "status": 304,
+      "body": 0
+    }
+  ]
+}
