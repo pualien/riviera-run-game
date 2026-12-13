@@ -24,11 +24,18 @@ On the M1 Pro the parked Ultra test measured 21.6–22.2 ms with the mirrors ena
 
 Run `node tests/lampo.mjs` against the local preview. The check captures turning and braking in rain, close views from both ends, and the same workshop view before and after a paid repair. Outputs are in `output/playwright/lampo`.
 
+## People and street life milestone
+
+Fourteen promenade walkers have distinct outfits, facial proportions, hair and builds on the shared courier skeleton. The district draws from the same wardrobe. The café reuses four pairs across distant tables, with a stable seat assignment for each table. Nearby patrons blink, trade gestures and keep a hand over their cup. A dockworker lifts a tray between stacks of crates at the sorting bench. Both hands follow the handles through the procedural lift. Reduced motion holds the work and conversation poses still.
+
+The walk uses shoulder, elbow, thigh and knee angles from CMU trial 07_01. The game controls distance, stance and sole placement. Paired trials 18_08 and 19_08 drive the seated gestures and head movement. To regenerate the compact motion data, extract the three corresponding BVH files from the [CMU BVH archive](https://github.com/Shriinivas/cmubvh) and run `node scripts/quay-motion.mjs 07_01.bvh 18_08.bvh 19_08.bvh` with their paths in that order. Credits are in `public/imperia-credits.txt`.
+
+Run `node tests/residents.mjs` against the local preview. It captures the same café before and after a walk, the tray at rest and in motion, and samples 41 positions around the delivery loop. The unit tests check hand placement, shoe height on flat ground, outfit uniqueness and clearance past the bench. Separate character meshes, independent clothing simulation and continuous on-device performance measurements remain future work.
+
 ## Remaining production work
 
 | Area | Next visible result | Check |
 | --- | --- | --- |
-| People and street life | Introduce varied heads, hair, cloth and body proportions, captured gait and conversation clips, hand contact with props, and waterfront work routines. | Inspect foot placement and seated poses at café distance, and crowd repetition over a full delivery. |
 | Materials | Extend measured surface scale, local repairs, displacement, drainage and moisture masks to city streets, walls and sandy shores. | Compare dry, raining and drying views with the same sun angle. |
 | Plants | Add distinct olive, palm, maritime pine, bougainvillea and grass assets with wind and distance variants. | Check leaf edge stability, silhouettes, shade and transitions in motion. |
 | Light and camera | Compare a richer indirect lighting bake, cascaded shadows, local reflection probes, volumetric clouds and temporal antialiasing. Tune exposure and grading at dawn, noon, golden hour and night. | Drive from sunlight through an alley, watch for ghosting, and keep reduced motion available. |

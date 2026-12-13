@@ -18,12 +18,14 @@ export const blocks=[
   [2759,1361.9,2771,1361.6,3,0xc78167]
 ]
 export const lip=(x:number)=>1403.9-(x-2465)*.069
+export const sortingBench={x:2625,z:lip(2625)-2.85}
 export const cafes=blocks.flatMap(([x,z,u,v],i)=>{
   if(i%3===0||u-x<8)return []
   return [.26,.74].map(t=>({x:x+(u-x)*t,z:z+(v-z)*t+4.1}))
 })
 export function fixtures(x:number,z:number){
   if(x<2462||x>2772||z<1360||z>1405)return false
+  if(Math.abs(x-sortingBench.x)<1.07&&z>sortingBench.z-.29&&z<sortingBench.z+.88)return true
   if(cafes.some(a=>Math.abs(a.x-x)<1.55&&Math.abs(a.z-z)<.88))return true
   if(blocks.some(([a,b,c,d])=>x>=a&&x<=c&&z>=Math.min(b,d)-.5&&z<b+(d-b)*(x-a)/(c-a)+1.16))return true
   return x>2494&&x<2724&&Math.abs(z-(1398-(x-2495)*.064))<.32&&Math.abs((x-2493)%4-2)<.33

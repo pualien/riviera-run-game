@@ -1,3 +1,5 @@
+import {quayCrew} from './quayCrew'
+import {conversation,locals,promenadeStyle} from './residents'
 import {houses,frontage,fittings} from './quayHouses'
 import {furnish,portGlass} from './quayShops'
 import type {districtBounce} from './districtBounce'
@@ -5,7 +7,7 @@ import {vehicleImages} from './vehicleImages'
 import {roadLighting,type Lighting} from './rivieraLight'
 import {fishingBerths} from './marina'
 import * as T from 'three'
-import {blocks,cafes,lip,local,promenade,servicePose} from './calata'
+import {blocks,cafes,sortingBench,lip,local,promenade,servicePose} from './calata'
 import {imperia,person,type Visit} from './imperia'
 import {photograph} from './imperiaPhotos'
 import type {loadPeople} from './models'
@@ -259,9 +261,11 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
   const driver=models.person('crew')
   driver.root.position.set(-.37,.29,0);driver.root.scale.setScalar(.85)
   pickup.root.add(driver.root)
-  const styles=['Emi','Teo','vendor','walker','Nico','Lina'] as const
+  const crew=quayCrew(root,models,shade)
   const walkers=new Map<number,ReturnType<Models['person']>>()
-  const guests:ReturnType<Models['person']>[]=[]
+  const guests:{root:T.Group,update:ReturnType<Models['person']>['update'],pose:ReturnType<typeof conversation>}[]=[]
+  const occupied=cafes.filter((_,i)=>i%3!==0)
+  const contactPlane=new T.PlaneGeometry(.9,.67).rotateX(-Math.PI/2)
   return (v:Visit,dt:number,low:boolean,dusk:boolean,reduced:boolean)=>{
     const p=person(v)
     root.visible=p.x>2160&&p.x<3080&&p.z>1050&&p.z<1710
@@ -277,45 +281,49 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
       driver.update(dt,0,'seated')
     }
     for(const m of walkers.values())m.root.visible=false
-    if(!local(p)){for(const guest of guests)guest.root.visible=false;return}
-    let seat=0
-    for(const [i,{x,z}] of cafes.entries()){
-      if(i%3===0||Math.hypot(p.x-x,p.z-z)>(low?21:34))continue
+    for(const guest of guests)if(guest)guest.root.visible=false
+    crew(dt,v.tick/60,Math.hypot(p.x-sortingBench.x,p.z-sortingBench.z)<(low?24:48),reduced)
+    if(!local(p))return
+    // Keep an identity tied to each table. A contiguous window of four
+    // tables uses each pair once and never swaps the nearest patrons.
+    const nearest=occupied.reduce((best,a,i)=>Math.abs(a.x-p.x)<Math.abs(occupied[best].x-p.x)?i:best,0)
+    const limit=low?2:4
+    const first=Math.max(0,Math.min(occupied.length-limit,nearest-limit/2+Number(p.x>occupied[nearest].x)))
+    for(let i=first;i<first+limit;i++){
+      const {x,z}=occupied[i]
+      if(Math.hypot(p.x-x,p.z-z)>(low?21:34))continue
       for(const side of [-1,1]){
-        if(seat>=(low?4:8))break
+        const seat=2*(i%4)+Number(side>0)
         if(!guests[seat]){
-          const model=models.person(styles[seat%styles.length])
-          model.root.scale.setScalar(.96);root.add(model.root)
-          guests.push(model)
+          const model=models.person(locals[seat])
+          model.root.scale.y=.96
+          root.add(model.root)
+          guests[seat]={root:model.root,update:model.update,pose:conversation(model.root)}
         }
-        const model=guests[seat++]
-        model.root.visible=true;model.root.rotation.y=side*Math.PI/2
-        model.root.position.set(x+side*1.04,1.23,z)
-        model.update(dt,0,'seated')
-        // Opposite diners take turns speaking. Pose from absolute simulation
-        // time because this pool is reassigned as the camera passes each table.
-        const time=v.tick/60+i*2.7
-        const speaking=reduced?0:Math.max(0,side*Math.sin(time*.93))
-        const head=model.root.getObjectByName('Head')!
-        head.rotation.x=-.07+speaking*.104*Math.sin(time*5)
-        head.rotation.y=reduced?0:.18*Math.sin(time*.8+side)+.08*Math.sin(time*2.2)
-        model.root.getObjectByName('ForearmR')!.rotation.x=.79+speaking*(.29+.17*Math.sin(time*4))
+        const guest=guests[seat]
+        guest.root.visible=true;guest.root.rotation.y=side*Math.PI/2
+        guest.root.position.set(x+side*1.04,1.23,z)
+        guest.update(reduced?0:dt,0,'seated')
+        guest.pose(v.tick/60,i,side,reduced)
       }
     }
-    for(;seat<guests.length;seat++)guests[seat].root.visible=false
     for(let i=0;i<14;i++){
       const b=promenade(i,v.tick/60)
       if(Math.hypot(p.x-b.x,p.z-b.z)>(low?48:78))continue
       let m=walkers.get(i)
       if(!m){
-        m=models.person(styles[i%styles.length])
+        m=models.person(promenadeStyle(i))
+        const feet=new T.Mesh(contactPlane,shade)
+        feet.position.y=.006
+        m.root.add(feet)
         walkers.set(i,m);root.add(m.root)
       }
       const avoid=Math.max(0,1-Math.hypot(b.x-v.car.x,b.z-v.car.z)/6)
-      const z=Math.min(lip(b.x)-1.4,b.z+(b.z>v.car.z?3:-3)*avoid)
+      const clearance=Math.max(0,2.4-Math.max(0,Math.abs(b.x-sortingBench.x)-1.4))
+      const z=Math.min(lip(b.x)-1.4-clearance,b.z+(b.z>v.car.z?3:-3)*avoid)
       m.root.visible=true;m.root.position.set(b.x,imperia.height(b.x,z)+.035,z)
       m.root.rotation.y=-b.dir*Math.PI/2+.069
-      m.update(dt,b.speed,'idle')
+      m.update(dt,b.speed,'idle',0,(x,z)=>imperia.height(x,z)+.019)
     }
   }
 }

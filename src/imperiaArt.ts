@@ -67,8 +67,8 @@ export function waterfront(scene:T.Scene){
     quay.append(new T.CylinderGeometry(.021,.028,.108,8),0x345349,x+.13,y+1.10,z-.18)
     quay.append(new T.CylinderGeometry(.71,.71,.12,12),0x78503a,x,y+.78,z)
     for(const d of [-1,1]){
-      quay.append(new T.CylinderGeometry(.104,.105,.032,10),cream,x+d*.48,y+.86,z+.08)
-      quay.append(new T.CylinderGeometry(.059,.046,.09,9),cream,x+d*.48,y+.91,z+.08)
+      quay.append(new T.CylinderGeometry(.104,.105,.032,10),cream,x+d*.52,y+.86,z-d*.18)
+      quay.append(new T.CylinderGeometry(.059,.046,.09,9),cream,x+d*.52,y+.916,z-d*.18)
       quay.box(0x664032,.46,.08,.45,x+d,y+.45,z)
       for(const l of [-.20,.20])quay.box(0x353435,.037,.58,.032,x+d*1.22,y+.72,z+l)
       for(let slat=0;slat<4;slat++)quay.box(0x78503a,.04,.067,.44,x+d*1.22,y+.66+.093*slat,z)

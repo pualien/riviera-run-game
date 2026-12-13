@@ -1,3 +1,4 @@
+import {residents,residentHair,gait,type Resident} from './residents'
 import {scan,perturb} from './surfaces'
 import {cast,headwear,type Name} from './cast'
 import * as T from 'three'
@@ -7,7 +8,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 type Prop='case'|'board'|'handcart'|'mooring'
 type Ground=(x:number,z:number)=>number
-type Style='courier'|'walker'|'crew'|'vendor'|Name
+type Style='courier'|'walker'|'crew'|'vendor'|Name|Resident
 type Action='idle'|'carry'|'seated'|'enter'|'exit'|'handoff'|'signal'|'lift'
 const clamp=T.MathUtils.clamp
 const TAU=Math.PI*2
@@ -216,14 +217,15 @@ function deckCap(){
 
 function dye(mesh:T.SkinnedMesh,identity:Style){
   if(identity==='courier')return
-  const named=identity in cast?cast[identity as Name]:undefined
+  const local=residents[identity as Resident]
+  const named=identity in cast?cast[identity as Name]:local
   const style=named?.base??identity as 'walker'|'vendor'|'crew'
   const garment=new T.Color(named?.coat??{walker:'#2e6572',vendor:'#8c5440',crew:'#da9029'}[style])
   const cloth=new T.Color('#914522')
   const g=mesh.geometry=mesh.geometry.clone()
   const {color,position,uv}=g.attributes
   const tone={walker:[.62,.49,.42],vendor:[1.18,1.05,1],crew:[.92,.88,.84]}[style]
-  const grey=new T.Color('#888378')
+  const grey=new T.Color('#888378'),hair=new T.Color(local?.hair??0)
   const denim=style==='walker'?[.36,.63,1.18]:style==='crew'?[.17,.29,.62]:[1.18,1.17,1.21]
   for(let i=0;i<color.count;i++){
     const y=position.getY(i),r=color.getX(i)
@@ -238,7 +240,10 @@ function dye(mesh:T.SkinnedMesh,identity:Style){
         if(style==='walker')position.setY(i,y+.009*T.MathUtils.smoothstep(y,1.55,1.69))
       }
       if(region===-3){
-        if(style==='walker'){
+        if(local){
+          const k=clamp(r*17,.31,1.42)
+          color.setXYZ(i,hair.r*k,hair.g*k,hair.b*k)
+        }else if(style==='walker'){
           // Crop the swept locks to a closer cut, keeping roots on the scalp.
           position.setY(i,y-.016*T.MathUtils.smoothstep(y,1.67,1.79))
           position.setZ(i,z*.966)
@@ -267,6 +272,8 @@ function dye(mesh:T.SkinnedMesh,identity:Style){
     const shade=Math.min(1.28,r/cloth.r)
     if(style==='crew'&&(Math.abs(y-1.39)<.021||Math.abs(y-1.069)<.016)){
       color.setXYZ(i,.73*shade,.78*shade,.66*shade)
+    }else if((identity==='marine'||identity==='linen')&&y>1.13&&y<1.38&&Math.floor(y*29)%2===0){
+      color.setXYZ(i,.72*shade,.67*shade,.53*shade)
     }else color.setXYZ(i,garment.r*shade,garment.g*shade,garment.b*shade)
   }
 }
@@ -364,12 +371,17 @@ export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:
     if(style==='courier')mesh.geometry=mesh.geometry.clone()
     portrait(mesh.geometry,style)
     if(style==='Teo')receivingHand(mesh)
-    blinkTarget(mesh.geometry,style)
+    blinkTarget(mesh.geometry,residents[style as Resident]?.base??style)
     wardrobe.set(style,mesh.geometry)
   }
   mesh.updateMorphTargets()
   const eyelids=mesh.morphTargetDictionary!.Blink
   const phase=Array.from(style).reduce((a,c)=>a+c.charCodeAt(0),0)*.071
+  const local=residents[style as Resident]
+  if(local){
+    root.scale.set(local.width,local.height,local.width)
+    residentHair(part(root,'Head'),style as Resident)
+  }
   if(style==='crew')part(root,'Head').add(deckCap())
   if(style in cast){
     root.name=style
@@ -387,7 +399,7 @@ export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:
   }
   const missing=['idle','walk','run','enter','exit','seated','carry','handoff'].filter(id=>!tracks[id])
   if(missing.length)console.warn('Using procedural courier fallback for',missing)
-  let cycle=0,seconds=0,blend=0,moving=false
+  let cycle=local?phase%1:0,seconds=0,blend=0,moving=false
   const axis=new T.Vector3(1,0,0),ankle=new T.Vector3()
   const q=new T.Quaternion(),offset=new T.Vector3(),heel=new T.Vector3(),toe=new T.Vector3()
   const spine=part(root,'Spine'),neck=part(root,'Neck'),head=part(root,'Head')
@@ -434,7 +446,7 @@ export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:
     const free=action==='carry'||action==='idle'||action==='lift'||action==='signal'
     const run=clamp((speed-2.2)/1.4,0,1)
     blend=free?clamp(blend+(moving?1:-1)*dt/.16,0,1):0
-    const stride=1.41+1.08*run
+    const stride=(1.41+1.08*run)*(local?.width??1)
     if(moving&&free)cycle=(cycle+dt*speed/stride)%1
     for(const id in tracks){
       const a=tracks[id]
@@ -470,6 +482,8 @@ export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:
       const {boot,shin,thigh}=feet[i]
       const phase=(cycle+i*.5)%1
       const stance=.52-run*.20
+      if(local&&blend>0&&run<1&&action==='idle')
+        gait(cycle,i,blend*(1-run),thigh,shin,strokes[i].arm,strokes[i].elbow)
       if(missing.length&&free){
         const swing=.45*blend*Math.cos(TAU*phase)
         thigh.rotation.x=swing

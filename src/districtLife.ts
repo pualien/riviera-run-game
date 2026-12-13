@@ -1,3 +1,4 @@
+import {locals} from './residents'
 import {depots,jobStop} from './imperiaCareer'
 import * as T from 'three'
 import {imperia,person,trafficLights,type Visit} from './imperia'
@@ -9,7 +10,7 @@ import type {loadPeople} from './models'
 type Models=Awaited<ReturnType<typeof loadPeople>>
 type Path=readonly (readonly [number,number])[]
 const routes:Path[]=[portWalk,gallery,[[376,2924],[392,2917],[407,2911]],[[2840,1366],[2896,1367],[2960,1369]]]
-const styles=['walker','Lina','Teo','Nico','Emi'] as const
+
 
 function footpath(points:Path){
   const lengths=points.map(([x,z],i)=>i?Math.hypot(x-points[i-1][0],z-points[i-1][1]):0)
@@ -120,14 +121,14 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
         }
         if(imperia.blocked(a.x,a.z)||Math.hypot(v.car.x-a.x,v.car.z-a.z)<2.35)continue
         if(!walkers[i]){
-          const m=models.person(styles[i]);walkers[i]=m;scene.add(m.root)
+          const m=models.person(locals[i]);walkers[i]=m;scene.add(m.root)
         }
         const m=walkers[i]
         m.root.visible=true
         m.root.position.set(a.x,imperia.height(a.x,a.z)+.035,a.z)
         m.root.rotation.y=-a.heading
         if(startled)m.root.rotation.y=-Math.atan2(p.x-a.x,a.z-p.z)
-        m.update(dt,startled?0:a.pace,startled?'signal':'idle',.48)
+        m.update(dt,startled?0:a.pace,startled?'signal':'idle',.48,(x,z)=>imperia.height(x,z)+.025)
       }
     }
   }
