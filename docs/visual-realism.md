@@ -68,11 +68,38 @@ The hull response uses five waterline samples with damped pitch and roll. The ga
 
 Run `node tests/sea.mjs` to compare sandy beach wash, sheltered water, clear and rainy offshore turns, reduced motion and four vessels in `output/playwright/sea`. In Chrome on an M1 Pro, the Ultra stationary quay median measured 17.5 ms compared with 17.6 ms previously, with one additional texture. The stationary view excludes active bow spray. The 30 advancing offshore samples in rain measured 11.6 ms median and 13.9 ms p95 including render and readback. Sustained performance on a physical phone remains unverified.
 
+## Streaming and rollout milestone
+
+The 25 active 192 m cells exchange one outer cell per rendered frame during normal driving. A 12 m margin prevents a reversing car from repeatedly triggering the same work. Jumps that would leave a hole in the central nine load the destination immediately. The skyline keeps distant buildings visible until their real cells arrive. Fittings such as railings and drainpipes drop out beyond 180 m on desktop and 110 m on touch, measured from the nearest cell edge, with a 16 m transition margin. Structural supports remain visible.
+
+Calata Cuneo now has nine individually detailed façades. Three more houses west of the bakery and one to the east carry new combinations of ironwork, trim, laundry and shades. Check the west and east views in `node tests/arcade.mjs`.
+
+The ground budget includes 25 RGBA8 maps with mipmaps and 25 single-channel pavement light fields. The upper estimate is 75.2 MiB on desktop and 33.6 MiB on touch, down from 75.2 MiB on both. The two large façade photos now use 2560 × 1920 each, saving roughly 31 MiB when both are resident with mipmaps. These figures exclude render targets, geometry, other textures and CPU copies.
+
+The production pack shrank from 66,996,070 to 32,737,812 bytes. Run `npm run assets:streaming` with cwebp installed to regenerate the six vehicle sheets and nine architecture textures from the originals in `assets/vehicles` and `assets/architecture`. The combined WebP budget is 7 MiB. The game loads the sanctuary textures at display resolution and the Calata crop keeps its original UV coordinates.
+
+### Route check
+
+Run `node tests/streaming.mjs` against a production preview. It samples 256 frames in a scripted 512 m out-and-back camera drive in 2 m steps, then repeats twice to check warmed resources. The car is repositioned each frame to isolate scenery streaming. The test records frame intervals, WebGL 2D texture upload calls, resource bytes and Three.js resource counts in `output/playwright/streaming`. Ready time is measured from navigation through the first successful readiness check. Measurements include local server and browser variability. A single longest frame is especially sensitive to unrelated stalls.
+
+Chrome on the same Mac, fresh contexts on localhost, before and after this change. Touch uses an emulated 844 × 390 viewport at 2× with the low tier.
+
+| Tier | Ready (ms) | Resource MB | Median / p95 / max (ms) | Uploads on route incl. settling | Textures / geometries after first return |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ultra before | 1966 | 45.92 | 16.7 / 17.3 / 106.4 | 6080 | 214 / 357 |
+| Ultra after | 1693 | 28.58 | 16.7 / 18.2 / 36.3 | 6078 | 212 / 356 |
+| Touch before | 2012 | 43.44 | 16.7 / 18.5 / 277.0 | 3057 | 139 / 229 |
+| Touch after | 1431 | 26.11 | 16.7 / 18.2 / 51.5 | 3057 | 139 / 233 |
+
+The median held steady. Peak upload calls per frame fell from 48 to 46 on Ultra and 20 to 17 on touch. Desktop p95 increased by 0.9 ms. Ultra returned with 213 textures and 356 geometries on both subsequent trips. Touch returned with 145 / 240 and then 147 / 243. Those counts include content first rendered as the simulation advances. Longer runs on hardware are needed to check whether touch memory settles.
+
 ## Remaining production work
 
 | Area | Next visible result | Check |
 | --- | --- | --- |
-| Streaming and rollout | Budget texture memory, compressed assets and levels of detail before extending authored blocks across Imperia. | Replay the same drive on desktop and a physical phone, recording frame intervals, uploads, loading and memory after returning to the start. |
+| Physical phone and wider rollout | Check ground markings, distant geometry and frame pacing before expanding beyond the waterfront. | Replay on a physical Android phone with a fresh test origin. Record device and browser, frame intervals, uploads and memory over longer sessions. |
+
+For a connected test phone with Chrome debugging already forwarded to a local port, use `PHONE_CDP=http://127.0.0.1:9222 BASE_URL=http://127.0.0.1:4173 node tests/streaming.mjs` with the preview port reverse-forwarded to the phone. This uses a new tab in the phone's existing Chrome profile. Use a dedicated test origin with no saved game. Only the desktop and touch-emulation paths have been verified.
 
 ## Repeating the checks
 

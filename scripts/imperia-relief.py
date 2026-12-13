@@ -43,7 +43,7 @@ uv=np.array([[42,288,305,175],[237,367,501,240],[251,375,517,248],[237,487,509,3
 marks,error=stereo(uv[:,:2],uv[:,2:])
 print('Fit',np.median(abs(fit.fun)),fit.x[14:],'triangulated',marks.round(2),error.round(2))
 def features(uid):
-    image=cv.imread(str(assets/(uid+'.jpg')),cv.IMREAD_REDUCED_GRAYSCALE_2)
+    image=cv.imread(str(Path('assets/architecture')/(uid+'.jpg')),cv.IMREAD_REDUCED_GRAYSCALE_2)
     keys,desc=cv.SIFT_create(nfeatures=6500).detectAndCompute(image,None)
     return np.array([k.pt for k in keys])*660/max(image.shape),desc
 u,d=features('santuario-east')

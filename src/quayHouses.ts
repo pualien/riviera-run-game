@@ -4,11 +4,15 @@ import {batch} from './bikes'
 // Interpret the adjoining painted houses in the Papalini and Frisina
 // reference photos. Bay numbers run west to east, starting at zero.
 export const houses=new Map([
+  [7,{paint:0xe4c181,trim:0xf9eac9,iron:0x36413e,shutter:0x304c47,terrace:1,line:3}],
+  [8,{paint:0xe2a273,trim:0xffe6bb,iron:0x403631,shutter:0x46534a,terrace:-1,line:-1}],
+  [9,{paint:0xf1d4a3,trim:0xfff0d7,iron:0x293d39,shutter:0x244439,terrace:0,line:1}],
   [10,{paint:0xeac88e,trim:0xffe6bc,iron:0x394845,shutter:0x21443d,terrace:0,line:2}],
   [11,{paint:0xd98b82,trim:0xf9e1c4,iron:0x283532,shutter:0x23463a,terrace:1,line:0}],
   [12,{paint:0xf6e5bb,trim:0xfff0d7,iron:0x314547,shutter:0x305956,terrace:-1,line:-1}],
   [13,{paint:0xe8b482,trim:0xffecd3,iron:0x432f2d,shutter:0x424635,terrace:0,line:3}],
-  [14,{paint:0xc88165,trim:0xeec59f,iron:0x303636,shutter:0x2d4d46,terrace:2,line:-1}]
+  [14,{paint:0xc88165,trim:0xeec59f,iron:0x303636,shutter:0x2d4d46,terrace:2,line:-1}],
+  [15,{paint:0xf3ddad,trim:0xfff3db,iron:0x403934,shutter:0x435857,terrace:1,line:-1}]
 ])
 type House=NonNullable<ReturnType<typeof houses.get>>
 type Trim=(color:number,x:number,y:number,z:number,w:number,h:number,d:number,tilt?:number)=>void
@@ -52,8 +56,8 @@ export function fittings(parent:T.Group,frame:T.Matrix4,house:House,width:number
     p.box(0x595449,.11,.14,.22,a.x,a.y,1.23)
   }
   if(house.line<0){
-    // Sloping striped shades on the two façades without drying racks.
-    const count=id===12?1:3,span=width/count
+    // Sloping striped shades on façades without drying racks.
+    const count=Math.max(1,Math.round(width/3.5)),span=width/count
     for(let i=0;i<count;i++){
       const x=span*(i+.5),y=6.98
       for(let j=-5;j<=5;j++){

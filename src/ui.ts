@@ -391,7 +391,7 @@ export class UI {
     }
     if(key==='fleet'){
       const cards=categories.map(category=>{
-        const url=new URL(`../assets/vehicles/${category.toLowerCase()}.png`,import.meta.url)
+        const url=new URL(`../assets/vehicles/${category.toLowerCase()}.webp`,import.meta.url)
         return '<h3>'+category+'</h3><div class="fleet">'+fleet.filter(f=>f.category===category).map(f=>
           `<button data-action="im-ride-${f.id}" aria-pressed="${v.vehicle===f.id}">
             <span><img loading="lazy" src="${url}" alt="" style="transform:translate(${-50*(f.slot%2)}%,${f.slot<2?0:-50}%)"></span>${f.name}${c.owned.includes(f.id)?' · Owned':f.category==='Cars'?' · Loan':' '}</button>`

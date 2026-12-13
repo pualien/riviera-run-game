@@ -23,6 +23,7 @@ try{
   await press('interact');await step(3)
   for(const [name,x,z,heading,dusk] of [
     ['oven',2616,1369.1,0,false],['tables',2626,1369,-.15,true],
+    ['west',2587,1385,0,false],['east',2658,1381,0,false],
     ['arcades',2628,1371,-1.06,false],['houses',2623,1386,0,false]
   ]){
     await page.evaluate(({x,z,heading,dusk})=>{

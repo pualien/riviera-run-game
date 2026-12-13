@@ -192,12 +192,18 @@ export function skyline(scene:T.Scene){
   const groups=Array.from(blocks.values(),rows=>{
     const mesh=new T.InstancedMesh(box,stone,rows.length)
     scene.add(mesh)
-    return {mesh,rows,x:rows[0].matrix.elements[12],z:rows[0].matrix.elements[14]}
+    return {mesh,rows,cells:new Set(rows.map(r=>r.cell)),dirty:true,x:rows[0].matrix.elements[12],z:rows[0].matrix.elements[14]}
   })
+  let previous=new Set<number>()
   return (x:number,z:number,loaded:Set<number>)=>{
-    for(const {mesh,rows,x:cx,z:cz} of groups){
+    const changed=[...[...previous].filter(k=>!loaded.has(k)),...[...loaded].filter(k=>!previous.has(k))]
+    previous=new Set(loaded)
+    for(const group of groups){
+      const {mesh,rows,x:cx,z:cz}=group
+      group.dirty ||= changed.some(k=>group.cells.has(k))
       mesh.visible=Math.hypot(x-cx,z-cz)<3100
-      if(!mesh.visible)continue
+      if(!mesh.visible||!group.dirty)continue
+      group.dirty=false
       let n=0
       for(const row of rows)if(!loaded.has(row.cell)){
         mesh.setMatrixAt(n,row.matrix);mesh.setColorAt(n++,row.tint)

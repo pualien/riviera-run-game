@@ -25,7 +25,7 @@ Architectural photographs and texture mapping
 Oneglia-calata Cuneo.jpg by Davide Papalini, 2010
 https://commons.wikimedia.org/wiki/File:Oneglia-calata_Cuneo.jpg
 CC BY-SA 3.0 Unported https://creativecommons.org/licenses/by-sa/3.0/
-The original is bundled as materials/oneglia.jpg. The facade texture
+Resized as materials/oneglia.webp. The facade texture
 adaptations (perspective mapping, panel selection, repetition and lighting)
 are also available under CC BY-SA 3.0.
 
@@ -37,7 +37,7 @@ details are projected onto the game model with perspective correction.
 Oneglia-piazza Dante Alighieri.jpg by Davide Papalini
 https://commons.wikimedia.org/wiki/File:Oneglia-piazza_Dante_Alighieri.jpg
 CC BY-SA 3.0 Unported https://creativecommons.org/licenses/by-sa/3.0/
-The original is bundled as materials/dante.jpg. The facade texture
+Resized as materials/dante.webp. The facade texture
 adaptations (perspective mapping, panel selection, repetition and lighting)
 are also available under CC BY-SA 3.0.
 
@@ -56,7 +56,7 @@ These material samples represent surface types and are not imagery of Imperia.
 
 Calata Cuneo, porto di Oneglia, Imperia.jpg by Tony Frisina, public domain
 https://commons.wikimedia.org/wiki/File:Calata_Cuneo,_porto_di_Oneglia,_Imperia.jpg
-Original at materials/calata.jpg. Two upper storeys supply balcony panels.
+Cropped as materials/calata.webp. Two upper storeys supply balcony panels.
 
 Additional Poly Haven materials under CC0 1.0
 https://polyhaven.com/a/cobblestone_floor_05 (setts.jpg and setts-normal.jpg)
@@ -126,7 +126,7 @@ https://creativecommons.org/licenses/by-sa/3.0/
 https://commons.wikimedia.org/wiki/File:Montegrazie_(Imperia)-santuario_esterni8.jpg
 https://commons.wikimedia.org/wiki/File:Montegrazie_(Imperia)-santuario_esterni9.jpg
 https://commons.wikimedia.org/wiki/File:Montegrazie_(Imperia)-santuario_esterni2.jpg
-Originals in materials/santuario-east.jpg, santuario-west.jpg and campanile.jpg.
+Resized as materials/santuario-east.webp, santuario-west.webp and campanile.webp.
 Adaptations include perspective mapping, stereo depth estimation, sampled masonry
 and repeated bell tower faces. Adapted sanctuary surfaces and measurements
 are shared under CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
@@ -146,8 +146,8 @@ https://creativecommons.org/licenses/by-sa/3.0/
 https://commons.wikimedia.org/wiki/File:Montegrazie_(Imperia)-santuario_esterni1.jpg
 https://commons.wikimedia.org/wiki/File:Montegrazie_(Imperia)-santuario_esterni3.jpg
 https://commons.wikimedia.org/wiki/File:Montegrazie_(Imperia)-santuario_esterni7.jpg
-Originals in materials/santuario-road.jpg, santuario-chapel.jpg and
-santuario-apse.jpg. Chapel and apse adaptations are CC BY-SA 4.0.
+Resized as materials/santuario-road.webp, santuario-chapel.webp and
+santuario-apse.webp. Chapel and apse adaptations are CC BY-SA 4.0.
 
 Mapillary contributors, CC BY-SA 4.0
 https://creativecommons.org/licenses/by-sa/4.0/

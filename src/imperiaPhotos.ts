@@ -6,23 +6,12 @@ const sources=new Map<string,T.Texture>()
 export async function preparePhotos(){
   await Promise.all(['torrazza','civezza','cavassi','santuario-chapel','santuario-apse','santuario-road','santuario-east','santuario-west','campanile','moltedo','oneglia','maurizio','dante','oneglia-port','hills','beach','coppi','shutter','colombo','calata','setts','setts-normal','enamel','rubber'].map(async name=>{
     if(sources.has(name))return
-    const map:T.Texture<HTMLImageElement|HTMLCanvasElement>=await new T.TextureLoader().loadAsync('./materials/'+name+'.jpg')
-    if(name.startsWith('santuario-')||name==='campanile'){
-      const canvas=document.createElement('canvas')
-      const scale=1280/Math.max(map.image.width,map.image.height)
-      canvas.width=map.image.width*scale;canvas.height=map.image.height*scale
-      canvas.getContext('2d')!.drawImage(map.image,0,0,canvas.width,canvas.height)
-      map.image=canvas
-    }
+    const webp=name.startsWith('santuario-')||['campanile','oneglia','dante','calata'].includes(name)
+    const map=await new T.TextureLoader().loadAsync('./materials/'+name+(webp?'.webp':'.jpg'))
     if(name==='calata'){
-      // Upload only the two sampled floors. Keep control points in the
-      // reference frame used by the other photos.
-      const canvas=document.createElement('canvas')
-      canvas.width=680;canvas.height=1080
-      canvas.getContext('2d')!.drawImage(map.image,1180,660,680,1080,0,0,680,1080)
-      map.repeat.set(map.image.width/680,map.image.height/1080)
-      map.offset.set(-1180/680,-(map.image.height-1740)/1080)
-      map.image=canvas
+      // Map the original 3648 × 2736 frame into the offline two-floor crop.
+      map.repeat.set(3648/680,2736/1080)
+      map.offset.set(-1180/680,-(2736-1740)/1080)
     }
     sources.set(name,map)
   }))

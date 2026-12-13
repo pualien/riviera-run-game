@@ -1,3 +1,4 @@
+import {districtWindow,groundPixels} from './streaming'
 import {windClock} from './seaState'
 import {daylight} from './daylight'
 import {shopEdge} from './quayShops'
@@ -245,9 +246,10 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     const group=new T.Group()
     districtArt(group,key)
     const cell:DetailCell={faces:[],stones:[]}
-    const texture=paint(768,768,g=>{
-      g.fillStyle='#8c9969';g.fillRect(0,0,768,768)
-      g.scale(4,4);g.translate(-x,-z)
+    const pixels=groundPixels(small)
+    const texture=paint(pixels,pixels,g=>{
+      g.fillStyle='#8c9969';g.fillRect(0,0,pixels,pixels)
+      g.scale(pixels/size,pixels/size);g.translate(-x,-z)
       outline(g,imperia.sea);g.fillStyle='#0048ec';g.fill()
       if(!tile)return
       // Pavement under the dense blocks leaves green terraces between villages.
@@ -290,15 +292,17 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       for(let n=0;n<12;n++)trimColors.push(.47,.36,.25)
     }
     const details:{m:T.Matrix4,tint:number}[]=[]
-    function fixture(x:number,y:number,z:number,yaw:number,w:number,h:number,d:number,tint:number){
+    const structure:typeof details=[]
+    const put=(target:typeof details)=>(x:number,y:number,z:number,yaw:number,w:number,h:number,d:number,tint:number)=>{
       const m=new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(w,h,d)).setPosition(x,y,z)
-      details.push({m,tint})
+      target.push({m,tint})
     }
+    const fixture=put(details)
     const rivassa:number[]=[],rivassaUV:number[]=[]
     const storefront:number[]=[],frontUV:number[]=[]
     const walls:number[]=[],tints:number[]=[],uv:number[]=[],top:number[]=[],tiles:number[]=[]
     const shutters:number[]=[],shutterUV:number[]=[],glazing:number[]=[]
-    const geometry={panes:glazing,solid:trim,colors:trimColors,shutters,uv:shutterUV,put:fixture}
+    const geometry={panes:glazing,solid:trim,colors:trimColors,shutters,uv:shutterUV,put:put(structure)}
     for(const [estimate,index,path,tag] of tile?.buildings??[]){
       const yellowHouse=path[0]===-211&&path[1]===3290.8
       const h=yellowHouse?colomboHeight:estimate
@@ -447,11 +451,15 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       const mesh=new T.Mesh(geo,mat)
       mesh.castShadow=mesh.receiveShadow=true;group.add(mesh)
     }
-    if(details.length){
-      const fittings=new T.InstancedMesh(fixtureBox,fixtureFinish,details.length)
-      details.forEach(({m,tint},i)=>{fittings.setMatrixAt(i,m);fittings.setColorAt(i,new T.Color(tint))})
-      fittings.castShadow=fittings.receiveShadow=true
-      group.add(fittings)
+    let fittings:T.InstancedMesh|undefined
+    const permanent=structure.length,total=permanent+details.length
+    if(total){
+      const mesh=new T.InstancedMesh(fixtureBox,fixtureFinish,total)
+      structure.concat(details).forEach(({m,tint},i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(tint))})
+      mesh.castShadow=mesh.receiveShadow=true
+      group.add(mesh)
+      mesh.computeBoundingSphere()
+      fittings=mesh
     }
     batch(rivassa,[],moltedo,rivassaUV)
     batch(glazing,[],panes)
@@ -553,7 +561,13 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     // The garden axis and pond replace satellite scatter in front of Villa Bianca.
     plant(group,vergeTrees.filter(([x,,z])=>x<2776||x>2804||z<625||z>669))
     scene.add(group)
-    return {...cell,group,dispose(){
+    return {...cell,group,detail(px:number,pz:number){
+      if(!fittings)return
+      const dx=Math.max(x-px,px-x-size,0),dz=Math.max(z-pz,pz-z-size,0)
+      const range=(small?110:180)+(fittings.count===total?16:0)
+      fittings.count=dx*dx+dz*dz<range*range?total:permanent
+      fittings.visible=fittings.count>0
+    },dispose(){
       scene.remove(group)
       group.children.forEach(o=>{if(o instanceof T.InstancedMesh)o.dispose();else if(o instanceof T.Mesh){o.geometry.dispose();if(o.userData.ownMaterial)o.material.dispose()}})
       texture.dispose();pools.dispose();base.material.dispose()
@@ -563,27 +577,20 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   let promenade:ReturnType<typeof calata>|undefined
   let lastCar:Visit['car']|undefined
   let wide=0,framing=false
-  let previous='',armLength=0,yaw=0,tilt=0,idle=0,lastDrive=false
-  function load(v:Visit){
-    const p=person(v),a=Math.floor(p.x/size),b=Math.floor(p.z/size)
-    const id=a+','+b
-    if(id===previous)return
-    previous=id
-    const keep=new Set<number>()
-    for(let i=a-2;i<=a+2;i++)for(let j=b-2;j<=b+2;j++)keep.add(i*1000+j)
-    district(p.x,p.z,keep)
-    for(const [k,t] of chunks)if(!keep.has(k)){t.dispose();chunks.delete(k)}
-    for(let i=a-2;i<=a+2;i++)for(let j=b-2;j<=b+2;j++){
-      const k=i*1000+j
-      if(!chunks.has(k))chunks.set(k,chunk(i,j))
-    }
+  let armLength=0,yaw=0,tilt=0,idle=0,lastDrive=false
+  const stream=districtWindow(size)
+  function evict(key:number){
+    chunks.get(key)!.dispose()
+    chunks.delete(key)
   }
+  function build(key:number,i:number,j:number){chunks.set(key,chunk(i,j))}
   const aim=new T.Vector3(),arm=new T.Vector3()
   function view(s:State,dt:number,look:{x:number,y:number,center:boolean},low:boolean,reset:boolean,ultra:boolean,showers=false,reduced=false,night=0,cycle=false){
     const v=s.imperia!,p=person(v),c=v.car
     const intensity=showers?showerStrength(v.tick/60):0
     windForce.value=seaWind(v.tick,intensity)
-    load(v)
+    if(stream.update(p.x,p.z,evict,build))district(p.x,p.z,stream.resident)
+    for(const cell of chunks.values())cell.detail(p.x,p.z)
     const light=daylight(v.tick/60,s.dusk,cycle)
     warmth=light.amber
     bounce.update(ultra,height(p.x,p.z),light.east)
@@ -777,5 +784,5 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     story.dispose();rain.dispose();bounce.dispose();car.body.add(driver.root);car.root.add(roadShadow)
     footprint.dispose();roadShadow.geometry.dispose();roadShadow.material.dispose()
     ride?.dispose();mirrors?.dispose();reflections.dispose()
-  },reset(){previous='';lastDrive=!lastDrive}}
+  },reset(){lastDrive=!lastDrive}}
 }
