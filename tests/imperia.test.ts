@@ -1,3 +1,4 @@
+import "fake-indexeddb/auto"
 import {advanceService,blocks,cafes,lap,promenade,serviceDistance,servicePose} from '../src/calata'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -78,4 +79,23 @@ test('Beach layouts stay within the coast and keep the mapped road clear',()=>{
     const landing=city.street(s,true)
     assert.ok(city.clearRoad(landing.x,landing.z,landing.heading),s.name)
   }
+})
+
+test('Legacy profiles retain Imperia position, route and account history after district removal',async t=>{
+  const {Journal}=await import('../src/save')
+  const {freshState}=await import('../src/sim')
+  const db=new Journal(3)
+  t.after(()=>db.close())
+  await db.restore()
+  const state=freshState()
+  Object.assign(state,{city:{active:true},imperia:{...visit(),active:false,returnCity:true,goal:sights[3]}})
+  state.imperia!.car.x=910
+  state.life.entries.push({id:'legacy-fare',kind:'alba',amount:45})
+  assert.ok(await db.commit(db.capture(state)))
+  const saved=(await db.restore())!
+  assert.ok(!('city' in saved))
+  assert.ok(!('returnCity' in saved.imperia!))
+  assert.equal(saved.imperia!.car.x,910)
+  assert.deepEqual(saved.imperia!.goal,sights[3])
+  assert.equal(db.profile.balance,45)
 })

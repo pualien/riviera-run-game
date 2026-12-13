@@ -2,7 +2,7 @@ import type {State} from './types'
 import {distance} from './motion'
 
 // Fixed senders are the same people placed in the harbor scene. Recipients
-// walk their normal circuits in Porto Alba, even while a letter is in transit.
+// walk their normal circuits, even while a letter is in transit.
 export const letters=[
   {x:-8.01,z:112.48,from:'Pia',to:'Dina',walker:0,place:'Bakery at the fork',
     note:'I saved the first loaf for your shift.',reply:'She still bakes before dawn for me.',thanks:'Dina sent the bread tin back.'},
@@ -33,17 +33,5 @@ export function speak(s:State){
   const held=pendingLetter(s)
   if(held>=0)return held===i?a.from+' · '+a.note:'Deliver the letter to '+letters[held].to+' first.'
   s.life.entries.push({id:'mail/send/'+i,kind:'mail',amount:0})
-  if(s.city)s.city.mail=i
-  return a.to+' in Porto Alba · '+a.note
-}
-export function giveLetter(s:State){
-  const i=pendingLetter(s),a=letters[i],c=s.city
-  if(!a||!c?.active||c.mail!==i||c.driving>=0||c.job||c.wanted||c.fight||c.shuttle)return ''
-  const person=c.street.people[a.walker]
-  if(person.panic>0||distance(c.foot,person)>=2.25)return ''
-  s.life.entries.push({id:'mail/read/'+i,kind:'mail',amount:35})
-  delete c.mail
-  if(!c.visits.includes(a.walker))c.visits.push(a.walker)
-  c.rep++
-  return a.to+' · '+a.reply+' +35 credits'
+  return a.to+' · '+a.note
 }

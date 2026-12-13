@@ -1,4 +1,4 @@
-export const stations=['Off','Quay FM','Alba Nights']
+export const stations=['Off','Quay FM','Imperia Nights']
 export class Radio{
   private source?:AudioBufferSourceNode
   private worker?:Worker

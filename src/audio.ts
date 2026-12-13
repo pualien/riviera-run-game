@@ -109,16 +109,15 @@ export class Sound {
   }
   update(s:State,volume:number,yaw:number,voices:boolean,caption:Caption,station=0,music=.5){
     const c=this.ctx,t=c?.currentTime??0
-    const city=s.city?.active?s.city:undefined
     const visit=s.imperia?.active?s.imperia:undefined
-    const driving=visit?visit.driving:city?city.driving>=0:s.seated
-    const p=visit?person(visit):city?city.cars[city.driving]??city.foot:s.seated?s.van:s.foot
+    const driving=visit?visit.driving:s.seated
+    const p=visit?person(visit):s.seated?s.van:s.foot
     const v=driving?Math.abs(p.speed):0
     if(c)this.master.gain.setTargetAtTime(volume,t,.04)
     if(!volume||!voices)this.quiet()
-    const inside=!visit&&!city&&insideShop(s)
+    const inside=!visit&&insideShop(s)
     const stall=spatial(p,yaw,bakery,inside)
-    if(!visit&&!city&&s.phase!=='results'&&stall.d<11&&marketOpen(s)&&!rain(s)&&s.worldTick>=this.nextCall&&caption('Forno · '+call)){
+    if(!visit&&s.phase!=='results'&&stall.d<11&&marketOpen(s)&&!rain(s)&&s.worldTick>=this.nextCall&&caption('Forno · '+call)){
       this.nextCall=s.worldTick+60*45
       if(voices)this.speak(call,volume*stall.volume)
       if(c)this.grit(.16*stall.volume,1420,.19,stall.pan)
@@ -127,14 +126,6 @@ export class Sound {
     for(let i=0;i<2;i++){
       const sound=this.scooters[i]
       if(visit){sound?.gain.gain.setTargetAtTime(0,t,.05);continue}
-      if(city&&sound){
-        const u=city.units[i]
-        const pos=spatial(p,yaw,u)
-        sound.gain.gain.setTargetAtTime(city.wanted>i?pos.volume*.023:0,t,.08)
-        sound.osc.frequency.setTargetAtTime(460+135*Math.sin(t*5+i),t,.045)
-        sound.pan.pan.setTargetAtTime(pos.pan,t,.04)
-        continue
-      }
       const bike=s.actors.find(a=>isBike(a)&&a.id===(i?'07':'06'))
       if(!bike){sound?.gain.gain.setTargetAtTime(0,t,.05);continue}
       const pos=spatial(p,yaw,bike,inside)
@@ -148,15 +139,15 @@ export class Sound {
       }
     }
     if(!c)return
-    const listening=driving||city?.shuttle||!city&&s.shore.ride
+    const listening=driving||!visit&&s.shore.ride
     this.radio.tune(c,this.master,station,listening?music*((t<this.duck||this.talking) ? .12 : .42):0)
     this.motor.frequency.setTargetAtTime(43+(v*7)%58+Math.min(v,11)*3,t,.08)
     this.engine.gain.setTargetAtTime(driving?.071+v*.003:0,t,.08)
     this.road.gain.setTargetAtTime(v*.011+rain(s)*(inside?.032:.173),t,.075)
-    const market=visit?false:city?p.x<0&&p.z<0:nearest(p.x,p.z).road==='market'
+    const market=visit?false:nearest(p.x,p.z).road==='market'
     this.wind.gain.setTargetAtTime((market?.036:.13+.033*Math.sin(t*1.35))*(t<this.duck?.63:1),t,.18)
-    const dt=Math.max(0,Math.min(.1,((city?.tick??s.worldTick)-this.lastTick)/60))
-    this.lastTick=city?.tick??s.worldTick
+    const dt=Math.max(0,Math.min(.1,((visit?.tick??s.worldTick)-this.lastTick)/60))
+    this.lastTick=visit?.tick??s.worldTick
     if(!driving&&p.speed>.1){
       this.stride+=p.speed*dt/(p.speed>2.6?1.245:.705)
       if(this.stride>=1){

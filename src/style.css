@@ -315,33 +315,33 @@ html,body { margin:0; width:100%; height:100%; }
 }
 
 /* The map doubles as the activity menu, above the touch steering area. */
-#app #alba-map {
+#app #im-map {
   position:absolute; left:var(--l); bottom:var(--b); background:none; padding:0;
   display:flex; flex-direction:column; gap:0; border:0; border-radius:50%;
 }
-#alba-map canvas { width:148px; height:148px; filter:drop-shadow(0 3px 4px #071e2b65); }
-#alba-map span {
+#im-map canvas { width:148px; height:148px; filter:drop-shadow(0 3px 4px #071e2b65); }
+#im-map span {
   display:flex; align-items:center; gap:6px; border-radius:7px; color:var(--paper);
   background:var(--sign); margin-top:-9px; z-index:1; padding:5px 10px; font-size:.86em;
 }
-#app.alba #detail { color:var(--amber); font-weight:650; }
-#app.touch #alba-map { top:calc(var(--t) + 108px); bottom:auto; }
-#app.touch #alba-map canvas { width:112px; height:112px; }
-#app.alba #action { max-width:calc(100vw - 175px); }
+#app.imperia #detail { color:var(--amber); font-weight:650; }
+#app.touch #im-map { top:calc(var(--t) + 108px); bottom:auto; }
+#app.touch #im-map canvas { width:112px; height:112px; }
+#app.imperia #action { max-width:calc(100vw - 175px); }
 @media(max-height:590px) {
-  #app.touch #alba-map { top:var(--t); left:auto; right:calc(var(--r) + 57px); }
-  #app.touch #alba-map canvas { width:85px; height:85px; }
-  #app.touch #alba-map span { font-size:.72em; }
-  #app.touch.alba #mission { max-width:calc(100vw - 200px); }
-  #app.touch.alba #direction { font-size:.82em; }
+  #app.touch #im-map { top:var(--t); left:auto; right:calc(var(--r) + 57px); }
+  #app.touch #im-map canvas { width:85px; height:85px; }
+  #app.touch #im-map span { font-size:.72em; }
+  #app.touch.imperia #mission { max-width:calc(100vw - 200px); }
+  #app.touch.imperia #direction { font-size:.82em; }
 }
 @media(max-height:400px) {
   #app .launch button { min-height:48px; font-size:.96em; }
   #app .launch h1 { width:min(216px,36vw); }
 }
 @media(max-width:600px) {
-  #app:not(.touch) #alba-map { bottom:auto; top:calc(var(--t) + 115px); }
-  #app #alba-map canvas { width:104px; height:104px; }
+  #app:not(.touch) #im-map { bottom:auto; top:calc(var(--t) + 115px); }
+  #app #im-map canvas { width:104px; height:104px; }
 }
 
 #app .coast-chart {
@@ -362,7 +362,7 @@ html,body { margin:0; width:100%; height:100%; }
 #app .coast-chart + p { margin-top:12px; }
 @media(max-height:590px) {
   #app.touch.harbor-route #top { padding-right:98px; }
-  #app.touch.harbor-route #alba-map { right:var(--r); }
+  #app.touch.harbor-route #im-map { right:var(--r); }
 }
 .quick-play { display:grid; grid-template-columns:1.35fr 1fr; gap:10px; margin-top:12px; }
 .quick-play .primary { grid-column:1/-1; }
@@ -389,7 +389,7 @@ html,body { margin:0; width:100%; height:100%; }
 #app input[type=search]::placeholder { color:var(--muted); }
 .imp-credit { font-size:.86em; color:var(--muted); }
 .imp-credit a { color:inherit; }
-#app.alba #task { max-width:min(100%,400px); }
-#app.alba #task span { min-width:0; }
-#app.alba #objective,#app.alba #detail { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-#app.alba #objective { display:block; }
+#app.imperia #task { max-width:min(100%,400px); }
+#app.imperia #task span { min-width:0; }
+#app.imperia #objective,#app.imperia #detail { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+#app.imperia #objective { display:block; }

@@ -1,12 +1,12 @@
 # Imperia free roam
 
-Choose **Imperia** on the title screen or in the pause menu. The visit starts beside the marina. Press **M** or tap **Map** to search streets and villages. Drag to pan, tap a road, or choose a destination. **Route here** draws a line to the nearest suitable road. **Travel here** moves you and the Lampo there. Distances are straight-line estimates.
+Choose **Explore Imperia** to start at Borgo Marina. Imperia is the only playable map. Press **M** or tap **Map** to search streets, [landmarks](imperia-landmarks.md) and villages. Drag to pan, tap a road, or choose a destination. **Route here** draws a line to the nearest suitable road. **Travel here** moves you and the Lampo there. Distances are straight-line estimates.
 
-Drive with WASD, brake with Space and stop to exit with E. Touch controls also work. Use **Pause → Back to road** if stuck. Pause to save, then use Continue on the same origin. Returning to the previous district resumes its clock.
+Drive with WASD, brake with Space and stop to exit with E. Touch controls also work. Use **Pause → Back to road** if stuck. Pause to save, then use Continue on the same origin. Existing profiles resume their saved Imperia visit when available.
 
 ## Lighting and landscape
 
-Open **Pause → Settings → Imperia** to switch on **Wet streets** or **Dusk**. The lighting settings are shared with the harbor. Try Calata Cuneo looking west for long shadows, illuminated shops and wet paving. The sun angles are artistic, with no live weather or astronomical time calculation.
+Open **Pause → Settings → Imperia** to switch on **Wet streets** or **Dusk**. Try Calata Cuneo looking west for long shadows, illuminated shops and wet paving. The sun angles are artistic, with no live weather or astronomical time calculation.
 
 On supported desktop GPUs the car samples a local environment capture when parked. Wet-road and sea reflections use visible screen data and can fade near the edge. Touch devices use lighter reflections, and dynamic resolution can disable some effects under load.
 

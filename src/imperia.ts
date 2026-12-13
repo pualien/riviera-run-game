@@ -10,7 +10,7 @@ import type {Input} from './types'
 export type XY={x:number,z:number}
 export type Stop=XY&{name:string}
 type Body=XY&{speed:number,heading:number}
-export type Visit={delivery?:number,deliverySpeed?:number,active:boolean,tick:number,car:Body,foot:Body,driving:boolean,travel:number,steer:number,goal?:Stop,returnCity:boolean}
+export type Visit={delivery?:number,deliverySpeed?:number,active:boolean,tick:number,car:Body,foot:Body,driving:boolean,travel:number,steer:number,goal?:Stop}
 type Street=[number,number,string,number,number[]]
 type Building=[number,number,number[],string]
 type Land=[string,number[]]
@@ -21,15 +21,21 @@ export const tileKey=(x:number,z:number)=>Math.floor(x/size)*1000+Math.floor(z/s
 export const person=(v:Visit)=>v.driving?v.car:v.foot
 const start={x:805,z:2597.4,heading:Math.PI/2,speed:0}
 export function visit():Visit{
-  return {active:true,tick:0,car:{...start},foot:{...start},driving:true,travel:0,steer:0,returnCity:false}
+  return {active:true,tick:0,car:{...start},foot:{...start},driving:true,travel:0,steer:0}
 }
 export const sights:Stop[]=[
   {name:'Borgo Marina',x:805,z:2597.4},{name:'Oneglia · Calata Cuneo',x:2640,z:1374},
   {name:'Duomo di San Maurizio',x:390,z:2730},{name:'Piazza Dante',x:2358,z:1139},
-  {name:'Villa Grock',x:2760,z:661},{name:'Borgo Parasio',x:420,z:2890},
+  {name:'Villa Grock',x:2782,z:612},{name:'Borgo Parasio',x:420,z:2890},
   {name:'Borgo Prino',x:-547,z:3320},{name:'Borgo Foce',x:176,z:3058},
   {name:'Montegrazie',x:-2084,z:-2014},{name:'Moltedo',x:-3270,z:-2138},
-  {name:'Poggi',x:-2202,z:3150},{name:'Torrazza',x:-3452,z:1306}
+  {name:'Poggi',x:-2202,z:3150},{name:'Torrazza',x:-3452,z:1306},
+  {name:'Teatro Cavour',x:361,z:2638},
+  {name:'Museo Navale e Planetario',x:754,z:2268},
+  {name:'MACI · Villa Faravelli',x:1274,z:1745},
+  {name:"Museo dell’Olivo Carlo Carli",x:2252,z:749},
+  {name:'Collegiata di San Giovanni Battista',x:2653,z:1269},
+  {name:'Convento di Santa Chiara',x:356,z:2978}
 ]
 export function inside(path:number[],x:number,z:number){
   let yes=false

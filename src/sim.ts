@@ -1,7 +1,6 @@
 import {visitAction,move,travel,person} from './imperia'
 import {mailPrompt,speak} from './letters'
 import {harborGoal,landmarks} from './navigation'
-import {cityAction,stepCity,recoverCity} from './alba'
 import {freshShore,restoreShore,recoverShore,shoreStep,shoreAction,shoreHint,requestStop,boardShuttle,boardLaunch,climbLadder,practice,shore} from './shore'
 import {programAction,helpPorter} from './programs'
 import {freshLife,recordReel,localOffer,tickWeather,free,contractAction,has} from './life'
@@ -20,7 +19,7 @@ export const idleInput: Input = {steer:0, forward:0, brake:0, run:false, hard:fa
 export function freshState(previous?: State): State {
   return {
     imperia:previous?.imperia?{...previous.imperia,active:false}:undefined,
-    city:previous?.city?{...previous.city,active:false}:undefined,shore:freshShore(previous?.shore),life:freshLife(previous?.life),id: crypto.randomUUID(), phase:'outbound', tick:0, deadline:7200, started:false,
+    shore:freshShore(previous?.shore),life:freshLife(previous?.life),id: crypto.randomUUID(), phase:'outbound', tick:0, deadline:7200, started:false,
     worldTick:previous?.worldTick ?? 0, departure:false, departAt:0, gates:[], seated:false, cargo:'hand',
     programs:previous?.programs?.delivered?{...previous.programs}:undefined,
     foot:pose(0,211), van:{
@@ -86,7 +85,7 @@ export class Simulation {
   resumeCityInput(){
     // Controls clears held keys on every panel change. A fresh E can land
     // before the first idle tick after closing Dispatch.
-    if(this.state.city?.active||this.state.imperia?.active)this.pressed=false
+    if(this.state.imperia?.active)this.pressed=false
   }
 
   explore() {
@@ -140,7 +139,6 @@ export class Simulation {
       travel(this.state.imperia,person(this.state.imperia))
       this.recoverHeld=true;return true
     }
-    if(this.state.city?.active){this.notice=recoverCity(this.state.city);this.recoverHeld=true;return true}
     if (this.transition || busyRide(this.state) || this.state.phase === 'results') return false
     if(this.state.life.trial){this.garage('end');return true}
     if(recoverShore(this.state)){this.notice='Back on dry ground';this.recoverHeld=true;return true}
@@ -183,7 +181,6 @@ export class Simulation {
 
   action() {
     if(this.state.imperia?.active)return visitAction(this.state.imperia)
-    if(this.state.city?.active)return cityAction(this.state.city)
     const {foot, seated, cargo, phase} = this.state
     if (this.transition || phase === 'results') return ''
     if(this.state.life.trial)return 'End trial'
@@ -211,7 +208,7 @@ export class Simulation {
   }
 
   hint() {
-    if(this.state.city?.active||this.state.imperia?.active)return ''
+    if(this.state.imperia?.active)return ''
     const {seated, van, foot} = this.state
     if (this.transition || this.state.phase === 'results') return ''
     const tip=shoreHint(this.state)
@@ -229,7 +226,7 @@ export class Simulation {
   }
 
   guidance() {
-    if(this.state.city?.active||this.state.imperia?.active)return ''
+    if(this.state.imperia?.active)return ''
     const s = this.state
     if (s.phase !== 'outbound') return ''
     const p = s.seated ? s.van : s.foot
@@ -356,17 +353,6 @@ export class Simulation {
       if(msg||this.recoverHeld){this.notice=msg||'Back on the road';this.recoverHeld=false;events.push('shore','save')}
       if(v.driving!==driving)events.push(v.driving?'entered':'exited','save')
       if(v.tick%900===0)events.push('save')
-      return events
-    }
-    if(s.city?.active){
-      const c=s.city,driving=c.driving,previous=c.job?.stage,health=c.health
-      const msg=stepCity(s,i,press)
-      if(msg==='menu')events.push('city')
-      else if(msg){this.notice=msg;events.push('shore')}
-      if(c.impact===c.tick)events.push('impact')
-      if(driving!==c.driving)events.push(c.driving<0?'exited':'entered')
-      if(this.recoverHeld){events.push('recovered');this.recoverHeld=false}
-      if(msg&&msg!=='menu'||press||previous!==c.job?.stage||health!==c.health||c.tick%900===0)events.push('save')
       return events
     }
     if (s.phase === 'results') {

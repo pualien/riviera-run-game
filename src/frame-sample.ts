@@ -28,6 +28,6 @@ export class FrameSample {
     return (this.finished?'Complete':'In progress')+' · '+this.seconds+' / 600 s · '+
       (1000*this.frames/this.elapsed).toFixed(1)+' fps · '+p95+' ms p95 · '+
       Math.round(this.longest)+' ms longest frame · '+Math.round(this.minimumScale*100)+'% minimum scale · '+
-      Math.round(this.city/1000)+' s in Porto Alba'
+      Math.round(this.city/1000)+' s in Imperia'
   }
 }

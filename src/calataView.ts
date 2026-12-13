@@ -5,12 +5,12 @@ import * as T from 'three'
 import {blocks,cafes,lip,local,promenade,servicePose} from './calata'
 import {imperia,person,type Visit} from './imperia'
 import {photograph} from './imperiaPhotos'
-import type {loadModels} from './models'
+import type {loadPeople} from './models'
 import {makeCar} from './motorpool'
 import {paint,perturb,type surfaces} from './surfaces'
 
 type Textures=Awaited<ReturnType<typeof surfaces>>
-type Models=Awaited<ReturnType<typeof loadModels>>
+type Models=Awaited<ReturnType<typeof loadPeople>>
 const iron=0x293535,marble=0xeee0bf,umber=0x593d2e
 const shutters=[0x244439,0x345149,0x384239,0x53463a]
 const shops=['GELATERIA','OSTERIA','CAFFÈ','PESCHERIA','FOCACCERIA','TRATTORIA']

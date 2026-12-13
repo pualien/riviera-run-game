@@ -24,7 +24,8 @@ try{
     await page.waitForFunction(()=>window.lf?.ready)
     await snap('launch')
     const now=Date.now()
-    await press('im-enter')
+    assert.equal(await page.locator('.launch button').count(),1)
+    await press('start')
     await page.waitForFunction(()=>lf.state.imperia?.active)
     await step()
     await snap('spawn')
@@ -46,11 +47,22 @@ try{
     await snap('route')
     assert.equal((await state()).goal.name,'Montegrazie')
     await press('im-map');await snap('atlas')
-    for(const place of ['Montegrazie','Piazza Dante','Duomo','Calata Cuneo','Poggi','Moltedo','Borgo Prino']){
+    for(const place of ['Teatro Cavour','Museo Navale','Villa Grock','MACI',"Museo dell'Olivo",'San Giovanni Battista','Santa Chiara','Montegrazie','Piazza Dante','Duomo','Calata Cuneo','Poggi','Moltedo','Borgo Prino']){
       await search(place);await page.locator('[data-imp="go"]').click()
       await step(10);await snap(place.replaceAll(' ',''))
       const s=await state()
       assert.equal(s.goal,undefined)
+      if(place==='Museo Navale'){
+        assert.ok(Math.hypot(s.car.x-754,s.car.z-2268)<60)
+        await press('interact')
+        assert.equal((await state()).driving,false)
+        await page.evaluate(()=>{
+          const v=lf.state.imperia
+          Object.assign(v.foot,{x:728,z:2247,heading:1.15})
+          v.car={...v.car}
+        })
+        await step(8);await snap('NavaleFront')
+      }
       if(place==='Calata Cuneo'){
         async function conditions(wet,dusk){
           await press('pause');await press('settings')
@@ -87,8 +99,8 @@ try{
     const saved=await state()
     await page.reload();await page.waitForFunction(()=>window.lf?.ready);await press('start')
     assert.equal((await state()).car.x,saved.car.x)
-    await press('pause');await press('im-return')
-    assert.equal((await state()).active,false)
+    await press('pause');assert.equal(await page.locator('[data-action=im-return]').count(),0)
+    assert.equal((await state()).active,true)
     assert.equal(await page.evaluate(()=>lf.state.tick),0)
     assert.deepEqual(errors,[])
     console.log(touch?'Touch passed':'Desktop passed')

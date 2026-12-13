@@ -1,3 +1,4 @@
+import {navale} from './navale'
 import {torrazza} from './torrazza'
 import {streetReflection} from './streetLight'
 import {sanctuary} from './imperiaSanctuary'
@@ -21,7 +22,7 @@ import {angle,clamp,distance} from './motion'
 import {imperia,person,size,tileKey,inside,type Visit} from './imperia'
 import {cartography,outline} from './imperiaMap'
 import {makeCar} from './motorpool'
-import type {loadModels} from './models'
+import type {loadPeople} from './models'
 import {fabrics} from './life'
 import type {State} from './types'
 
@@ -64,7 +65,7 @@ function facade(){
   return tex
 }
 
-export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType<typeof loadModels>>,tex:Awaited<ReturnType<typeof surfaces>>,shade:T.Material,renderer:T.WebGLRenderer,small:boolean){
+export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType<typeof loadPeople>>,tex:Awaited<ReturnType<typeof surfaces>>,shade:T.Material,renderer:T.WebGLRenderer,small:boolean){
   const scene=new T.Scene(),sky=atmosphere(scene,tex.clouds,survey)
   const closeUp=streetDetails(scene,small)
   const clock={value:0},bob=waterfront(scene)
@@ -238,6 +239,12 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       for(let n=0;n<path.length-2;n+=2){
         const a=path[n],b=path[n+1],y=height(a,b)
         points.push(new T.Vector2(a,b));low=Math.min(low,y);high=Math.max(high,y)
+      }
+      if(points.length===4&&inside(path,754,2268)){
+        navale(group,points,high,fixture,glazing)
+        for(const triangle of T.ShapeUtils.triangulateShape(points,[]))
+          for(const n of triangle){top.push(points[n].x,high+8.48,points[n].y);tiles.push(.26,.23,.19)}
+        continue
       }
       const floor=low-1.6,roof=high+h
       const outward=T.ShapeUtils.isClockWise(points)?1:-1

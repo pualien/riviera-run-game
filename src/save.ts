@@ -1,4 +1,3 @@
-import {pendingLetter} from './letters'
 import {freshLife,type Entry as Trade} from './life'
 import type { State, Receipt } from './types'
 
@@ -82,21 +81,9 @@ export class Journal {
         const state:State=entry.snapshot.state
         state.life??=freshLife()
         state.life.entries=trades.result??[]
-        if(state.city){
-          const c=state.city
-          const mail=pendingLetter(state)
-          if(mail>=0)c.mail=mail
-          else delete c.mail
-          for(const car of c.cars)if(state.life.entries.some(e=>e.id==='alba/own/'+car.kind))car.owned=true
-          if(state.life.entries.some(e=>e.id.startsWith('alba/case/')))c.pass=true
-          // A recovered snapshot can predate the last committed delivery.
-          for(const e of state.life.entries){
-            if(e.lunch)c.lunch=e.lunch
-            else if(e.id.startsWith('alba/crates/'))c.lunch='catch'
-            if(e.id==='alba/counter'&&!c.counter)c.counter=c.packed=true
-          }
-          if(c.job&&state.life.entries.some(e=>e.id===c.job?.id))c.job=undefined
-        }
+        // Retire district state only after verifying the original snapshot.
+        Reflect.deleteProperty(state,'city')
+        if(state.imperia)Reflect.deleteProperty(state.imperia,'returnCity')
         if(protectedJob){
           if(state.life.suspended)state.life.suspended=protectedJob
           else state.life.job=protectedJob

@@ -1,47 +1,18 @@
-# Riviera Run | Open-world driving and harbor life
+# Riviera Run | Imperia
 
-**[Play Riviera Run online](https://pualien.github.io/riviera-run-game/)**
+**[Play online](https://pualien.github.io/riviera-run-game/)** · [Game guide and data credits](docs/imperia.md) · [Landmark survey](docs/imperia-landmarks.md)
 
-**[Play M9 locally](http://127.0.0.1:4179/)** · [Download Last Ferry 0.9.0](releases/last-ferry-m9-0.9.0.zip) · [M9 results and open checks](docs/m9/README.md) · [Compare M8 and M9](docs/m9/compare.html)
+Drive the Lampo from Borgo Marina or stop and press **E** to walk. Press **M** or tap **Map** to search for a street, village or venue. Try **Museo Navale** for the warehouse frontage on Via Scarincio. Choose **Route here** to drive there or **Travel here** to arrive on a nearby road.
 
-The [current workspace preview](http://127.0.0.1:4173/) includes [Imperia free roam](docs/imperia.md) and the Bar Sole lunch order. Saves stay with the address where you played.
+Imperia is the only playable map. Pause to save locally. Continue restores your position in the same browser and profile. Older profiles with no Imperia visit start at the marina.
 
-Take the Market road to see the new terraces, blinds and tree canopies. At the quay, watch Teo follow the case and close his fingers around its handle. During a shower, the pavement stays dry beneath the striped awnings. **Settings → Performance** now records ten minutes of active play on the current device.
+## Local development
 
-## Across the bay
+Run `npm ci`, then `npm run dev`. For the production build, run `npm run build` and `npm run preview`. With the preview serving port 4173 and Chrome installed, run `npm run test:e2e` to check desktop, touch and offline recovery. Run `npm test` for the unit suite.
 
-[Play the current local build](http://127.0.0.1:4173/) · [Review notes and limitations](VIDEO-REVIEW.md#across-the-bay)
+## Development archive
 
-- **Navigation** · Press **M** or choose **Pause → Harbor map**. In Porto Alba, open **Map & jobs → Island map**. Select a stop for a live route. During Explore the harbor timetable shows free shuttle and launch times. The schedule pauses with the map open.
-- **Letters** · After delivering the reel, visit the bakery at the fork, the east sidewalk near the Workshop pickup sign or the Market bend above the Cove. Carry one letter to Porto Alba. Clear your waypoint and finish any current job to locate the recipient. Deliver on foot for 35 credits. Visit the sender again to hear what happened.
-- **Coast challenges** · Pause in either district to see paired goals and collect up to 430 credits per profile. Your previous deliveries and purchases count.
-- **Radio** · Choose **Pause → Radio**. Quay FM and Alba Nights are optional instrumental loops. The radio starts off. Its volume and station are saved on this browser. Ride in a vehicle, shuttle or launch to listen.
-
-## Porto Alba
-
-[M4–M8 guide](docs/m8/README.md) · [Archived M8 build](releases/last-ferry-m8-0.8.0.zip)
-
-Choose **Explore Porto Alba** on the title screen. Press **E** to drive the red Lampo, then **M → Dispatch → Private hire** for your first fare. On touchscreens tap the action and **Map & jobs**. The harbor and city share credits. Switching districts pauses the trip you leave behind.
-
-**[Lunch at Bar Sole](VIDEO-REVIEW.md#porto-alba--bar-sole)** · Open Dispatch and choose Lunch order. Deliver the fish directly for 55 credits or collect ferry lemons for 75. After delivery, step back into Bar Sole to fund a takeaway counter for 50 credits. Use the map on foot to eat a packed lunch when injured.
-
-[![Entering Porto Alba](docs/m8/car.jpg)](docs/m8/README.md)
-
-## Original harbor
-
-**[Play the local build](http://127.0.0.1:4173/)** · [Download the harbor build](releases/last-ferry-harbor-c42a191f.zip) · [New routes, clips and checks](docs/harbor/README.md) · [Design and realism tracker](docs/design-realism.md)
-
-Deliver the reel and choose **Explore**. The ferry leaves on schedule. To the right of the ramp, a porter heads to Caffè Stella with a cart of programs. To the left, the free launch runs from the pier to the Cove. You can also take the shuttle via Market.
-
-[![The launch crossing the harbor](docs/harbor/launch.jpg)](docs/harbor/README.md)
-
-The earlier intersection build upgraded the first 30 metres around the fork. [Compare the Market and Waterfront cameras](http://127.0.0.1:5173/docs/intersection/compare.html) · [Watch the approach](docs/intersection/drive.mp4) · [Download the intersection build](releases/last-ferry-intersection-2f9ade51.zip) · [Lighting, licenses and results](docs/intersection/README.md)
-
-[Watch the 21-second harbor tour](docs/m3/gameplay.mp4) · [Compare M1+ and M3](http://127.0.0.1:5173/docs/realism/compare.html?m3) · [Release guide](docs/m3/README.md) · [Controls](docs/progress.md#play) · [Download 0.3.0](releases/last-ferry-m3-0.3.0.zip)
-
-The local release sequence is **M1 → M1+ → M1++ → M2 → M3 → M4–M8 → M9**. Stop at the Workshop pickup sign to take Emi to the ferry. After handing over the reel, choose **Explore** to visit the beach, take jobs and open the garage.
-
-[![Traffic at the fork](docs/intersection/09-harbor/approach.jpg)](docs/intersection/README.md)
+The following notes document earlier design work and prototypes. The controls and locations above apply to the current game.
 
 **Development began with [the kickoff prompt](START-DEVELOPMENT.md).** It uses [gameplay systems and acceptance tests](GAME-SYSTEMS.md) and [desktop and mobile UX](PLAYER-UX.md). The [video review](VIDEO-REVIEW.md) connects the research to the decisions below. The original research and Sculta kit follow. Current browser results and open human and device checks are tracked in [the development log](docs/progress.md).
 

@@ -42,7 +42,6 @@ export type Receipt = {
 export type State = {
   imperia?:import('./imperia').Visit
   pin?:import('./navigation').Landmark
-  city?:import('./alba').City
   shore:import('./shore').ShoreState
   life:import('./life').Life
   ride?:import('./rides').Ride
@@ -79,6 +78,6 @@ export type Input = {
   skip: boolean
   yaw: number // camera heading (positive right)
 }
-export type SimEvent = 'opening' | 'radio' | 'departure' | 'handoff' | 'results' | 'entered' | 'exited' | 'poster' | 'stamps' | 'blocked' | 'curb' | 'shore' | 'local' | 'impact' | 'passenger' | 'city' | 'recovered' | 'save'
+export type SimEvent = 'opening' | 'radio' | 'departure' | 'handoff' | 'results' | 'entered' | 'exited' | 'poster' | 'stamps' | 'blocked' | 'curb' | 'shore' | 'local' | 'impact' | 'passenger' | 'recovered' | 'save'
 export type Transition = { kind: 'enter' | 'exit' | 'handoff'; progress: number; side: number }
 export type Obstacle = { x: number; y: number; z: number; w: number; h: number; d: number; heading?: number }

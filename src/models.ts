@@ -510,13 +510,11 @@ export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:
   return {root,hand,update,jacket,phase:()=>cycle}
 }
 
-export async function loadModels(){
-  const loader=new GLTFLoader()
-  const props:Prop[]=['case','board','mooring','handcart']
-  const load=(id:string)=>loader.loadAsync('./models/'+id+'.glb')
+export async function loadPeople(){
   const textures=new T.TextureLoader()
-  const [van,courier,sign,models,steel,fabric,linenNR]=await Promise.all([
-    load('van'),load('courier'),load('quay'),Promise.all(props.map(load)),scan(textures,'steel'),textures.loadAsync('./models/linen.webp'),textures.loadAsync('./models/linen-nr.webp')
+  const [courier,fabric,linenNR]=await Promise.all([
+    new GLTFLoader().loadAsync('./models/courier.glb'),
+    textures.loadAsync('./models/linen.webp'),textures.loadAsync('./models/linen-nr.webp')
   ])
   const jacket=part(courier.scene,'Jacket') as T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>
   fabric.colorSpace=T.SRGBColorSpace
@@ -544,6 +542,21 @@ export async function loadModels(){
       normal = normalize(tbn * vec3(xyLF, sqrt(max(0.,1. - dot(xyLF,xyLF)))));
     `)
   }
+  courier.scene.traverse(o=>{
+    if(o instanceof T.Mesh){o.castShadow=!o.material.transparent;o.receiveShadow=true}
+  })
+  const wardrobe=new Map<Style,T.BufferGeometry>()
+  return {person:(style?:Style)=>person(courier,wardrobe,style)}
+}
+
+export async function loadModels(){
+  const loader=new GLTFLoader()
+  const props:Prop[]=['case','board','mooring','handcart']
+  const load=(id:string)=>loader.loadAsync('./models/'+id+'.glb')
+  const textures=new T.TextureLoader()
+  const [van,people,sign,models,steel]=await Promise.all([
+    load('van'),loadPeople(),load('quay'),Promise.all(props.map(load)),scan(textures,'steel')
+  ])
   // Paint is a dielectric over steel. Compensate for the blue pigment of
   // the source plate in linear light so the garage finish remains tintable.
   const enamel=new T.Color('#4c707b'),blue=new T.Color('#3f737e')
@@ -577,7 +590,7 @@ export async function loadModels(){
   van.scene.traverse(o=>{
     if(o instanceof T.Mesh&&['Door','Patina'].includes(o.material.name))coat(o.material)
   })
-  for(const {scene} of [van,courier,sign])scene.traverse(o=>{
+  for(const {scene} of [van,sign])scene.traverse(o=>{
     if(o instanceof T.Mesh){o.castShadow=!o.material.transparent;o.receiveShadow=true}
   })
   // Both source GLBs have identical common parts. Toggle only the raised label.
@@ -585,10 +598,9 @@ export async function loadModels(){
   const cache=Object.fromEntries(props.map((id,i)=>[id,batch(models[i].scene)]))
   cache.case.add(lettering())
   let fleet=0
-  const wardrobe=new Map<Style,T.BufferGeometry>()
   return {
     van:()=>vehicle(van.scene.clone(),fleet++),
-    person:(style?:Style)=>person(courier,wardrobe,style),
+    person:people.person,
     prop:(id:Prop)=>cache[id].clone(),
     sign(){
       const root=mast.clone(),letters=label.clone()

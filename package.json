@@ -9,15 +9,10 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "node tests/play.mjs && node tests/drive.mjs && node tests/ux.mjs && node tests/pack.mjs",
+    "test:e2e": "node tests/imperia.mjs && node tests/pack.mjs",
     "assets:build": "node scripts/models.mjs",
     "assets:scans": "node scripts/scans.mjs && node scripts/linen.mjs assets/scans",
-    "assets:bake": "node --import tsx scripts/bake-harbor.mjs",
-    "test:alba": "node tests/alba.mjs",
-    "test:m9": "node --import tsx tests/m9.mjs && node tests/phone-fare.mjs && node tests/transfer.mjs && node tests/graphics.mjs && node tests/drive.mjs --matrix && node --import tsx tests/drive.mjs --handling",
-    "test:mixed": "node tests/mixed-perf.mjs",
-    "test:intersection": "node tests/intersection.mjs",
-    "test:harbor": "node tests/harbor.mjs"
+    "assets:bake": "node --import tsx scripts/bake-harbor.mjs"
   },
   "dependencies": {
     "three": "0.187.0",

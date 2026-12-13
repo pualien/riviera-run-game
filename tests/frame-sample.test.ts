@@ -11,7 +11,7 @@ test('M9 · a ten-minute frame sample stops at the limit and includes unclamped 
   sample.add(1000,1,false)
   assert.ok(sample.finished)
   const text=sample.summary()
-  assert.match(text,/600 \/ 600 s · 99.8 fps · 10.0 ms p95 · 1000 ms longest frame · 74% minimum scale · 300 s in Porto Alba/)
+  assert.match(text,/600 \/ 600 s · 99.8 fps · 10.0 ms p95 · 1000 ms longest frame · 74% minimum scale · 300 s in Imperia/)
   sample.add(2000,.61,true)
   assert.equal(sample.summary(),text)
 })
