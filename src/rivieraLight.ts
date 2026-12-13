@@ -4,13 +4,14 @@ import {headlights} from './headlights'
 import {imperia,type Visit} from './imperia'
 
 export function lighting(){
-  return {wet:{value:0},late:{value:0},car:{value:new T.Vector4()}}
+  return {ripple:{value:new T.Vector2()},wet:{value:0},late:{value:0},car:{value:new T.Vector4()}}
 }
 export type Lighting=ReturnType<typeof lighting>
 
 // Share a world-anchored wetness pattern between the mapped terrain and the
 // detailed quay. The alpha channel carries reflection strength to finish().
 export function roadLighting(s:T.WebGLProgramParametersWithUniforms,lights:Lighting,quay=false){
+  s.uniforms.rvRipple=lights.ripple
   s.uniforms.rvWet=lights.wet;s.uniforms.rvLate=lights.late;s.uniforms.rvCar=lights.car
   s.vertexShader='varying vec2 rvPoint;\n'+s.vertexShader.replace('#include <project_vertex>',`
     rvPoint=(modelMatrix*vec4(transformed,1.)).xz;
@@ -18,6 +19,7 @@ export function roadLighting(s:T.WebGLProgramParametersWithUniforms,lights:Light
   s.fragmentShader=`
     varying vec2 rvPoint;
     uniform vec4 rvCar;
+    uniform vec2 rvRipple;
     uniform float rvWet,rvLate;
     float rvHash(vec2 q){
       vec3 a=fract(vec3(q.xyx)*vec3(.1031,.103,.0973));
@@ -38,6 +40,17 @@ export function roadLighting(s:T.WebGLProgramParametersWithUniforms,lights:Light
         waterFilm=rvWet*surfaceMask*(.18+.82*smoothstep(.42,.67,pools));
         roughnessFactor=mix(roughnessFactor,.112,waterFilm);
         diffuseColor.rgb*=1.-waterFilm*.64;
+        if(rvRipple.y>0.&&waterFilm>.32){
+          vec2 cell=rvPoint*1.73;
+          vec2 seed=floor(cell);
+          float phase=fract(rvRipple.x*1.68+rvHash(seed));
+          vec2 radial=fract(cell)-.5-.22*(vec2(rvHash(seed+4.),rvHash(seed-2.))-.5);
+          float radius=length(radial);
+          float wave=(radius-.35*phase)*46.;
+          float pulse=wave*exp(-wave*wave)*smoothstep(.0,.13,phase)*(1.-phase);
+          vec2 slope=radial/max(.001,radius)*pulse*.24*rvRipple.y*waterFilm;
+          normal=normalize(normal+mat3(viewMatrix)*vec3(slope.x,0.,slope.y));
+        }
       }
       #include <lights_physical_fragment>`)
     .replace('#include <opaque_fragment>',`
@@ -62,22 +75,32 @@ export function roadLighting(s:T.WebGLProgramParametersWithUniforms,lights:Light
 // on arrival or once parked in a different block, never on every driving frame.
 export function coachwork(scene:T.Scene,root:T.Group,walker:T.Object3D,marker:T.Object3D,renderer:T.WebGLRenderer,small:boolean){
   const lamps=headlights(scene,small,(x,z)=>imperia.height(x,z))
-  const shell=root.getObjectByName('Coachwork') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
-  const glass=root.getObjectByName('Glazing') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
-  const coat=new T.MeshPhysicalMaterial({vertexColors:true,side:T.DoubleSide,roughness:.27,metalness:.31,
-    clearcoat:.88,clearcoatRoughness:.137,envMapIntensity:1.04})
-  shell.material.dispose();shell.material=coat
-  glass.material.roughness=.064;glass.material.envMapIntensity=1.48
+  function finishCar(root:T.Group){
+    const shell=root.getObjectByName('Coachwork') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+    const glass=root.getObjectByName('Glazing') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+    const coat=new T.MeshPhysicalMaterial({vertexColors:true,side:T.DoubleSide,roughness:.27,metalness:.31,
+      clearcoat:.88,clearcoatRoughness:.137,envMapIntensity:1.04})
+    shell.material.dispose();shell.material=coat
+    glass.material.roughness=.064;glass.material.envMapIntensity=1.48
+    glass.material.opacity=.44
+    return {coat,glass}
+  }
+  const lampo=finishCar(root)
+  let active=lampo
   const probe=small||!renderer.extensions.has('EXT_color_buffer_float')?null:
     new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType})
   const camera=probe&&new T.CubeCamera(.32,4900,probe)
   const last=new T.Vector3(Infinity,0,0)
   let evening=false,wet=false
   return {
+    select(body?:T.Group){
+      active=body?finishCar(body):lampo
+      last.x=Infinity
+    },
     update(v:Visit,dusk:boolean,rain:boolean){
       const f=selected(v)
       lamps.update(root,!!f?.bike,v.driving&&dusk&&!f?.air&&!f?.boat&&!f?.pedal)
-      if(f)return
+      if(f&&f.category!=='Cars')return
       if(!camera||!probe||!v.driving||Math.abs(v.car.speed)>.15)return
       if(last.distanceTo(root.position)<65&&evening===dusk&&rain===wet)return
       const old=renderer.shadowMap.autoUpdate,visible=marker.visible
@@ -86,7 +109,7 @@ export function coachwork(scene:T.Scene,root:T.Group,walker:T.Object3D,marker:T.
       try{
         renderer.shadowMap.autoUpdate=false
         camera.update(renderer,scene)
-        coat.envMap=glass.material.envMap=probe.texture
+        active.coat.envMap=active.glass.material.envMap=probe.texture
         last.copy(root.position);evening=dusk;wet=rain
       }finally{
         renderer.shadowMap.autoUpdate=old;root.visible=true;marker.visible=visible

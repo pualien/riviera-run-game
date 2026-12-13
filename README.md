@@ -20,6 +20,16 @@ On a high-end desktop, enable **Settings → Performance → Ultra graphics** or
 
 Ultra locks resolution scaling, supersamples standard displays up to a total of 8.3 million render pixels, and uses a 4096² sun shadow map. Nearby surfaces get 40-sample contact shading and approximate color bounce from visible objects. Water and wet roads use up to 48 reflection steps. Both effects depend on what the camera sees. Enable **Show performance** to check the actual render size and frame times. With a preview running on port 4173, run `node tests/ultra.mjs` for a matched Calata Cuneo comparison.
 
+Ultra also loads a 2048 × 2048 street lighting map for the terrain and façades. The bake estimates sky visibility and one diffuse bounce from building heights and wall colors in 16 directions. It fades on upper floors and uses a reduced contribution at dusk. Rebuild with `python3 scripts/imperia-bounce.py` using NumPy, rasterio and SciPy after updating the district or street survey.
+
+The local stereo reconstruction uses 19 measured façade sections. Two combine overlapping depth observations. Run `python3 scripts/imperia-register.py` with the original survey in `output/imperia-survey/streets` to rebuild the relief grids. Other buildings still use modeled surfaces and photo textures.
+
+## Street and water details
+
+Travel to **Piazza Dante** for circulating cars that yield to the player. Walk along Via San Giovanni, the Santa Chiara gallery, Parasio or Spianata Borgo Peri to meet pedestrians. Try **Villa Grock** for wind in the cypresses or **Piazza San Giovanni** at dusk for the windows and street lighting. Select **Mogano** and accelerate to see the wake follow your turns.
+
+Piazza Dante and Calata Cuneo have dedicated routes. Elsewhere, up to five nearby motorists follow eligible paved streets and mapped one-way directions. Cars stop at blocked or disconnected roads. Try Borgo Prino and Borgo Marina. Pedestrians follow predefined paths. Streetlamp pools are calculated from mapped positions and the offshore swell drives boat motion. Road repairs and covers are illustrative. With the production preview running, `node tests/realism.mjs` captures the scenes in `output/playwright/realism`.
+
 ## Local development
 
 Run `npm ci`, then `npm run dev`. For the production build, run `npm run build` and `npm run preview`. With the preview serving port 4173 and Chrome installed, run `npm run test:e2e` to check desktop, touch and offline recovery. Run `npm test` for the unit suite.

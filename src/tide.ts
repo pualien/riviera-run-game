@@ -116,6 +116,11 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
           blue=mix(vec3(.002,.035,.077),vec3(.006,.099,.126),clarity);
           blue=mix(blue,vec3(.013,.216,.197),shallow*(.51+.49*exposed));
           blue*=.62+.38*smoothstep(0.,3.5,shoreDist);
+          // Focus sunlight on the shallow bed. Suppress the pattern under
+          // grazing reflections and beyond the first few metres of visibility.
+          float caustic=pow(max(0.,1.-abs(a.r+b.g*.76+c.b*.38)*7.),3.);
+          blue+=vec3(.034,.12,.083)*caustic*shallow*max(0.,-ray.y)*(1.-dusk)
+            *(1.-smoothstep(12.,45.,d));
         #endif
         blue*=1.+.39*wind.b+.69*a.b+.31*b.b;
         vec3 air=mix(vec3(.38,.47,.552),vec3(.125,.075,.142),dusk);

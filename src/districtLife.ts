@@ -1,0 +1,81 @@
+import * as T from 'three'
+import {imperia,person,type Visit} from './imperia'
+import {makeCar} from './motorpool'
+import {nearDante,trafficPose} from './piazzaTraffic'
+import {portWalk,gallery} from './landmarkStops'
+import type {loadPeople} from './models'
+
+type Models=Awaited<ReturnType<typeof loadPeople>>
+type Path=readonly (readonly [number,number])[]
+const routes:Path[]=[portWalk,gallery,[[376,2924],[392,2917],[407,2911]],[[2840,1366],[2896,1367],[2960,1369]]]
+const styles=['walker','Lina','Teo','Nico','Emi'] as const
+
+function footpath(points:Path){
+  const lengths=points.map(([x,z],i)=>i?Math.hypot(x-points[i-1][0],z-points[i-1][1]):0)
+  const span=lengths.reduce((a,b)=>a+b)
+  return (time:number,i:number)=>{
+    const pace=1.04+.08*(i%4)
+    const phase=(time*pace+span*(.14+i*.39))%(2*span)
+    const dir=phase<span?1:-1
+    let d=dir===1?phase:2*span-phase,k=1
+    while(k<points.length-1&&d>lengths[k])d-=lengths[k++]
+    const [x,z]=points[k-1],dx=(points[k][0]-x)/lengths[k],dz=(points[k][1]-z)/lengths[k]
+    return {x:x+dx*d-dz*.46*dir,z:z+dz*d+dx*.46*dir,heading:Math.atan2(dir*dx,-dir*dz),pace}
+  }
+}
+
+export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
+  const walkers:ReturnType<Models['person']>[]=[]
+  const drivers:ReturnType<typeof makeCar>[]=[]
+  const paths=routes.map(footpath)
+  const shadow=new T.PlaneGeometry(3.2,5.4).rotateX(-Math.PI/2)
+  return (v:Visit,dt:number,low:boolean,dusk:boolean)=>{
+    const p=person(v)
+    for(const car of drivers)if(car)car.root.visible=false
+    function drive(i:number,travel:number,speed:number,{x,z,heading}:ReturnType<typeof trafficPose>,steer:number){
+      if(Math.hypot(x-p.x,z-p.z)>(low?48:100))return
+      if(!drivers[i]){
+        const car=makeCar(i%2?'sedan':'coupe',[0x687d8b,0xf0e3ce,0x354c40,0x963b2b,0x293449,0xceb894,0x7d8074][i%7])
+        const driver=models.person('crew')
+        driver.root.position.set(-.37,.13,0);driver.root.scale.setScalar(.85)
+        driver.update(0,0,'seated')
+        car.body.add(driver.root)
+        const contact=new T.Mesh(shadow,shade)
+        contact.position.y=.045;car.root.add(contact)
+        drivers[i]=car;scene.add(car.root)
+      }
+      const car=drivers[i]
+      car.root.visible=true
+      car.root.position.set(x,imperia.height(x,z)+.035,z)
+      const h=(a:number,b:number)=>imperia.height(x+a*Math.cos(heading)-b*Math.sin(heading),z+a*Math.sin(heading)+b*Math.cos(heading))
+      car.root.rotation.set(Math.atan((h(0,-1.3)-h(0,1.3))/2.6),-heading,Math.atan((h(1,0)-h(-1,0))/2),'YXZ')
+      car.update(travel,steer,speed<4,0,dusk,v.tick)
+    }
+    if(nearDante(p))v.traffic?.forEach(({travel,speed},i)=>drive(i,travel,speed,trafficPose(travel),-.143))
+    for(const c of v.motorists??[])drive(4+c.slot,c.travel,c.speed,c,0)
+    for(const walker of walkers)if(walker)walker.root.visible=false
+    for(const path of paths){
+      for(let i=0;i<(low?3:5);i++){
+        const a=path(v.tick/60,i)
+        const dist=Math.hypot(p.x-a.x,p.z-a.z)
+        if(dist>(low?30:52))continue
+        // Step to the side of walkers instead of vanishing at arm's length.
+        const nx=Math.cos(a.heading),nz=Math.sin(a.heading)
+        const side=(a.x-p.x)*nx+(a.z-p.z)*nz<0?-1:1
+        const avoid=side*Math.max(0,1-dist/2.5)*.81
+        if(avoid&&!imperia.blocked(a.x+nx*avoid,a.z+nz*avoid)){
+          a.x+=nx*avoid;a.z+=nz*avoid
+        }
+        if(imperia.blocked(a.x,a.z)||Math.hypot(v.car.x-a.x,v.car.z-a.z)<2.35)continue
+        if(!walkers[i]){
+          const m=models.person(styles[i]);walkers[i]=m;scene.add(m.root)
+        }
+        const m=walkers[i]
+        m.root.visible=true
+        m.root.position.set(a.x,imperia.height(a.x,a.z)+.035,a.z)
+        m.root.rotation.y=-a.heading
+        m.update(dt,a.pace,'idle')
+      }
+    }
+  }
+}

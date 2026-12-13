@@ -39,7 +39,7 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
     `)
   }
   const image=photograph('oneglia')
-  const windows=shopGlass()
+  const windows=shopGlass(lights)
   // Window with a balcony on the yellow house in the photograph.
   const uv=plane.attributes.uv
   for(let k=0;k<4;k++){
@@ -100,6 +100,13 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
           trim(0xfde5b1,u+side*.67,2.23,.29,.25,.085,.08)
         }
         trim(0x51372d,u,2.87,.26,span-.25,.57,.16)
+        // Enamel menu, brass frame and a projecting ledge on alternate piers.
+        if(j===0&&id%2===0){
+          trim(0xb3945c,u-span*.5,1.52,1.166,.315,.47,.045)
+          trim(0x24352f,u-span*.5,1.52,1.193,.276,.429,.016)
+          for(let row=0;row<7;row++)trim(0xdac99b,u-span*.5,1.67-row*.046,1.205,row%3?.18:.122,row?.009:.019,.006)
+          trim(umber,u-span*.5,1.26,1.211,.361,.035,.16)
+        }
         const sign=id%shops.length
         for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
           const p=new T.Vector3(u+(a-.5)*(span-.54),2.62+b*.49,.35).applyMatrix4(frame)
@@ -283,11 +290,11 @@ function pavement(parent:T.Group,tex:Textures,lights:Lighting){
   mesh.receiveShadow=true;parent.add(mesh)
 }
 
-// A reflected view of Oneglia moves with the eye. A second, recessed plane
-// gives the shop displays parallax without modelling inaccessible rooms.
-function shopGlass(){
+// Reflected Oneglia over a virtual room. The lower atlas row contains
+// plaster, framed chalkboards and a tiled work wall.
+function shopGlass(lights:Lighting){
   const mat=photograph('oneglia-port')
-  const display=paint(1024,512,g=>{
+  const display=paint(1024,1024,g=>{
     g.fillStyle='#281e1a';g.fillRect(0,0,1024,512)
     for(let i=0;i<8;i++){
       const x=64+i*128
@@ -307,24 +314,85 @@ function shopGlass(){
       }
     }
     g.fillStyle='#815334';g.fillRect(0,351,1024,21)
+    g.translate(0,512)
+    g.fillStyle='#713d2d';g.fillRect(0,0,1024,512)
+    for(let i=0;i<2;i++){
+      const x=256+i*512
+      const light=g.createRadialGradient(x,158,10,x,224,310)
+      light.addColorStop(0,i?'#c2cac2':'#ffce87')
+      light.addColorStop(1,i?'#244441':'#49261b')
+      g.fillStyle=light;g.fillRect(x-256,0,512,512)
+      g.fillStyle='#281e19';g.fillRect(x-2,0,4,144)
+      g.beginPath();g.ellipse(x,145,38,21,0,Math.PI,2*Math.PI);g.fill()
+      g.fillStyle='#ffe2a2';g.fillRect(x-33,145,66,5)
+    }
+    g.fillStyle='#855430';g.fillRect(123,183,266,173)
+    g.fillStyle='#202e26';g.fillRect(129,189,254,161)
+    g.fillStyle='#ebdfbd';g.textAlign='center';g.font='italic 22px Georgia'
+    g.fillText('Del giorno',256,222)
+    for(let j=0;j<5;j++){
+      g.fillRect(166,240+j*20,94+30*Math.cos(j*2.3),2)
+      g.fillRect(318,240+j*20,24,2)
+    }
+    g.fillStyle='#304f5066'
+    for(let k=0;k<16;k++){
+      g.fillRect(512+32*k,0,2,512);g.fillRect(512,32*k,512,2)
+    }
+    for(let row=0;row<2;row++){
+      const y=248+86*row
+      g.fillStyle='#46362a';g.fillRect(555,y,426,9)
+      for(let j=0;j<8;j++){
+        g.fillStyle=['#7a5137','#384c3a','#bb9358','#603628'][(row+j)%4]
+        g.fillRect(574+j*50,y-44,32,44)
+        g.fillStyle='#e7d7ac';g.fillRect(574+j*50,y-48,32,5)
+      }
+    }
   })
   display.wrapS=T.RepeatWrapping
   mat.onBeforeCompile=s=>{
     s.uniforms.display={value:display}
-    s.vertexShader='varying vec3 shopPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    s.uniforms.shopDusk=lights.late
+    s.vertexShader='varying vec3 shopPoint,localRay; varying vec2 pane; varying float roomSeed;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      shopPoint=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;`)
-    s.fragmentShader='varying vec3 shopPoint;uniform sampler2D display;\n'+s.fragmentShader
+      mat4 frame=modelMatrix*instanceMatrix;
+      shopPoint=(frame*vec4(position,1.)).xyz;
+      vec3 direction=shopPoint-cameraPosition;
+      localRay=vec3(dot(direction,normalize(frame[0].xyz)),direction.y,dot(direction,normalize(frame[2].xyz)));
+      pane=position.xy+.5;
+      roomSeed=fract(frame[3].x*.351);
+    `)
+    s.fragmentShader='varying vec3 shopPoint,localRay; varying vec2 pane; varying float roomSeed; uniform float shopDusk; uniform sampler2D display;\n'+s.fragmentShader
       .replace('#include <map_fragment>',`
         vec3 eyeRay=normalize(cameraPosition-shopPoint);
-        float edge=pow(1.-abs(eyeRay.z),3.);
-        vec2 q=vec2(.5-.42*eyeRay.x,.49-.38*eyeRay.y);
-        vec3 port=texture2D(map,q).rgb;
-        vec2 room=vec2(shopPoint.x*.17,(shopPoint.y-1.2)*.24)-eyeRay.xy*.18;
-        vec3 shelves=texture2D(display,room).rgb;
-        diffuseColor.rgb=vec3(.039,.061,.063);
+        float edge=pow(1.-abs(normalize(localRay).z),3.);
+        vec3 port=texture2D(map,vec2(.5-.42*eyeRay.x,.49-.38*eyeRay.y)).rgb;
+        // Intersect a virtual room in pane-local coordinates. Each pier
+        // ends the view into its own bay, even when looking along the quay.
+        vec2 shift=localRay.xy/max(.01,-localRay.z)*vec2(.94,.78);
+        vec2 travelToWall=(step(vec2(0.),shift)-pane)/mix(shift,vec2(.0001),lessThan(abs(shift),vec2(.0001)));
+        float depth=min(1.,min(travelToWall.x,travelToWall.y));
+        vec2 hit=pane+shift*depth;
+        vec2 wallUV=roomSeed<.41?vec2(hit.x*.55+roomSeed,.5+hit.y*.5)
+          :vec2(.02+hit.x*.46+step(.73,roomSeed)*.5,hit.y*.5);
+        vec3 shelves=texture2D(display,wallUV).rgb;
+        if(depth<1.){
+          if(travelToWall.x<travelToWall.y){
+            shelves=texture2D(display,vec2(depth*.38+.58,.5+hit.y*.5)).rgb*.26;
+          }else{
+            vec2 tile=fract(vec2(hit.x,depth)*8.);
+            float grout=smoothstep(.0,.055,min(tile.x,tile.y));
+            shelves=hit.y>.5?vec3(.17,.115,.067):mix(vec3(.048),vec3(.15,.102,.069),grout);
+          }
+        }
+        vec2 counter=pane+shift*.38;
+        if(roomSeed<.41&&counter.x>.08&&counter.x<.92&&counter.y>.01&&counter.y<.29&&depth>.38){
+          float groove=smoothstep(.04,.09,fract(counter.x*18.));
+          shelves=counter.y>.267?vec3(.46,.29,.135):mix(vec3(.041,.02,.014),vec3(.16,.073,.035),groove);
+        }
+        diffuseColor.rgb=vec3(.021,.034,.037);
       `).replace('#include <emissivemap_fragment>',`
-        totalEmissiveRadiance=port*(.52+edge*.51)+shelves*(.46-edge*.27);
+        totalEmissiveRadiance=port*(.42+edge*.54)*(1.-shopDusk*.82)
+          +shelves*(.58-edge*.42)*(.64+.3*roomSeed+shopDusk*.63);
       `)
   }
   mat.addEventListener('dispose',()=>display.dispose())

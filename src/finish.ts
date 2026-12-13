@@ -1,3 +1,4 @@
+import {lightMeter} from './meter'
 import {wavesGLSL} from './tide'
 import * as T from 'three'
 
@@ -48,8 +49,10 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
     type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1),samples:2,
     minFilter:T.LinearFilter,magFilter:T.LinearFilter
   })
+  const meter=lightMeter(target.texture,vertexShader)
   const glowX=scatter(target.texture,true),glowY=scatter(glowX.target.texture,false)
   const uniforms={
+    exposureMap:{value:null as T.Texture|null},automatic:{value:false},rainCloud:{value:0},
     glow:{value:glowY.target.texture},sunView:{value:new T.Vector3()},
     eye:{value:camera.position},worldView:{value:camera.matrixWorldInverse},
     time:{value:0},day:{value:1},
@@ -68,7 +71,9 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
     uniform mat4 worldView;
     uniform mat4 proj;
     uniform vec2 size;
-    uniform bool ultra;
+    uniform bool ultra,automatic;
+    uniform sampler2D exposureMap;
+    uniform float rainCloud;
     uniform float wetness;
     ${wavesGLSL}
     float zAt(vec2 uv){
@@ -175,7 +180,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
       }
       vec3 glowLight=texture2D(glow,coord).rgb;
       col+=glowLight*vec3(.131,.111,.084)*mix(2.6,1.,day);
-      float mu=max(0.,dot(ray,sunView));
+      float mu=max(0.,dot(ray,sunView))*(1.-rainCloud*.38);
       if(mu>.73 && sunView.z<-.1){
         vec4 sc=proj*vec4(sunView,0.);
         vec2 sunUv=.5+.5*sc.xy/sc.w;
@@ -183,6 +188,16 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
         for(int i=1;i<=8;i++){
           vec2 uv=mix(coord,sunUv,float(i)*.08);
           scatter+=texture2D(glow,uv).rgb;
+        }
+        // Depth along the sun ray interrupts the shaft behind roofs and trees.
+        if(ultra&&all(lessThan(abs(sunUv-.5),vec2(.55)))){
+          float transmission=0.;
+          for(int k=1;k<=12;k++){
+            vec2 tap=mix(coord,sunUv,float(k)/12.);
+            transmission+=smoothstep(80.,290.,-zAt(tap));
+          }
+          float vapor=transmission/12.*smoothstep(4.,64.,-p.z)*pow(mu,12.);
+          col+=mix(vec3(.067,.029,.012),vec3(.039,.032,.024),day)*vapor;
         }
         // Keep the glare on the sky and far haze. A close sign, palm or
         // vehicle intercepts most of the halo before the lens.
@@ -194,6 +209,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
         col+=hue*mix(.292,.078,day)*pow(mu,14.)*smoothstep(41.,290.,-p.z);
       }
       vec2 uv=coord-.5;
+      if(automatic)col*=exp2(texture2D(exposureMap,vec2(.5)).r);
       col*=1.108-.85*dot(uv,uv);
       gl_FragColor=vec4(col,1.);
       #include <tonemapping_fragment>
@@ -208,8 +224,11 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
   const ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
   quad.frustumCulled=false
   renderer.info.autoReset=false
-  function render(scene:T.Scene,wet:boolean,high:boolean,time:number,dusk:boolean,ultra=false){
+  function render(scene:T.Scene,wet:boolean,high:boolean,time:number,dusk:boolean,ultra=false,dt=0,showers=false,reduced=false){
     renderer.info.reset()
+    uniforms.automatic.value=high&&capable&&ultra&&!reduced
+    uniforms.rainCloud.value=+showers
+    if(!uniforms.automatic.value)meter.reset()
     if(!high||!capable){renderer.render(scene,camera);return}
     const size=renderer.getDrawingBufferSize(uniforms.size.value)
     target.setSize(size.x,size.y)
@@ -217,6 +236,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
     uniforms.wetness.value=+wet
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
+    if(uniforms.automatic.value)uniforms.exposureMap.value=meter.measure(renderer,ortho,dt,dusk)
     uniforms.sunView.value.copy(sunDir).transformDirection(camera.matrixWorldInverse)
     uniforms.time.value=time
     uniforms.day.value=+!dusk
@@ -229,5 +249,5 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
     renderer.setRenderTarget(null)
     renderer.render(quad,ortho)
   }
-  return {render,dispose(){glowX.dispose();glowY.dispose();target.dispose();quad.geometry.dispose();quad.material.dispose()}}
+  return {render,dispose(){meter.dispose();glowX.dispose();glowY.dispose();target.dispose();quad.geometry.dispose();quad.material.dispose()}}
 }

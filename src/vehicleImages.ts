@@ -30,15 +30,17 @@ function registration(number:string){
 
 // Project in model space before suspension, steering and instance transforms.
 // The original batched parts have no UVs. Keep their draw calls and lamp states.
-export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds:T.Texture){
-  const plate=registration(pickup?'IS482LF':'IS316LF')
+export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds:T.Texture,model?:string){
+  const plate=registration(model?'IM'+String(100+model.charCodeAt(0)*3+model.length)+'RR':pickup?'IS482LF':'IS316LF')
   const badge=paint(512,80,g=>{
     g.font='bold italic 66px Arial';g.fillStyle='white'
-    Array.from(pickup?'PORTO':'LAMPO').forEach((letter,i)=>g.fillText(letter,27+i*100,64))
+    if(model){g.textAlign='center';g.fillText(model.toUpperCase(),256,64,480)}
+    else Array.from(pickup?'PORTO':'LAMPO').forEach((letter,i)=>g.fillText(letter,27+i*100,64))
   })
   const enamel=repeatScan('enamel'),rubber=repeatScan('rubber')
   function detail(name:string,declaration:string,chunk:string,code:string){
     const mesh=root.getObjectByName(name) as T.Mesh<T.BufferGeometry,T.Material>
+    if(name==='Coachwork')mesh.material.addEventListener('dispose',()=>{plate.dispose();badge.dispose()})
     mesh.material.customProgramCacheKey=()=>name+'-imperia'
     mesh.material.onBeforeCompile=s=>{
       if(name==='Glazing')s.uniforms.streetLightField={value:survey.light.texture}
@@ -88,7 +90,8 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
     vec3 cloud=texture2D(skyPhoto,skyUV).rgb*mix(vec3(.82,.94,1.),vec3(.42,.21,.23),evening);
     float fresnel=pow(1.-clamp(dot(eye,normal),0.,1.),3.);
     totalEmissiveRadiance+=localReflection(ray)*(.23+.52*fresnel)*(1.-evening*.87);
-    totalEmissiveRadiance+=cloud*(.17+.38*fresnel)*smoothstep(.0,.32,ray.y);
+    diffuseColor.a=mix(.33,.86,fresnel);
+    totalEmissiveRadiance+=cloud*(.1+.38*fresnel)*smoothstep(.0,.32,ray.y);
     
     if(part.z>.42 && abs(part.x)<.8){
       float line=abs(fract(part.y*23.)-.5);

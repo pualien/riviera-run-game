@@ -1,0 +1,118 @@
+import type {Imperia,Visit,XY} from './imperia'
+import {roadFinish} from './streetSurvey'
+import {angle,approach,clamp} from './motion'
+import {carGap} from './piazzaTraffic'
+
+type Lane=XY&{dx:number,dz:number,length:number,to:string,heading:number}
+export type Driver=XY&{slot:number,lane:number,d:number,heading:number,travel:number,speed:number}
+const key=(x:number,z:number)=>Math.floor(x/96)*1000+Math.floor(z/96)
+const distance=(a:XY,b:XY)=>Math.hypot(a.x-b.x,a.z-b.z)
+const pose=(l:Lane,d:number)=>({x:l.x+d*l.dx,z:l.z+d*l.dz,heading:l.heading})
+
+// Index directed road segments once. Visits store only numeric lane IDs.
+export function cityTraffic(city:Imperia){
+  const lanes:Lane[]=[],exits=new Map<string,number[]>(),cells=new Map<number,number[]>()
+  function link(x:number,z:number,u:number,w:number,offset:number){
+    const length=Math.hypot(u-x,w-z)
+    if(length<.1)return
+    const dx=(u-x)/length,dz=(w-z)/length
+    const id=lanes.length,from=x+','+z
+    const lane={x:x-dz*offset,z:z+dx*offset,dx,dz,length,to:u+','+w,heading:Math.atan2(dx,-dz)}
+    lanes.push(lane)
+    if(!exits.has(from))exits.set(from,[])
+    exits.get(from)!.push(id)
+    for(let d=0;d<length;d+=40){
+      const k=key(x+d*dx,z+d*dz)
+      if(!cells.has(k))cells.set(k,[])
+      const ids=cells.get(k)!
+      if(ids.at(-1)!==id)ids.push(id)
+    }
+  }
+  for(const road of city.data.roads){
+    const {type,dirt,oneway}=roadFinish(road)
+    const [,width,name,,q]=road
+    if(dirt||width<5||!/^(primary|secondary|tertiary|residential|unclassified)$/.test(type)||name==='Piazza Dante')continue
+    for(let i=2;i<q.length;i+=2){
+      const [x,z,u,w]=q.slice(i-2,i+2)
+      const offset=oneway==='yes'||oneway==='-1'?0:Math.min(1.65,width*.24)
+      if(oneway!=='-1')link(x,z,u,w,offset)
+      if(oneway!=='yes')link(u,w,x,z,offset)
+    }
+  }
+  // Prefer the straightest continuation. Blend steering across short OSM edges.
+  const next=lanes.map(l=>{
+    let best=-1,score=.16
+    for(const id of exits.get(l.to)??[]){
+      const n=lanes[id],dot=l.dx*n.dx+l.dz*n.dz
+      if(dot>score){best=id;score=dot}
+    }
+    return best
+  })
+  function clear(q:ReturnType<typeof pose>){
+    return Math.hypot(q.x-2371,q.z-1148)>27&&
+      !(q.x>2435&&q.x<2796&&q.z>1350&&q.z<1412)&&city.clearRoad(q.x,q.z,q.heading)
+  }
+  function advance(v:Visit,p:XY){
+    const cars=v.motorists??=[]
+    if(cars.length<5&&(!cars.length||v.tick%60===0)){
+      const candidates:{lane:number,d:number,range:number}[]=[]
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+        for(const lane of cells.get(key(p.x+i*96,p.z+j*96))??[]){
+          const l=lanes[lane]
+          if(next[lane]<0||l.length<4)continue
+          const d=clamp((p.x-l.x)*l.dx+(p.z-l.z)*l.dz-32,0,l.length-2)
+          const range=distance(p,pose(l,d))
+          if(range>(cars.length?62:22)&&range<103)candidates.push({lane,d,range})
+        }
+      }
+      for(const {lane,d} of candidates.sort((a,b)=>a.range-b.range)){
+        const q=pose(lanes[lane],d)
+        if(cars.some(c=>distance(c,q)<24)||distance(q,v.car)<9||!clear(q))continue
+        let slot=0
+        while(cars.some(c=>c.slot===slot))slot++
+        cars.push({...q,lane,d,slot,travel:0,speed:5})
+        if(cars.length===5)break
+      }
+    }
+    for(let i=cars.length-1;i>=0;i--){
+      const c=cars[i],l=lanes[c.lane]
+      if(!l||distance(c,p)>123){cars.splice(i,1);continue}
+      let room=next[c.lane]<0?l.length-c.d:25
+      function yieldTo(a:XY,margin:number){
+        const x=a.x-c.x,z=a.z-c.z,lead=x*l.dx+z*l.dz
+        if(lead>0&&Math.abs(z*l.dx-x*l.dz)<2.1)room=Math.min(room,lead-margin)
+      }
+      yieldTo(v.car,5.6)
+      if(!v.driving)yieldTo(v.foot,3.8)
+      for(const other of cars)if(c!==other)yieldTo(other,6)
+      const target=Math.min(7+c.slot*.42,Math.sqrt(Math.max(0,room)*6))
+      c.speed=approach(c.speed,target,(target<c.speed?6:1.55)/60)
+      const step=Math.min(c.speed/60,Math.max(0,room))
+      let lane=c.lane,d=c.d+step
+      while(d>=lanes[lane].length&&next[lane]>=0){
+        d-=lanes[lane].length;lane=next[lane]
+      }
+      const q=pose(lanes[lane],d)
+      // Taper lateral offsets when a two-way street joins a one-way.
+      // Bound the physical displacement even on a short connector.
+      const limit=step*1.12,span=distance(q,c)
+      if(span>limit){
+        q.x=c.x+(q.x-c.x)*limit/span
+        q.z=c.z+(q.z-c.z)*limit/span
+      }
+      const turn=step*.31
+      q.heading=c.heading+clamp(angle(q.heading-c.heading),-turn,turn)
+      if(step>0&&!clear(q)){
+        if(distance(c,p)>56)cars.splice(i,1)
+        else c.speed=0
+        continue
+      }
+      if(carGap(v.car,q)<1.9||!v.driving&&carGap(v.foot,q)<.7||cars.some(a=>a!==c&&carGap(a,q)<1.18)){
+        c.speed=0;continue
+      }
+      if(!step&&next[lane]<0&&distance(c,p)>56){cars.splice(i,1);continue}
+      Object.assign(c,q,{d,lane,travel:c.travel+step})
+    }
+  }
+  return {advance,count:lanes.length}
+}

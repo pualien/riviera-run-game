@@ -123,6 +123,18 @@ export function streetDetails(scene:T.Scene,small:boolean){
       }
       box(u+s*.098,y+1.15,.22,.043,.31,.06,0xc3a369)
     }
+    // Recessed brass letter slots and entry phones stay within the jambs.
+    if(width>5.2){
+      const side=index%2?1:-1
+      box(u+side*.36,y+.84,.214,.29,.076,.033,0xb29762)
+      box(u+side*.36,y+.85,.232,.235,.021,.01,0x231e19)
+      box(u+side*.812,y+1.49,.272,.139,.275,.04,0x635749)
+      for(let j=0;j<3;j++){
+        box(u+side*.8,y+1.405+j*.052,.295,.073,.028,.012,0xf1e3ba)
+        box(u+side*.862,y+1.405+j*.052,.297,.023,.023,.018,0xbc9553)
+      }
+      for(let j=0;j<3;j++)box(u+side*.812,y+1.565+j*.018,.294,.094,.008,.01,0x211c17)
+    }
     if(index%2===0&&roof-y>3.9){
       const w=Math.min(width*.69,3.54)
       box(u,y+3.06,.59,w,.078,1.27,index===2?0xa95136:0x426657,.28)

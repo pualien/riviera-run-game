@@ -1,5 +1,7 @@
+import {sheltered,showerStrength} from './coastalRain'
 import {selected} from './fleet'
-import {person} from './imperia'
+import {nearDante,trafficPose} from './piazzaTraffic'
+import {imperia,person} from './imperia'
 import {Radio} from './radio'
 import {rain,insideShop,marketOpen} from './life'
 import {isBike} from './incidents'
@@ -14,6 +16,18 @@ export function spatial(listener:Point,yaw:number,source:Point,indoors=false){
   return {d,pan:Math.max(-1,Math.min(1,side)),volume}
 }
 
+// Skip the artificial closing edges of Imperia.sea.
+export function nearestCoast(sea:number[],p:Point){
+  let x=p.x,z=p.z,d=Infinity
+  for(let i=4;i<sea.length-6;i+=2){
+    const a=sea[i-2],b=sea[i-1],dx=sea[i]-a,dz=sea[i+1]-b
+    const t=Math.max(0,Math.min(1,((p.x-a)*dx+(p.z-b)*dz)/(dx*dx+dz*dz||1)))
+    const u=a+t*dx,w=b+t*dz,r=(u-p.x)**2+(w-p.z)**2
+    if(r<d){d=r;x=u;z=w}
+  }
+  return {x,z,d:Math.sqrt(d)}
+}
+
 const bakery={x:-8.01,z:112.48}
 const call='Fresh bread, warm from the oven!'
 export const radioLine='The courtyard’s filling up.'
@@ -26,6 +40,10 @@ export class Sound {
   private engine!:GainNode
   private road!:GainNode
   private wind!:GainNode
+  private wash!:GainNode
+  private washPan!:StereoPannerNode
+  private sampled={x:Infinity,z:Infinity}
+  private coast={x:0,z:0,d:Infinity}
   private motor!:OscillatorNode
   private seconds=0
   private stride=0
@@ -78,6 +96,15 @@ export class Sound {
       const buffer=this.surf=ctx.createBuffer(1,ctx.sampleRate*6,ctx.sampleRate)
       const wave=buffer.getChannelData(0)
       for(let j=0;j<wave.length;j++)wave[j]=Math.random()*2-1
+      this.wash=ctx.createGain();this.wash.gain.value=0
+      this.washPan=ctx.createStereoPanner()
+      this.wash.connect(this.washPan).connect(this.master)
+      for(const hz of [460,1900]){
+        const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter()
+        source.buffer=buffer;source.loop=true
+        filter.type='bandpass';filter.frequency.value=hz;filter.Q.value=.68
+        source.connect(filter).connect(this.wash);source.start(0,hz/1000)
+      }
       for(const [gain,frequency] of [[this.road,860],[this.wind,365]] as const){
         const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter()
         src.buffer=buffer;src.loop=true
@@ -108,7 +135,7 @@ export class Sound {
     if(name==='passenger')tone(140,.21,.18)
     if(name==='curb'||name==='entered'||name==='exited')tone(65,.32,.3)
   }
-  update(s:State,volume:number,yaw:number,voices:boolean,caption:Caption,station=0,music=.5){
+  update(s:State,volume:number,yaw:number,voices:boolean,caption:Caption,station=0,music=.5,showers=false){
     const c=this.ctx,t=c?.currentTime??0
     const visit=s.imperia?.active?s.imperia:undefined
     const driving=visit?visit.driving:s.seated
@@ -123,10 +150,24 @@ export class Sound {
       if(voices)this.speak(call,volume*stall.volume)
       if(c)this.grit(.16*stall.volume,1420,.19,stall.pan)
     }
+    const passing=visit?.motorists??[]
+    const traffic=passing.map(a=>({x:a.x,z:a.z,heading:a.heading,speed:a.speed}))
+    if(visit&&nearDante(p))for(const car of visit.traffic??[])traffic.push({...trafficPose(car.travel),speed:car.speed})
+    const voicesNear=traffic.map(a=>({...a,...spatial(p,yaw,a,sheltered(p.x,p.z))})).sort((a,b)=>a.d-b.d)
     // Captions also work in browsers without Web Audio.
     for(let i=0;i<2;i++){
       const sound=this.scooters[i]
-      if(visit){sound?.gain.gain.setTargetAtTime(0,t,.05);continue}
+      if(visit){
+        const car=voicesNear[i]
+        sound?.gain.gain.setTargetAtTime(car?car.volume*(.009+.0025*car.speed):0,t,.09)
+        if(car&&sound){
+          const forward=(p.x-car.x)*Math.sin(car.heading)-(p.z-car.z)*Math.cos(car.heading)
+          const radial=car.speed*forward/Math.max(1,car.d)
+          sound.pan.pan.setTargetAtTime(car.pan,t,.08)
+          sound.osc.frequency.setTargetAtTime((39+car.speed*4.8)*343/(343-radial),t,.095)
+        }
+        continue
+      }
       const bike=s.actors.find(a=>isBike(a)&&a.id===(i?'07':'06'))
       if(!bike){sound?.gain.gain.setTargetAtTime(0,t,.05);continue}
       const pos=spatial(p,yaw,bike,inside)
@@ -144,7 +185,17 @@ export class Sound {
     this.radio.tune(c,this.master,station,listening?music*((t<this.duck||this.talking) ? .12 : .42):0)
     this.motor.frequency.setTargetAtTime(43+(v*7)%58+Math.min(v,11)*3,t,.08)
     this.engine.gain.setTargetAtTime(driving&&!(visit&&selected(visit)?.pedal)?.071+Math.min(v,40)*.003:0,t,.08)
-    this.road.gain.setTargetAtTime(v*.011+rain(s)*(inside?.032:.173),t,.075)
+    if(visit&&imperia&&Math.hypot(p.x-this.sampled.x,p.z-this.sampled.z)>2){
+      this.sampled={x:p.x,z:p.z}
+      this.coast=nearestCoast(imperia.sea,p)
+    }
+    const shore=spatial(p,yaw,this.coast)
+    const wash=visit?Math.max(0,1-this.coast.d/90)**2:0
+    const swell=.64+.24*Math.cos(t*1.41)+.12*Math.sin(t*2.35)
+    this.wash.gain.setTargetAtTime(wash*swell*(driving?.12:.23),t,.26)
+    this.washPan.pan.setTargetAtTime(shore.pan*.78,t,.22)
+    const rainfall=visit?showers?showerStrength(visit.tick/60)*(sheltered(p.x,p.z)?.22:1):0:rain(s)
+    this.road.gain.setTargetAtTime(v*.011+rainfall*(inside?.032:.173),t,.075)
     const market=visit?false:nearest(p.x,p.z).road==='market'
     this.wind.gain.setTargetAtTime((market?.036:.13+.033*Math.sin(t*1.35))*(t<this.duck?.63:1),t,.18)
     const dt=Math.max(0,Math.min(.1,((visit?.tick??s.worldTick)-this.lastTick)/60))
@@ -156,6 +207,7 @@ export class Sound {
         this.grit(p.speed>2.6?.14:.077,p.z>=208?490:1050,.145)
       }
     }
+    if(visit)return
     const cycle=Math.floor(t/(market?6.5:12))
     if(cycle!==this.seconds){
       this.seconds=cycle

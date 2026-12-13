@@ -247,6 +247,24 @@ export function makeCar(kind:CarKind,paint=finishes[kind]){
   const roof=(s:number,z:number)=>v(s*topHalf,height-.043,z)
   pane(bottom(-1,nose),bottom(1,nose),roof(1,wind),roof(-1,wind))
   if(!rescue)pane(bottom(1,back),bottom(-1,back),roof(-1,gutter),roof(1,gutter))
+  // Rubber perimeter seals, articulated wiper arms and rear heater
+  // filaments lie on the sloping glass, batched into the sprung shell.
+  for(const rear of [false,true]){
+    if(rear&&rescue)continue
+    const panePoint=(u:number,t:number)=>{
+      const q=bottom(u,rear?back:nose).lerp(roof(u,rear?gutter:wind),t)
+      q.z+=rear?.009:-.009
+      return q
+    }
+    for(const t of [.014,.975])p.rail(dark,.014,panePoint(-1,t),panePoint(1,t))
+    if(rear){
+      for(let j=1;j<10;j++)p.rail(0x765040,.0018,panePoint(-.94,j/11),panePoint(.94,j/11))
+    }else for(const start of [-.85,-.02]){
+      const joint=panePoint(start+.33,.155)
+      p.rail(seal,.009,panePoint(start,.035),joint)
+      p.rail(dark,.012,panePoint(start+.025,.11),panePoint(start+.635,.2))
+    }
+  }
   // Cambered roof skin with rolled edges and rubber channels at both sides.
   const cap=new RoundedBoxGeometry(topHalf*2+.077,.118,gutter-wind+.132,3,.058)
   const pos=cap.attributes.position,normal=cap.attributes.normal
@@ -383,6 +401,12 @@ export function makeCar(kind:CarKind,paint=finishes[kind]){
       lamp.box(0xff0000,.276,.099,.046,s*.603,headY,-2.068,.022)
       p.box(alloy,.009,.11,.041,s*.593,headY,-2.073)
     }
+    if(!utility){
+      // Individual reflector cells under a rolled metal surround.
+      for(let j=-3;j<=3;j++)p.box(0x671719,.005,.085,.007,s*(.61+j*.034),tailY,2.095)
+      for(const row of [-1,1])p.box(alloy,.364,.007,.012,s*.613,tailY+row*.061,2.082)
+      for(let j=0;j<4;j++)p.box(seal,.013,.055,.026,s*(.51+j*.077),sill+.051,-2.116)
+    }
     p.box(0xef9436,.051,.108,.033,s*.776,headY,-2.068)
     p.box(dark,utility?.207:.385,utility?.29:.153,.051,s*(utility?.701:.613),tailY,2.047,.024)
     lamp.box(0x00ff00,utility?.164:.321,utility?.151:.09,.038,s*(utility?.701:.613),tailY,2.074,.015)
@@ -457,5 +481,5 @@ export function makeCar(kind:CarKind,paint=finishes[kind]){
     body.rotation.x=disabled?-.026:0
   }
   update(0,0,false,0,false,0)
-  return {root,update}
+  return {root,body,update}
 }

@@ -1,3 +1,7 @@
+import {coastalRain,sheltered,showerStrength} from './coastalRain'
+import {districtBounce} from './districtBounce'
+import {districtLife} from './districtLife'
+import {boatMotion} from './boatMotion'
 import {selected} from './fleet'
 import {buildRide} from './fleetView'
 import {landmark,districtArt,piazzas} from './landmarkArt'
@@ -6,7 +10,7 @@ import {navale} from './navale'
 import {torrazza} from './torrazza'
 import {streetReflection} from './streetLight'
 import {sanctuary} from './imperiaSanctuary'
-import {crossingPaint} from './streetSurvey'
+import {crossingPaint,pavementLight} from './streetSurvey'
 import {colombo,colomboFront} from './colombo'
 import {foreshore} from './imperiaSurf'
 import {survey,vegetation,vergeCover,colomboHeight,registered} from './imperiaSurvey'
@@ -71,6 +75,9 @@ function facade(){
 
 export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType<typeof loadPeople>>,tex:Awaited<ReturnType<typeof surfaces>>,shade:T.Material,renderer:T.WebGLRenderer,small:boolean){
   const scene=new T.Scene(),sky=atmosphere(scene,tex.clouds,survey)
+  const rain=coastalRain(scene)
+  const afloat=boatMotion(scene,survey.shore)
+  const residents=districtLife(scene,models,shade)
   const closeUp=streetDetails(scene,small)
   const clock={value:0},bob=waterfront(scene)
   colombo(scene)
@@ -81,13 +88,14 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   footShadow.position.y=.018;walker.root.add(footShadow)
   const roadShadow=new T.Mesh(new T.PlaneGeometry(3.2,5.4).rotateX(-Math.PI/2),shade)
   roadShadow.position.y=.045;car.root.add(roadShadow)
-  driver.root.position.set(-.37,.13,0);driver.root.scale.setScalar(.85);car.root.add(driver.root)
+  driver.root.position.set(-.37,.13,0);driver.root.scale.setScalar(.85);car.body.add(driver.root)
   const rider=models.person('courier')
   rider.update(0,0,'seated')
   rider.root.scale.setScalar(.9)
   const mount=new T.Group()
   mount.add(car.root,rider.root)
   scene.add(mount,walker.root)
+  let lastSpeed=0,bodyPitch=0,bodyRoll=0
   let ride:ReturnType<typeof buildRide>|undefined
   const shop=paint(512,256,g=>{
     g.fillStyle='#d9c6ac';g.fillRect(0,0,512,256)
@@ -143,7 +151,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     if(!measurements.has(path))measurements.set(path,new Map())
     measurements.get(path)!.set(edge,samples)
   }
-  const plant=greenery(),verges=vergePlants(),district=skyline(scene)
+  const plant=greenery(tex.wood,clock),verges=vergePlants(),district=skyline(scene)
   const island:Plant[]=[]
   for(let i=0;i<8;i++){
     const a=i*Math.PI/4
@@ -161,12 +169,12 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       s.uniforms.rvLate=lights.late
       s.uniforms.streetLightField={value:survey.light.texture}
       s.uniforms.frontage={value:survey.streets}
-      s.vertexShader='varying vec3 wallPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      s.vertexShader='varying vec3 wallPoint,wallNormal;\n'+s.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
-        wallPoint=position;`)
-      s.fragmentShader=streetReflection+'varying vec3 wallPoint;uniform sampler2D frontage;uniform float rvLate;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+        wallPoint=position;wallNormal=normal;`)
+      s.fragmentShader=streetReflection+'varying vec3 wallPoint,wallNormal;uniform sampler2D frontage;uniform float rvLate;\n'+s.fragmentShader.replace('#include <map_fragment>',`
         #include <map_fragment>
-        vec3 face=normalize(cross(dFdx(wallPoint),dFdy(wallPoint)));
+        vec3 face=normalize(wallNormal);
         float along=dot(wallPoint.xz,vec2(-face.z,face.x));
         float window=1.-smoothstep(.013,.052,dot(diffuseColor.rgb,vec3(.29,.64,.07)));
         float salt=fract(52.982*fract(dot(floor(vec2(along,wallPoint.y)*39.),vec2(.06711,.005837))));
@@ -182,6 +190,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       `)
     }
   }
+  const bounce=districtBounce(lights.late)
+  for(const mat of [photo,balcony,dante,plaster,stores,solid,shutter,moltedo])bounce.attach(mat)
   function chunk(i:number,j:number){
     const x=i*size,z=j*size,key=tileKey(x,z),tile=imperia.tiles.get(key)
     const group=new T.Group()
@@ -214,7 +224,11 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       pos.setY(k,height(u,v))
     }
     terrain.computeVertexNormals()
-    const base=new T.Mesh(terrain,surface(texture,clock,tex.road.map!,tex.pavers.map,lights))
+    const pools=new T.DataTexture(pavementLight(x,z),96,96,T.RedFormat)
+    pools.minFilter=pools.magFilter=T.LinearFilter
+    pools.needsUpdate=true
+    const base=new T.Mesh(terrain,surface(texture,pools,clock,tex.road.map!,tex.road.normalMap!,tex.pavers.map,lights))
+    bounce.attach(base.material,true)
     base.position.set(x+size/2,0,z+size/2);base.receiveShadow=true;group.add(base)
     const fronts=new StreetFronts(),square=new StreetFronts('piazza'),ochre=new StreetFronts('calata')
     const trim:number[]=[],trimColors:number[]=[]
@@ -252,7 +266,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
         const a=path[n],b=path[n+1],y=height(a,b)
         points.push(new T.Vector2(a,b));low=Math.min(low,y);high=Math.max(high,y)
       }
-      if(galleryWing(path)||landmark(group,path,low))continue
+      if(galleryWing(path)||landmark(group,path,low,tex.wall,lights.late))continue
       if(points.length===4&&inside(path,754,2268)){
         navale(group,points,high,fixture,glazing)
         for(const triangle of T.ShapeUtils.triangulateShape(points,[]))
@@ -334,11 +348,11 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
           }
           continue
         }
+        const depth=measurements.get(path)?.get(k)
         if(central&&w>=2&&h>=6&&index%4!==2){
-          square.wall(a,b,low-.15,roof,index,true)
+          square.wall(a,b,low-.15,roof,index,true,depth?{depth,outward,grade:high}:undefined)
           continue
         }
-        const depth=measurements.get(path)?.get(k)
         if(depth||h>=6&&w>=2&&(port||index!==3)){
           if(depth)fronts.wall(a,b,low-.3,roof,index,port||store,{depth,outward,grade:high})
           else if((index===1||index===5)&&h>=9){
@@ -475,20 +489,28 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     }
     verges(group,tufts)
     for(const [a,b] of trees)vergeTrees.push([a,height(a,b),b,2.38+.69*Math.sin(a),1.46+.49*Math.cos(b)])
+    if(tileKey(2788,627.5)===key){
+      const grove:Plant[]=[]
+      for(const u of [-12,-9,16])for(const d of [9,15,21]){
+        const a=2788+u*Math.cos(.052)+d*Math.sin(.052),b=627.5-u*Math.sin(.052)+d*Math.cos(.052)
+        grove.push([a,height(a,b),b,1.27,.82+.1*Math.cos(d+u)])
+      }
+      plant(group,grove,true)
+    }
     // The garden axis and pond replace satellite scatter in front of Villa Bianca.
     plant(group,vergeTrees.filter(([x,,z])=>x<2776||x>2804||z<625||z>669))
     scene.add(group)
     return {...cell,group,dispose(){
       scene.remove(group)
       group.children.forEach(o=>{if(o instanceof T.InstancedMesh)o.dispose();else if(o instanceof T.Mesh){o.geometry.dispose();if(o.userData.ownMaterial)o.material.dispose()}})
-      texture.dispose();base.material.dispose()
+      texture.dispose();pools.dispose();base.material.dispose()
     }}
   }
   const chunks=new Map<number,ReturnType<typeof chunk>>()
   let promenade:ReturnType<typeof calata>|undefined
   let lastCar:Visit['car']|undefined
   let wide=0,framing=false
-  let previous='',yaw=0,tilt=0,idle=0,lastDrive=false
+  let previous='',armLength=0,yaw=0,tilt=0,idle=0,lastDrive=false
   function load(v:Visit){
     const p=person(v),a=Math.floor(p.x/size),b=Math.floor(p.z/size)
     const id=a+','+b
@@ -504,9 +526,10 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     }
   }
   const aim=new T.Vector3(),arm=new T.Vector3()
-  function view(s:State,dt:number,look:{x:number,y:number,center:boolean},low:boolean,reset:boolean,ultra:boolean){
+  function view(s:State,dt:number,look:{x:number,y:number,center:boolean},low:boolean,reset:boolean,ultra:boolean,showers=false,reduced=false){
     const v=s.imperia!,p=person(v),c=v.car
     load(v)
+    bounce.update(ultra,height(p.x,p.z))
     survey.light.move(p.x,p.z)
     closeUp(p,chunks.values(),s.dusk)
     if(!promenade&&p.x>2160&&p.x<3080&&p.z>1050&&p.z<1710){
@@ -519,20 +542,37 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       plant(scene,pots)
     }
     promenade?.(v,dt,low,s.dusk)
+    residents(v,dt,low,s.dusk)
     clock.value=v.tick/60;bob(clock.value,s.dusk);fountain(clock.value);wind(clock.value,p.x,p.z)
     const f=selected(v)
     if(ride?.root.name!==f?.name){
+      // Detach shared parts before disposing a previous selection.
+      car.body.add(driver.root)
+      driver.root.position.set(-.37,.13,0)
+      driver.root.scale.setScalar(.85)
+      car.root.add(roadShadow)
       ride?.dispose()
       ride=f?buildRide(f):undefined
       if(ride)mount.add(ride.root)
+      reflections.select(ride?.body)
+      if(ride&&f?.boat&&f.id!=='yacht'){
+        ride.root.add(driver.root)
+        driver.root.position.set(-.43,.73,.6)
+        driver.root.scale.setScalar(1)
+      }
+      if(ride?.body&&f){
+        vehicleImages(ride.root,f.id==='trail',lights,tex.clouds,f.name)
+        ride.body.add(driver.root)
+        ride.root.add(roadShadow)
+      }
     }
     car.root.visible=!f
     const lift=f?.air?(f.category==='Planes'?105:65):0
-    const y=height(p.x,p.z)+lift,sin=Math.sin(c.heading),cos=Math.cos(c.heading)
-    const bobbing=f?.boat?Math.sin(v.tick*.04)*.065:0
-    mount.position.set(c.x,height(c.x,c.z)+.04+lift+bobbing,c.z)
-    const pitch=f?.air?0:f?.boat?bobbing*.28:Math.atan((height(c.x+sin*1.5,c.z-cos*1.5)-height(c.x-sin*1.5,c.z+cos*1.5))/3)
-    const roll=f?.air?-v.steer*.42:f?.boat?-v.steer*.09:
+    const boat=afloat(v,f?.boat?f:undefined,s.dusk)
+    const y=(boat?.y??height(p.x,p.z))+lift,sin=Math.sin(c.heading),cos=Math.cos(c.heading)
+    mount.position.set(c.x,(boat?.y??height(c.x,c.z))+.04+lift,c.z)
+    const pitch=f?.air?0:boat?boat.pitch:Math.atan((height(c.x+sin*1.5,c.z-cos*1.5)-height(c.x-sin*1.5,c.z+cos*1.5))/3)
+    const roll=f?.air?-v.steer*.42:boat?boat.roll:
       Math.atan((height(c.x+cos,c.z+sin)-height(c.x-cos,c.z-sin))/2)-(f?.bike?v.steer*Math.min(1,Math.abs(c.speed)/6):0)
     mount.rotation.set(pitch,-c.heading,roll,'YXZ')
     if(ride)ride.animate(v,s.dusk)
@@ -552,13 +592,26 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
         joint('Forearm'+n).rotation.x=.64
       }
     }
+    // Load transfer rotates the sprung mass. Tires and contact shadow stay on grade.
+    if(lastCar!==c){lastSpeed=c.speed;bodyPitch=bodyRoll=0}
+    if(dt>0){
+      const accel=clamp((c.speed-lastSpeed)/dt,-15,10)
+      const lateral=clamp(c.speed*c.speed*Math.tan(v.steer)/2.58,-10,10)
+      const response=1-Math.exp(-dt*8)
+      bodyPitch+=(accel*.0028-bodyPitch)*response
+      bodyRoll+=(lateral*.0047-bodyRoll)*response
+      lastSpeed=c.speed
+    }
+    const sprung=ride?.body??car.body
+    sprung.rotation.set(bodyPitch,0,bodyRoll)
     driver.root.visible=v.driving
     if(v.driving){driver.jacket(fabrics[s.life.outfit]);driver.update(dt,0,'seated')}
     walker.root.position.set(p.x,y+.04,p.z);walker.root.rotation.y=-p.heading
     if(!v.driving){walker.jacket(fabrics[s.life.outfit]);walker.update(dt,p.speed,'idle')}
     marker.visible=!!v.goal
     if(v.goal)marker.position.set(v.goal.x,height(v.goal.x,v.goal.z)+4,v.goal.z)
-    if(reset||lastCar!==v.car||lastDrive!==v.driving||look.center){yaw=p.heading;tilt=idle=0}
+    const cut=reset||lastCar!==v.car||lastDrive!==v.driving||look.center
+    if(cut){yaw=p.heading;tilt=idle=0}
     if(lastCar!==v.car||lastDrive!==v.driving){wide=0;framing=false}
     if(lastCar!==v.car&&!v.driving){
       const stop=Object.values(walks).find(([x,z])=>p.x===x&&p.z===z)
@@ -585,17 +638,26 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     arm.set(-Math.sin(yaw),(f?.air?.39:v.driving?.26:.17)-tilt-(v.driving?pitch:0),Math.cos(yaw))
     let len=back
     if(!lift)for(let d=.4;d<back;d+=.22)if(imperia.blocked(p.x+d*arm.x,p.z+d*arm.z)){len=Math.max(.14,d-.52);break}
+    // Retract at once to clear masonry. Ease out once the street opens up.
+    if(!cut&&!reduced&&len>armLength)len=armLength+(len-armLength)*(1-Math.exp(-dt*7))
+    armLength=len
     walker.root.visible=!v.driving&&len>.8
     camera.position.copy(aim).addScaledVector(arm,len)
-    camera.position.y=Math.max(camera.position.y,height(camera.position.x,camera.position.z)+.55)
+    camera.position.y=Math.max(camera.position.y,(boat?0:height(camera.position.x,camera.position.z))+.55)
     aim.y+=tilt*2-.18
     if(v.driving)aim.addScaledVector(new T.Vector3(Math.sin(yaw),pitch,-Math.cos(yaw)),3)
     camera.lookAt(aim);camera.far=4900;camera.fov=vertical?68+wide*.7:58+wide;camera.updateProjectionMatrix()
-    lights.late.value=+s.dusk;lights.wet.value=+s.wet
+    const wet=showers||s.wet,time=v.tick/60
+    const intensity=showers?showerStrength(time):0
+    const shelteredView=sheltered(p.x,p.z)||sheltered(camera.position.x,camera.position.z)
+    lights.late.value=+s.dusk;lights.wet.value=+wet
+    lights.ripple.value.set(time,ultra&&!reduced&&!shelteredView?intensity:0)
     lights.car.value.set(c.x,c.z,cos,sin)
-    sky(v.tick/60,s.dusk,camera.position,low,s.wet?.28:0,ultra)
-    reflections.update(v,s.dusk,s.wet)
+    sky(time,s.dusk,camera.position,low,showers?.45+.43*intensity:wet?.28:0,ultra)
+    rain.update(time,0,s.dusk,low,ultra)
+    reflections.update(v,s.dusk,wet)
+    rain.update(time,reduced||shelteredView?0:intensity,s.dusk,low,ultra)
     return yaw
   }
-  return {scene,view,dispose(){ride?.dispose();reflections.dispose()},reset(){previous='';lastDrive=!lastDrive}}
+  return {scene,view,dispose(){rain.dispose();bounce.dispose();car.body.add(driver.root);car.root.add(roadShadow);ride?.dispose();reflections.dispose()},reset(){previous='';lastDrive=!lastDrive}}
 }

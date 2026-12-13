@@ -57,10 +57,10 @@ export async function makeView(canvas:HTMLCanvasElement){
       resize(1)
     },
     get yaw(){return yaw},get scale(){return scale},
-    render(s:State,dt:number,look:{x:number,y:number,center:boolean}){
-      yaw=riviera.view(s,dt,look,small||scale<.88,first,ultra)
+    render(s:State,dt:number,look:{x:number,y:number,center:boolean},showers=false,reduced=false){
+      yaw=riviera.view(s,dt,look,small||scale<.88,first,ultra,showers,reduced)
       first=false
-      post.render(riviera.scene,s.wet,scale>.76&&!lowTier,s.imperia!.tick/60,s.dusk,ultra)
+      post.render(riviera.scene,s.wet||showers,scale>.76&&!lowTier,s.imperia!.tick/60,s.dusk,ultra,dt,showers,reduced)
     },
     dispose(){riviera.dispose();map.dispose();blob.dispose();contactMat.dispose();post.dispose();renderer.dispose()}
   }

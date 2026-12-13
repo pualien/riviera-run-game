@@ -6,7 +6,13 @@ Drive with WASD, brake with Space and stop to exit with E. Touch controls also w
 
 ## Lighting and landscape
 
-Open **Pause → Settings → Imperia** to switch on **Wet streets** or **Dusk**. Try Calata Cuneo looking west for long shadows, illuminated shops and wet paving. The sun angles are artistic, with no live weather or astronomical time calculation.
+Open **Pause → Settings → Imperia** to switch on **Rain showers**, **Wet streets** or **Dusk**. Rain brings in cloud cover, coastal haze, falling drops and wet reflections. Leave Wet streets on when you turn off Rain showers to keep the pavement damp. The covered Santa Chiara passage and Calata shop thresholds soften the rain sound and suppress nearby streaks.
+
+Ultra adds expanding ripples on wet paving and gradual exposure changes between shade and sun. Reduced motion disables the streaks, ripples, exposure adaptation and camera easing. The other weather effects remain available.
+
+Walk along Calata Cuneo to see counters, shelves and chalkboards through the shop windows. The rooms use perspective shading and cannot be entered. Listen for surf coming from the nearest section of shoreline and engines panning past you. The soundscape is synthesized locally. With the production preview running, `node tests/coastal.mjs` checks the weather and audio controls and saves screenshots under `output/playwright/coastal`.
+
+Try Calata Cuneo looking west for long shadows, illuminated shops and wet paving. The sun angles are artistic, with no live weather or astronomical time calculation.
 
 On supported desktop GPUs the car samples a local environment capture when parked. Wet-road and sea reflections use visible screen data and can fade near the edge. Touch devices use lighter reflections, and dynamic resolution can disable some effects under load.
 

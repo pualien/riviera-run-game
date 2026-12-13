@@ -148,25 +148,29 @@ export function landmarks(scene:T.Scene){
 
 // Grain and wavelets use world coordinates, so changing streaming cells cannot
 // cause the detail to shift relative to the tires.
-export function surface(texture:T.Texture,time:{value:number},asphalt:T.Texture,paving:T.Texture,lights:Lighting){
+export function surface(texture:T.Texture,pools:T.DataTexture,time:{value:number},asphalt:T.Texture,roadNR:T.Texture,paving:T.Texture,lights:Lighting){
   const mat=new T.MeshStandardMaterial({map:texture,roughness:.92})
   mat.onBeforeCompile=s=>{
     s.uniforms.localColor={value:survey.satellite}
     s.uniforms.roadSurvey={value:survey.streets}
     s.uniforms.setts={value:repeatScan('setts')}
     s.uniforms.settsNormal={value:repeatScan('setts-normal')}
+    s.uniforms.lampField={value:pools}
+    s.uniforms.imRoadNR={value:roadNR}
     s.uniforms.imPaving={value:paving}
     s.uniforms.hills={value:repeatScan("hills")};s.uniforms.sand={value:repeatScan("beach")};s.uniforms.imTime=time;s.uniforms.imAsphalt={value:asphalt}
     s.vertexShader='varying vec3 imP;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       imP=(modelMatrix*vec4(position,1.)).xyz;`)
-    s.fragmentShader='varying vec3 imP;uniform float imTime;uniform sampler2D roadSurvey,localColor,imAsphalt,hills,sand,imPaving,setts,settsNormal;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+    s.fragmentShader='varying vec3 imP;uniform float imTime;uniform sampler2D lampField,roadSurvey,localColor,imAsphalt,imRoadNR,hills,sand,imPaving,setts,settsNormal;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
       vec2 p=imP.xz;
       if(diffuseColor.b>diffuseColor.g*3.5)discard;
       vec3 base=diffuseColor.rgb;
       vec3 scan=texture2D(imAsphalt,p*.21).rgb;
+      vec3 tarNR=texture2D(imRoadNR,p*.21).rgb;
       float road=1.-smoothstep(.012,.036,abs(diffuseColor.b-diffuseColor.r));
+      float nearTar=road*(1.-smoothstep(24.,85.,distance(imP,cameraPosition)));
       diffuseColor.rgb*=mix(vec3(.81)+scan,vec3(.39)+scan*3.6,road);
       float green=smoothstep(.018,.052,base.g-base.r);
       vec3 fieldSample=texture2D(hills,p*.042).rgb;
@@ -197,10 +201,20 @@ export function surface(texture:T.Texture,time:{value:number},asphalt:T.Texture,
         float glint=smoothstep(1.58,2.,w);
         diffuseColor.rgb=mix(vec3(.023,.16,.22),vec3(.07,.38,.45),.44+w*.19)+vec3(.24,.25,.24)*glint;
       }`)
-    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`
+    s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor=mix(roughnessFactor,clamp(tarNR.b,.52,.98),nearTar);
+    `).replace('#include <normal_fragment_maps>',`
       #include <normal_fragment_maps>
       vec2 tilt=texture2D(settsNormal,stoneUV).xy*2.-1.;
-      normal=normalize(normal+mat3(viewMatrix)*vec3(tilt.x,0.,tilt.y)*apron*.43);`)
+      tilt=tilt*apron*.43+(tarNR.rg*255.-128.)/127.*nearTar*mix(.48,.16,rvWet);
+      normal=normalize(normal+mat3(viewMatrix)*vec3(tilt.x,0.,tilt.y));`)
+    s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      if(rvLate>.0){
+        float light=texture2D(lampField,vMapUv).r;
+        totalEmissiveRadiance+=vec3(1.,.51,.19)*light*(diffuseColor.rgb*1.52+.042);
+      }`)
     roadLighting(s,lights)
   }
   return mat

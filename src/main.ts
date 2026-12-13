@@ -93,8 +93,8 @@ async function boot(){
   function draw(dt:number){
     const options=ui.settings
     refresh()
-    view.render(state,dt,ui.input.look(dt))
-    if(ui.playing)audio.update(state,options.muted?0:options.volume,view.yaw,options.voices,line=>ui.caption(line,2,0),options.station,options.music)
+    view.render(state,dt,ui.input.look(dt),options.showers,options.reduced)
+    if(ui.playing)audio.update(state,options.muted?0:options.volume,view.yaw,options.voices,line=>ui.caption(line,2,0),options.station,options.music,options.showers)
     stats.hidden=!options.diagnostics||!ui.playing
     if(!stats.hidden){
       const info=view.renderer.info.render

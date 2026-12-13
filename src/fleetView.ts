@@ -70,9 +70,47 @@ function wheels(root:T.Group,p:Parts,f:Vehicle){
 function vessel(root:T.Group,p:Parts,{id,color:c}:Vehicle){
   const yacht=id==='yacht',rib=id==='rib',fishing=id==='gozzo'
   const trim=fishing||id==='speed'?wood:white
-  p.oval(c,1.24,.79,3.8,0,.12,0)
-  p.oval(trim,1.27,.39,3.77,0,.54,0)
-  p.box(white,1.94,.18,4.52,0,.84,0,.09)
+  // Loft the keel, chine, waterline stripe and gunwale through transverse
+  // sections. Gozzo has a narrower stern, the planing hulls a flat transom.
+  const stations=[[-3.86,.025,1.21],[-3.5,.49,1.11],[-3.05,.82,1.01],[-2.45,1.02,.92],
+    [-1.6,1.17,.85],[0,1.24,.82],[1.73,1.2,.82],[2.75,fishing?.87:1.13,.83],
+    [3.36,fishing?.45:1.05,.84],[3.57,fishing?.17:.98,.85]]
+  const panel=(a:T.Vector3,b:T.Vector3,d:T.Vector3,e:T.Vector3,tint:number)=>{
+    const g=new T.BufferGeometry().setFromPoints([a,b,d,d,b,e])
+    g.computeVertexNormals()
+    p.append(g,tint)
+  }
+  const section=([z,w,h]:number[],s:number)=>[
+    point(-.54,z),point(-.19,z,s*w*.75),point(.17,z,s*w*.91),
+    point(.234,z,s*w*.93),point(h-.09,z,s*w),point(h,z,s*w),point(h,z,0)
+  ]
+  const colors=[dark,c,white,c,metal,trim]
+  for(let i=1;i<stations.length;i++){
+    for(const s of sides){
+      const a=section(stations[i-1],s),b=section(stations[i],s)
+      const [left,right]=s>0?[b,a]:[a,b]
+      for(let j=0;j<colors.length;j++)panel(left[j],right[j],left[j+1],right[j+1],colors[j])
+      p.rail(white,.029,a[5],b[5])
+      if(!rib)for(let k=1;k<7;k++)
+        p.rail(0x71442b,.009,a[5].clone().lerp(a[6],k/7),b[5].clone().lerp(b[6],k/7))
+    }
+  }
+  for(const s of sides){
+    const row=s>0?stations.at(-1)!:stations[0],a=section(row,-s),b=section(row,s)
+    for(let j=0;j<5;j++)panel(a[j],b[j],a[j+1],b[j+1],colors[j])
+    p.rail(metal,.028,point(.89,2.7,s*.91),point(.89,2.99,s*.91))
+    p.rail(metal,.037,point(.84,2.84,s*.91),point(.91,2.84,s*.91))
+  }
+  p.box(white,1.94,.13,4.52,0,.873,0,.056)
+  if(!rib&&!fishing){
+    p.box(wood,1.96,.11,.44,0,.28,3.73,.049)
+    for(let i=-5;i<=5;i++)p.box(metal,.011,.014,.39,i*.164,.341,3.74)
+    for(const s of sides){
+      p.rail(metal,.032,point(.25,3.69,s*.78),point(.61,3.53,s*.78))
+      p.box(metal,.22,.07,.092,s*.56,.53,3.589,.025)
+    }
+    p.box(dark,.5,.133,.035,0,.55,3.584)
+  }
   for(const s of sides){
     if(rib)p.oval(c,.32,.32,3.29,s*1.04,.63,0)
     p.rail(metal,.023,point(1.14,-2,s*.91),point(1.14,2,s*.91))
@@ -91,7 +129,17 @@ function vessel(root:T.Group,p:Parts,{id,color:c}:Vehicle){
     p.rail(wood,.06,point(.8,1.77),point(3.2,1.77))
     p.rail(wood,.04,point(2.61,1.77,-1),point(2.61,1.77,1))
     for(let i=0;i<3;i++)p.box(wood,.88,.25,.48,0,1.04+i*.25,-1,.025)
-  }else p.box(glass,1.64,.47,.087,0,1.15,-.61,.04,.32)
+  }else{
+    p.box(glass,1.64,.47,.087,0,1.15,-.61,.04,.32)
+    p.box(wood,1.61,.21,.33,0,1,-.46,.06)
+    p.append(new T.TorusGeometry(.164,.019,7,28).rotateX(-.52),dark,-.41,1.13,-.24)
+    for(const s of sides){
+      p.box(white,.73,.48,.14,s*.433,1.21,.97,.061,-.19)
+      p.box(wood,.63,.3,.037,s*.433,1.21,1.05,.016,-.19)
+      p.rail(metal,.022,point(1.38,-.54,s*.79),point(.94,-.68,s*.79))
+    }
+    p.rail(metal,.022,point(1.38,-.54,-.79),point(1.38,-.54,.79))
+  }
 }
 
 function flyer(root:T.Group,p:Parts,f:Vehicle){
@@ -154,13 +202,25 @@ function flyer(root:T.Group,p:Parts,f:Vehicle){
 export function buildRide(f:Vehicle){
   const root=new T.Group(),p=batch()
   root.name=f.name
+  let body:T.Group|undefined
   let animate:(v:Visit,dusk:boolean)=>void=()=>{}
   if(f.bike)animate=wheels(root,p,f)
   else if(f.boat)vessel(root,p,f)
   else if(f.air)animate=flyer(root,p,f)
   else {
     const car=makeCar(f.id==='trail'?'pickup':f.id==='rosso'?'coupe':'sedan',f.color)
+    body=car.body
     root.add(car.root)
+    if(f.id==='rosso'){
+      // Rear valance, diffuser vanes and a louvred engine cover.
+      p.box(dark,1.44,.137,.16,0,.24,2.067,.03)
+      for(let j=-3;j<=3;j++)p.box(0x36393b,.021,.144,.27,j*.126,.191,2.046,.009,-.15)
+      for(const s of sides){
+        p.box(dark,.062,.105,1.75,s*.907,.228,0,.025)
+        p.box(dark,.093,.132,.276,s*.785,.954,1.867,.024)
+        for(let i=0;i<5;i++)p.box(dark,.32,.018,.024,s*.46,.872,1.68+i*.036)
+      }
+    }
     if(f.id==='mini')root.scale.set(.87,1,.71)
     if(f.id==='trail'||f.id==='estate'){
       const h=f.id==='trail'?1.72:1.45
@@ -170,8 +230,8 @@ export function buildRide(f:Vehicle){
     }
     animate=(v,dusk)=>car.update(v.travel,v.steer,v.car.speed<0,0,dusk,v.tick)
   }
-  if(!['mini','rosso','float','twin'].includes(f.id))p.add(root,.29)
-  return {root,animate,dispose(){
+  if(!['mini','float','twin'].includes(f.id))p.add(body??root,.29)
+  return {root,body,animate,dispose(){
     root.removeFromParent()
     root.traverse(o=>{
       if(o instanceof T.InstancedMesh)o.dispose()

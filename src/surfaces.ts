@@ -265,6 +265,7 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
   sun.shadow.normalBias=.022;sun.shadow.bias=-.000065;sun.shadow.radius=2.35
   const fill=new T.HemisphereLight(0xfffaff,0xd7b595)
   scene.add(sun,sun.target,fill)
+  const overcastTint=new T.Color()
   const fog=scene.fog=new T.FogExp2(0xf6d8b7,.00356)
   const right=new T.Vector3(),up=new T.Vector3()
   let last=-1
@@ -299,10 +300,11 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
     dome.position.copy(p)
     if(coast){
       ocean.position.set(Math.round(p.x/4)*4,0,Math.round(p.z/4)*4)
-      fog.density=dusk?.0011:.00078
-      sun.intensity=dusk?2.45:4.65
+      fog.density=(dusk?.0011:.00078)+cloud*cloud*.0025
+      fog.color.set(dusk?0xb38381:0xb7cade).lerp(overcastTint.set(dusk?0x777e93:0x9caec0),cloud)
+      sun.intensity=(dusk?2.45:4.65)*(1-cloud*.78)
       sun.color.set(dusk?0xff9962:0xffe6c6)
-      fill.intensity=dusk?.64:.84
+      fill.intensity=(dusk?.64:.84)+cloud*.31
       scene.environmentIntensity=dusk?.38:.5
     }
     // Stabilize the shadow grid in the light's own basis when driving.

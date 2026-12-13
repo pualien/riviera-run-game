@@ -59,7 +59,7 @@ export function roadFinish(road:District['roads'][number]){
   const width=road[1]
   const shoulder=dirt?.44:sidewalk==='both'?3.3:sidewalk==='no'?.48:type==='residential'?1.9:width>6?.92:.6
   const shade=surface==='concrete'?'#9c9b97':type==='motorway'?'#55565a':type==='service'?'#777672':'#69696b'
-  return {type,dirt,blocks,shoulder,shade,center:!dirt&&width>=6.5&&(oneway!=='yes'||Number(lanes)>=2),bridge:bridge==='yes'}
+  return {type,oneway,dirt,blocks,shoulder,shade,center:!dirt&&width>=6.5&&(oneway!=='yes'||Number(lanes)>=2),bridge:bridge==='yes'}
 }
 export function crossingPaint(g:CanvasRenderingContext2D,x:number,z:number){
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
@@ -145,4 +145,25 @@ export function streetObjects(city:Imperia,p:XY,range:number,put:Put,bulb:Put,po
       }
     }
   }
+}
+
+// Bake a 2 m grid of lamp irradiance per streamed block, including overlap
+// from adjoining blocks. The mask is linear data, separate from road color.
+export function pavementLight(x:number,z:number){
+  const pixels=new Uint8Array(96*96)
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+    const section=sectors.get(key(x+i*192,z+j*192))
+    for(const f of section?.points??[]){
+      if(f.kind!=='street_lamp')continue
+      const u=(f.x-x-1)*.5,v=(f.z-z-1)*.5
+      for(let b=Math.max(0,Math.ceil(v-7));b<=Math.min(95,v+7);b++)
+        for(let a=Math.max(0,Math.ceil(u-7));a<=Math.min(95,u+7);a++){
+          const r2=4*((a-u)**2+(b-v)**2)
+          const light=Math.max(0,1-r2/196)*Math.pow(1+r2/29.5,-1.5)
+          const index=(95-b)*96+a
+          pixels[index]=Math.min(255,pixels[index]+Math.round(230*light))
+        }
+    }
+  }
+  return pixels
 }

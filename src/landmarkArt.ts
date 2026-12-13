@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {batch} from './bikes'
-import {paint} from './surfaces'
+import {paint,perturb} from './surfaces'
 import {imperia,tileKey} from './imperia'
 import {gallery,portWalk} from './landmarkStops'
 
@@ -14,8 +14,28 @@ const vec=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 function frontage(group:T.Group,x:number,z:number,yaw:number,grade=imperia.height(x,z)){
   const b=batch(),sin=Math.sin(yaw),cos=Math.cos(yaw)
   const world=(u:number,y:number,d:number)=>vec(x+u*cos+d*sin,grade+y,z-u*sin+d*cos)
-  function finish(){
+  function finish(plaster?:T.MeshStandardMaterial,evening?:{value:number}){
     const mesh=b.add(group,.81,.035)
+    if(plaster){
+      // Each triangle owns its vertices. Project onto its dominant plane in
+      // metres, keeping stone grain consistent across openings and returns.
+      const geo=mesh.geometry,{position,normal,color}=geo.attributes
+      const uv=new Float32Array(position.count*2),mask=new Float32Array(position.count)
+      const pane=new T.Color(glass)
+      for(let i=0;i<position.count;i+=3){
+        const nx=Math.abs(normal.getX(i)),ny=Math.abs(normal.getY(i)),nz=Math.abs(normal.getZ(i))
+        for(let j=i;j<i+3;j++){
+          uv[2*j]=(nx>nz?position.getZ(j):position.getX(j))/2.23
+          uv[2*j+1]=(ny>Math.max(nx,nz)?position.getZ(j):position.getY(j))/2.23
+          mask[j]=Math.abs(color.getX(j)-pane.r)<.00001&&Math.abs(color.getZ(j)-pane.b)<.00001?1:0
+        }
+      }
+      geo.setAttribute('uv',new T.BufferAttribute(uv,2))
+      geo.setAttribute('pane',new T.BufferAttribute(mask,1))
+      mesh.material.map=plaster.map
+      mesh.material.normalMap=plaster.normalMap
+      mesh.material.normalScale.setScalar(.52)
+    }
     // Mottled limewash, vertical runoff and a darker splash zone near grade.
     mesh.material.onBeforeCompile=s=>{
       s.vertexShader='varying vec3 facadePoint;\n'+s.vertexShader.replace('#include <begin_vertex>', `
@@ -38,6 +58,24 @@ function frontage(group:T.Group,x:number,z:number,yaw:number,grade=imperia.heigh
         diffuseColor.rgb*=.855+.14*plaster(st*1.6)+.09*stain+.06*grit;
         diffuseColor.rgb*=1.-base*vec3(.18,.2,.24);
       `)
+      if(plaster){
+        s.uniforms.evening=evening!
+        s.vertexShader='attribute float pane; varying float windowMask;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          windowMask=pane;`)
+        s.fragmentShader='varying float windowMask; uniform float evening;\n'+s.fragmentShader
+          .replace('#include <map_fragment>',`
+            vec3 lime=texture2D(map,vMapUv).rgb*vec3(1.43,1.53,1.66);
+            diffuseColor.rgb*=mix(vec3(1.),lime,.66*(1.-windowMask));`)
+          .replace('#include <roughnessmap_fragment>',`
+            vec3 surfaceNR=texture2D(normalMap,vNormalMapUv).rgb;
+            float roughnessFactor=mix(clamp(surfaceNR.b,.55,.98),.16,windowMask);
+            surfaceNR.rg=mix(surfaceNR.rg,vec2(128./255.),windowMask);`)
+          .replace('#include <normal_fragment_maps>',perturb)
+          .replace('#include <emissivemap_fragment>',`
+            totalEmissiveRadiance+=vec3(.92,.44,.14)*windowMask*evening*
+              (.33+.44*smoothstep(0.,6.,facadePoint.y));`)
+      }
     }
     mesh.userData.ownMaterial=true
     mesh.rotation.y=yaw
@@ -271,13 +309,7 @@ function villa(f:Front,grock:boolean){
       }
     }
   }
-  for(const u of [-12,-9,16])for(const d of [9,15,21]){
-    f.drum(u,0,d,.19,7,wood)
-    for(let i=0;i<9;i++){
-      const radius=.49+.47*Math.sin(i*.41)
-      f.oval(i%2?0x345138:0x435f38,radius,1.57,radius,u+.18*Math.sin(i*2),i*.77,d+.17*Math.cos(i))
-    }
-  }
+
 }
 
 function olive(f:Front){
@@ -311,7 +343,7 @@ const sites:[number,number,number,number,number,number,number,(f:Front)=>void][]
   [1280.9,1732.5,1277,1752.1,.71,11.3,0xe9c9a1,f=>villa(f,false)],
   [2240.7,733.9,2258.75,739.45,1.86,11.5,0xc09b75,olive]
 ]
-export function landmark(group:T.Group,path:number[],low:number){
+export function landmark(group:T.Group,path:number[],low:number,plaster:T.MeshStandardMaterial,evening:{value:number}){
   // Via del Monastero continues under the east wing beyond the last open bay.
   // Leave the ground floor open between the two solid returns of the building.
   if(path[0]===388.8&&path[1]===3007.3){
@@ -361,7 +393,7 @@ export function landmark(group:T.Group,path:number[],low:number){
       }
     }
   }
-  draw(f);f.finish()
+  draw(f);f.finish(plaster,evening)
   return true
 }
 

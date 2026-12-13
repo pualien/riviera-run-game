@@ -1,3 +1,5 @@
+import {cityTraffic,type Driver} from './cityTraffic'
+import {advanceTraffic,nearDante,trafficPose,carGap,type Motorist} from './piazzaTraffic'
 import {selected,type Vehicle} from './fleet'
 import {walks,galleryDistance} from './landmarkStops'
 import {attachStreets,streetMap} from './streetSurvey'
@@ -12,7 +14,7 @@ import type {Input} from './types'
 export type XY={x:number,z:number}
 export type Stop=XY&{name:string}
 type Body=XY&{speed:number,heading:number}
-export type Visit={vehicle?:string,delivery?:number,deliverySpeed?:number,active:boolean,tick:number,car:Body,foot:Body,driving:boolean,travel:number,steer:number,goal?:Stop}
+export type Visit={motorists?:Driver[],traffic?:Motorist[],vehicle?:string,delivery?:number,deliverySpeed?:number,active:boolean,tick:number,car:Body,foot:Body,driving:boolean,travel:number,steer:number,goal?:Stop}
 type Street=[number,number,string,number,number[]]
 type Building=[number,number,number[],string]
 type Land=[string,number[]]
@@ -218,6 +220,7 @@ export class Imperia{
   }
 }
 export let imperia:Imperia
+let network:ReturnType<typeof cityTraffic>|undefined
 let loading:Promise<void>|undefined
 export function loadImperia(){
   return loading??=(async()=>{
@@ -227,6 +230,7 @@ export function loadImperia(){
     const [layer]=await Promise.all([streetMap(),preparePhotos(),prepareDetails(),prepareSurvey()])
     imperia=new Imperia(data)
     attachStreets(imperia,layer)
+    network=cityTraffic(imperia)
   })().catch(e=>{loading=undefined;throw e})
 }
 export function travel(v:Visit,stop:XY & {name?:string}){
@@ -236,6 +240,7 @@ export function travel(v:Visit,stop:XY & {name?:string}){
   // Face the cathedral on arrival at the west side of the piazza.
   const facing=distance(stop,sights[2])<1&&heading<0?heading+Math.PI:heading
   if(local({x,z})&&serviceDistance({x,z},v.delivery??122)<4){v.delivery=x>2620?60:205;v.deliverySpeed=0}
+  delete v.traffic;delete v.motorists
   v.car={x,z,heading:facing,speed:0};v.driving=true;v.steer=0;v.goal=undefined
   const walk=stop.name&&walks[stop.name]
   if(walk){
@@ -292,15 +297,19 @@ export function move(v:Visit,i:Input,press:boolean){
     if(press){travel(v,p);return 'Back on the road'}
     return cruise(v,f,i)
   }
+  const roundabout=nearDante(p)
+  if(roundabout)advanceTraffic(v)
+  network?.advance(v,p)
   const atPort=local(p)
   if(atPort)advanceService(v)
   const truck=(x:number,z:number)=>atPort&&serviceDistance({x,z},v.delivery!)<.36
+  const traffic=(x:number,z:number)=>v.motorists?.some(a=>carGap({x,z},a)<(drive?1.65:.32))||roundabout&&v.traffic?.some(a=>carGap({x,z},trafficPose(a.travel))<.32)
   if(press&&visitAction(v)){
     p.speed=0
     if(drive){
       for(const side of [-1.65,1.65]){
         const x=p.x+side*Math.cos(p.heading),z=p.z+side*Math.sin(p.heading)
-        if(truck(x,z)||imperia.blocked(x,z)||!inside(imperia.data.boundary,x,z))continue
+        if(truck(x,z)||traffic(x,z)||imperia.blocked(x,z)||!inside(imperia.data.boundary,x,z))continue
         v.foot={...p,x,z};v.driving=false;return ''
       }
       return 'Move to an open stretch of road'
@@ -321,7 +330,7 @@ export function move(v:Visit,i:Input,press:boolean){
   const ds=p.speed/60,s=Math.sin(p.heading),c=Math.cos(p.heading)
   const x=p.x+s*ds,z=p.z-c*ds
   const front=drive?Math.sign(ds)*(f?.bike?.9:1.75):0
-  const blocked=(xx:number,zz:number)=>truck(xx,zz)||imperia.blocked(xx,zz)||!inside(imperia.data.boundary,xx,zz)
+  const blocked=(xx:number,zz:number)=>truck(xx,zz)||traffic(xx,zz)||imperia.blocked(xx,zz)||!inside(imperia.data.boundary,xx,zz)
   if(blocked(x,z)||drive&&atPort&&serviceDistance({x,z},v.delivery!)<1.08||drive&&(f?.bike?[-.32,.32]:[-.78,.78]).some(k=>blocked(x+s*front+c*k,z-c*front+s*k))||
      !drive&&distance({x,z},v.car)<1.17){
     p.speed=0;return ''

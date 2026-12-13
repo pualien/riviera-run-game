@@ -332,6 +332,27 @@ function receivingHand(mesh:T.SkinnedMesh){
   g.morphAttributes.position=[delta]
 }
 
+// Authored eye patch is centred at 1.651 m. Compress the cornea behind
+// the moving lid seam while leaving eyebrows and cheekbones stationary.
+function blinkTarget(g:T.BufferGeometry,style:Style){
+  const {position,uv}=g.attributes
+  const delta=new T.BufferAttribute(new Float32Array(position.count*3),3)
+  for(let i=0;i<position.count;i++){
+    const x=Math.abs(position.getX(i)),y=position.getY(i),z=position.getZ(i)
+    const region=uv.getY(i)
+    const center=1.651+(x-.032)*.0785
+    const dy=y-center-(style==='walker'?.009*T.MathUtils.smoothstep(y,1.55,1.69):0)
+    if(region===-4)delta.setXYZ(i,0,-dy-.002,.004)
+    else if(region===-1&&z<-.094&&x>.015&&x<.049&&Math.abs(dy)<.013){
+      const weight=1-T.MathUtils.smoothstep(Math.abs(dy),.005,.013)
+      delta.setXYZ(i,0,-(dy+.002)*weight,-.001*weight)
+    }
+  }
+  delta.name='Blink'
+  g.morphTargetsRelative=true
+  g.morphAttributes.position=[...(g.morphAttributes.position??[]),delta]
+}
+
 export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:Style='courier'){
   const root=cloneSkin(original.scene) as T.Group
   const mesh=part(root,'Jacket') as T.SkinnedMesh
@@ -343,9 +364,12 @@ export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:
     if(style==='courier')mesh.geometry=mesh.geometry.clone()
     portrait(mesh.geometry,style)
     if(style==='Teo')receivingHand(mesh)
+    blinkTarget(mesh.geometry,style)
     wardrobe.set(style,mesh.geometry)
   }
-  if(style==='Teo')mesh.updateMorphTargets()
+  mesh.updateMorphTargets()
+  const eyelids=mesh.morphTargetDictionary!.Blink
+  const phase=Array.from(style).reduce((a,c)=>a+c.charCodeAt(0),0)*.071
   if(style==='crew')part(root,'Head').add(deckCap())
   if(style in cast){
     root.name=style
@@ -404,6 +428,8 @@ export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:
     if(mesh.morphTargetInfluences)mesh.morphTargetInfluences[0]=0
     speed=Math.abs(speed)
     seconds+=dt
+    const blink=(seconds+phase)%(3.35+.53*Math.cos(phase))
+    mesh.morphTargetInfluences![eyelids]=T.MathUtils.smoothstep(blink,0,.065)*(1-T.MathUtils.smoothstep(blink,.09,.205))
     moving=speed>(moving?.08:.18)
     const free=action==='carry'||action==='idle'||action==='lift'||action==='signal'
     const run=clamp((speed-2.2)/1.4,0,1)
@@ -537,6 +563,9 @@ export async function loadPeople(){
     `).replace('#include <roughnessmap_fragment>',`
       float bodyLF = regionLF > 3.5 ? .24 : (regionLF > 2.5 ? .63 : (regionLF > 1.5 ? .49 : .52));
       float roughnessFactor = mix(bodyLF, weaveLF.b, clothLF);
+      float skinLF=1.-step(.25,abs(regionLF-1.));
+      float grazingLF=1.-max(0.,dot(normalize(vViewPosition),normalize(vNormal)));
+      diffuseColor.rgb*=1.+skinLF*vec3(.21,.045,.02)*grazingLF*grazingLF;
     `).replace('#include <normal_fragment_maps>',`
       vec2 xyLF = (weaveLF.rg * 2. - 1.) * clothLF;
       normal = normalize(tbn * vec3(xyLF, sqrt(max(0.,1. - dot(xyLF,xyLF)))));

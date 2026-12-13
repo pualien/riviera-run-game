@@ -54,6 +54,36 @@ export function cartography(g:Ctx,t:Tile|District,detail:boolean){
   }
   if(detail)for(const road of t.roads){
     const [kind,w,,,q]=road
+    if(kind!==0||w<4.5)continue
+    const f=roadFinish(road)
+    if(f.dirt||f.blocks||f.bridge)continue
+    // Keep repair seams and tire tracks clipped to the lane, with a stable
+    // phase on both sides of streaming boundaries.
+    g.save()
+    outline(g,q)
+    g.lineWidth=w*.52
+    g.strokeStyle='rgba(40,37,35,.055)';g.stroke()
+    for(let i=2;i<q.length;i+=2){
+      const x=q[i-2],z=q[i-1],dx=q[i]-x,dz=q[i+1]-z,len=Math.hypot(dx,dz)
+      if(len<12)continue
+      g.save();g.translate(x,z);g.rotate(Math.atan2(dz,dx))
+      const phase=Math.abs(Math.sin(x*71+z*13))
+      for(let d=4+phase*18;d<len-4;d+=37){
+        const offset=(phase-.5)*w*.5
+        g.fillStyle='rgba(40,38,34,.21)'
+        g.fillRect(d-1.6,offset-.8,3.2,1.6)
+        g.fillStyle='rgba(95,94,90,.84)'
+        g.fillRect(d-1.39,offset-.63,2.77,1.26)
+        g.beginPath();g.arc(d,offset,.4,0,Math.PI*2)
+        g.fillStyle='#414243';g.fill()
+        g.lineWidth=.12;g.strokeStyle='#88827c';g.stroke()
+      }
+      g.restore()
+    }
+    g.restore()
+  }
+  if(detail)for(const road of t.roads){
+    const [kind,w,,,q]=road
     const f=roadFinish(road)
     if(f.type==='steps'){
       outline(g,q);g.strokeStyle='#d5ccba';g.lineWidth=w;g.setLineDash([.18,.36]);g.lineCap='butt';g.stroke()

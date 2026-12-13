@@ -1,5 +1,5 @@
 """Estimate local facade relief from stereo points supported by footprint edges."""
-import numpy as np,json,gzip
+import numpy as np,json,gzip,warnings
 from pathlib import Path
 from shapely import STRtree,LineString,Point
 from scipy.interpolate import LinearNDInterpolator
@@ -26,6 +26,7 @@ for i,(h,color,q,tag) in enumerate(city['buildings']):
         refs.append((i,j,a,(b-a)/span,span,h))
 tree=STRtree(edges)
 best={}
+views={}
 for key,points in pairs.items():
     first,last=key.split()
     p,q=[np.array(photos[k][:2]) for k in (first,last)]
@@ -46,7 +47,7 @@ for key,points in pairs.items():
         if abs(side)<2:continue
         delta=(world-a)@normal*np.sign(side)
         ok=(np.abs(delta)<1.25)&(proj>.12)&(proj<L-.12)&(rise>1.8)&(rise<H-.2)
-        if ok.sum()<7 or np.ptp(proj[ok])<1.6 or np.ptp(rise[ok])<1.6:continue
+        if ok.sum()<6 or np.ptp(proj[ok])<1.2 or np.ptp(rise[ok])<1.2:continue
         x,y,d=proj[ok],rise[ok],delta[ok]
         A=np.c_[x,y,np.ones(len(x))]
         plane=np.linalg.lstsq(A,d,rcond=None)[0]
@@ -56,11 +57,34 @@ for key,points in pairs.items():
         yy,xx=np.mgrid[0:H:21j,0:L:25j]
         try:depth=LinearNDInterpolator(np.c_[x,y],np.clip(residual,-.135,.135),fill_value=0)(xx,yy)
         except QhullError:continue
+        # Register per-view residuals before fusion. Never interpolate across
+        # gaps between independent convex hulls.
+        supported=depth!=0
+        views.setdefault((i,j),[]).append((key,np.where(supported,depth,np.nan),len(x)))
+        if len(x)<7 or np.ptp(x)<1.6 or np.ptp(y)<1.6:continue
         count=np.count_nonzero(depth)
         if count<6 or count<=best.get((i,j),{}).get('support',0):continue
         grid=gaussian_filter(depth,.62)
         grid[:,[0,-1]]=0;grid[[0,-1],:]=0
         best[i,j]=dict(pair=key,support=int(count),points=int(len(x)),depth=np.rint(grid.flatten()*1000).astype(int).tolist())
+for edge,samples in views.items():
+    if len(samples)<2:continue
+    layers=np.stack([layer for _,layer,_ in samples])
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', RuntimeWarning)
+        median=np.nanmedian(layers,axis=0)
+        spread=np.nanmedian(abs(layers-median),axis=0)
+    # Require overlapping evidence within 4 cm for newly admitted surfaces.
+    overlap=(np.isfinite(layers).sum(axis=0)>=2)&(spread<.04)
+    if overlap.sum()<6:continue
+    fused=np.where(spread<.04,median,0)
+    count=int(np.count_nonzero(fused))
+    if count<best.get(edge,{}).get('support',0):continue
+    grid=gaussian_filter(fused,.62)
+    grid[:,[0,-1]]=0;grid[[0,-1],:]=0
+    best[edge]=dict(pair=[key for key,_,_ in samples],support=count,points=sum(n for _,_,n in samples),
+                    depth=np.rint(grid.flatten()*1000).astype(int).tolist())
+print('Fused',sum(isinstance(v['pair'],list) for v in best.values()))
 print('Registered',len(best),'surfaces',sum(v['points'] for v in best.values()),'samples')
 (folder/'registered.json').write_text(json.dumps({f'{i}/{j}':v for (i,j),v in best.items()},separators=(',',':')))
 data=[[i,j,v['depth']] for (i,j),v in best.items()]

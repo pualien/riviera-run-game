@@ -14,7 +14,7 @@ import './style.css'
 const defaults = {
   muted:false, station:0, music:.5, volume:.65, voices:true, captions:true, opaque:true, large:false,
   reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
-  sensitivity:1, invert:false, guide:false, left:false, wet:false, dusk:false, weather:true, ultra:false, diagnostics:false,
+  sensitivity:1, invert:false, guide:false, left:false, wet:false, showers:false, dusk:false, weather:true, ultra:false, diagnostics:false,
 }
 export type Settings = typeof defaults
 type Actions = Record<'start'|'pause'|'resume'|'save'|'retry'|'discard'|'recover', () => void>
@@ -260,7 +260,7 @@ export class UI {
       'Sound & captions':[['muted','Mute sound'],['volume','Sound volume'],['music','Radio volume'],['voices','Local synthetic voices'],['captions','Captions'],['opaque','Opaque captions']],
       'Accessibility':[['large','Larger text'],['reduced','Reduced motion'],['guide','Route guidance'],['left','Left-handed controls']],
       'Camera':[['sensitivity','Look sensitivity'],['invert','Invert vertical look']],
-      Imperia:[['wet','Wet streets'],['dusk','Dusk']],
+      Imperia:[['wet','Wet streets'],['showers','Rain showers'],['dusk','Dusk']],
       'Performance':[['diagnostics','Show performance']],
     }
     if(this.ultraAvailable)groups.Performance.unshift(['ultra','Ultra graphics (high-end desktop)'])

@@ -4,7 +4,7 @@ import {swell} from './tide'
 // Each pair of vertices follows a past contact with the water. As the
 // disturbed water spreads, the two outer crests outrun the foam in between.
 export type Track={x:number,z:number,heading:number,speed:number}
-export function wake(parent:T.Object3D,name:string,width:number,spread:number){
+export function wake(parent:T.Object3D,name:string,width:number,spread:number,level=(x:number,z:number,t:number)=>swell(x,z,t)-1.24){
   const count=26
   const pos=new T.BufferAttribute(new Float32Array(count*6),3).setUsage(T.DynamicDrawUsage)
   const uv=new T.BufferAttribute(new Float32Array(count*4),2).setUsage(T.DynamicDrawUsage)
@@ -62,7 +62,7 @@ export function wake(parent:T.Object3D,name:string,width:number,spread:number){
       for(let j=0;j<2;j++){
         const side=j*2-1,id=i*2+j
         const x=p.x+side*dx,z=p.z+side*dz
-        pos.setXYZ(id,x,-1.207+swell(x,z,time),z)
+        pos.setXYZ(id,x,.033+level(x,z,time),z)
         uv.setXY(id,side,f)
         energy.setX(id,p.speed)
       }

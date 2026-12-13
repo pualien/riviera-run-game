@@ -35,20 +35,21 @@ function spray(){
 
 // The same geometry serves olives, potted trees and the island at Piazza Dante.
 // Each canopy consists of intersecting sprays with normals pointing outwards.
-function crown(count:number){
+function crown(count:number,cypress=false){
   const pos:number[]=[],normals:number[]=[],uv:number[]=[],indices:number[]=[],colors:number[]=[]
   const rand=randomSequence(1041)
   for(let i=0;i<count;i++){
     const a=2.39996*i,r=.18+rand()*.52,h=rand()*1.04
-    const base=new T.Vector3(r*Math.cos(a),h,r*Math.sin(a))
+    const reach=cypress?r*(1.-.72*h):r
+    const base=new T.Vector3(reach*Math.cos(a),cypress?5.8*h:h,reach*Math.sin(a))
     const y=new T.Vector3(Math.cos(a)*.67,.66+rand()*.69,Math.sin(a)*.67).normalize()
     const x=new T.Vector3(-Math.sin(a),0,Math.cos(a)).applyAxisAngle(y,(rand()-.5)*1.8)
-    const w=1.28+rand()*.48
+    const w=(1.28+rand()*.48)*(cypress?1.-.66*h:1)
     for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
-      const p=base.clone().addScaledVector(x,(u-.5)*w).addScaledVector(y,v*w)
+      const p=base.clone().addScaledVector(x,(u-.5)*w).addScaledVector(y,v*(cypress?1.95:w))
       const normal=new T.Vector3(p.x,p.y-.46,p.z).normalize()
       pos.push(p.x,p.y,p.z);normals.push(normal.x,normal.y,normal.z);uv.push(u,v)
-      const lum=.45+p.y*.34
+      const lum=.45+p.y*(cypress?.064:.34)
       colors.push(lum,lum,lum*.92)
     }
     const j=i*4
@@ -64,31 +65,48 @@ function crown(count:number){
 }
 
 export type Plant=[number,number,number,number,number]
-export function greenery(){
-  const full=crown(26),bark=new T.CylinderGeometry(.065,.154,1,7)
+export function greenery(wood:T.MeshStandardMaterial,clock:{value:number}){
+  const full=crown(26),spire=crown(140,true),bark=new T.CylinderGeometry(.065,.154,1,7)
   const leaves=new T.MeshStandardMaterial({map:spray(),side:T.DoubleSide,alphaTest:.32,vertexColors:true,roughness:.89})
-  const wood=new T.MeshStandardMaterial({color:0x64513c})
+  const depth=new T.MeshDepthMaterial({map:leaves.map,alphaTest:.32,depthPacking:T.RGBADepthPacking,side:T.DoubleSide})
+  function wind(s:T.WebGLProgramParametersWithUniforms){
+    s.uniforms.breezeTime=clock
+    s.vertexShader='uniform float breezeTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vec2 site=instanceMatrix[3].xz;
+      float gust=sin(dot(site,vec2(.17,.089))+breezeTime*1.25);
+      float flutter=sin(dot(position,vec3(3.7,1.1,2.1))+breezeTime*3.1+site.x);
+      transformed.xz+=vec2(.037,.016)*smoothstep(.15,2.,position.y)*(gust+.36*flutter);`)
+  }
+  depth.onBeforeCompile=wind
   // Give both sides of each spray the same softly lit canopy normal.
   leaves.onBeforeCompile=s=>{
+    wind(s)
     s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
       #include <normal_fragment_begin>
-      normal*=faceDirection;`)
+      normal*=faceDirection;`).replace('#include <opaque_fragment>',`
+      #if NUM_DIR_LIGHTS > 0
+        float through=pow(max(0.,dot(-normalize(vViewPosition),directionalLights[0].direction)),3.);
+        outgoingLight+=diffuseColor.rgb*directionalLights[0].color*vec3(.12,.17,.06)*through;
+      #endif
+      #include <opaque_fragment>`)
   }
-  return (parent:T.Object3D,plants:Plant[])=>{
+  return (parent:T.Object3D,plants:Plant[],cypress=false)=>{
     if(!plants.length)return
     const trunks=new T.InstancedMesh(bark,wood,plants.length)
-    const crowns=new T.InstancedMesh(full,leaves,plants.length)
+    const crowns=new T.InstancedMesh(cypress?spire:full,leaves,plants.length)
     const o=new T.Object3D()
     plants.forEach(([x,y,z,h,w],i)=>{
       const r=Math.sin(x*87+z*13)
       trunks.setMatrixAt(i,new T.Matrix4().makeScale(w,h+.2,w).setPosition(x,y+h/2-.06,z))
       o.position.set(x,y+h*.78,z)
-      o.scale.set(w,w*(.88+.21*r),w)
-      o.rotation.set(.07*r,x*13,.16*r)
+      o.scale.set(w,cypress?1+.13*r:w*(.88+.21*r),w)
+      o.rotation.set((cypress?.012:.07)*r,x*13,(cypress?.016:.16)*r)
       o.updateMatrix()
       crowns.setMatrixAt(i,o.matrix)
-      crowns.setColorAt(i,new T.Color(.85+r*.16,.91+r*.12,.91+r*.23))
+      crowns.setColorAt(i,cypress?new T.Color(.48,.74+r*.1,.57):new T.Color(.85+r*.16,.91+r*.12,.91+r*.23))
     })
+    crowns.customDepthMaterial=depth
     crowns.castShadow=crowns.receiveShadow=trunks.castShadow=trunks.receiveShadow=true
     parent.add(trunks,crowns)
   }
@@ -209,7 +227,12 @@ export function vergePlants(){
       objectNormal=vec3(0.,1.,.15);`)
     s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
       #include <normal_fragment_begin>
-      normal*=faceDirection;`)
+      normal*=faceDirection;`).replace('#include <opaque_fragment>',`
+      #if NUM_DIR_LIGHTS > 0
+        float through=pow(max(0.,dot(-normalize(vViewPosition),directionalLights[0].direction)),3.);
+        outgoingLight+=diffuseColor.rgb*directionalLights[0].color*vec3(.12,.17,.06)*through;
+      #endif
+      #include <opaque_fragment>`)
   }
   const geo=new T.PlaneGeometry(1,1).translate(0,.37,0)
   return (parent:T.Object3D,plants:Plant[])=>{
