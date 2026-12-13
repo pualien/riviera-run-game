@@ -128,3 +128,29 @@ test('Stereo samples deform rendered facades and keep boundary vertices fixed',a
     }
   }
 })
+
+test('Mapillary light samples blend by position and clear after travel',async()=>{
+  const {lightField}=await import('../src/streetLight')
+  const stride=8+48*12*3
+  const buffer=new ArrayBuffer(stride*2),view=new DataView(buffer)
+  for(const [i,x] of [[0,-10],[1,10]]){
+    view.setFloat32(i*stride,x,true)
+    new Uint8Array(buffer,i*stride+8,stride-8).fill(i?200:50)
+  }
+  const field=lightField(buffer)
+  const pixels=field.texture.image.data!
+  field.move(-10,0)
+  const left=pixels[0]
+  assert.equal(pixels[3],255)
+  field.move(0,0)
+  const mid=pixels[0]
+  field.move(10,0)
+  assert.ok(left<mid&&mid<pixels[0])
+  field.move(1300,500)
+  assert.ok(pixels.every(n=>n===0))
+  assert.throws(()=>lightField(new ArrayBuffer(17)))
+  const data=gunzipSync(readFileSync('public/materials/imperia-light.bin'))
+  assert.ok(data.length>=stride*60)
+  assert.equal(data.length%stride,0)
+  assert.match(readFileSync('public/materials/street-sources.txt','utf8'),/Mapillary https:\/\/www.mapillary.com\/app\/\?pKey=/)
+})

@@ -5,3 +5,4 @@ dist/
 output/
 test-results/
 last-ferry-site/
+__pycache__/

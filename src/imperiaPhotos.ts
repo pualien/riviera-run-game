@@ -4,7 +4,7 @@ import * as T from 'three'
 // sampled. All source photos, credits and license links are in imperia-credits.txt.
 const sources=new Map<string,T.Texture>()
 export async function preparePhotos(){
-  await Promise.all(['santuario-chapel','santuario-apse','santuario-road','santuario-east','santuario-west','campanile','moltedo','oneglia','maurizio','dante','oneglia-port','hills','beach','coppi','shutter','colombo','calata','setts','setts-normal','enamel','rubber'].map(async name=>{
+  await Promise.all(['torrazza','civezza','cavassi','santuario-chapel','santuario-apse','santuario-road','santuario-east','santuario-west','campanile','moltedo','oneglia','maurizio','dante','oneglia-port','hills','beach','coppi','shutter','colombo','calata','setts','setts-normal','enamel','rubber'].map(async name=>{
     if(sources.has(name))return
     const map:T.Texture<HTMLImageElement|HTMLCanvasElement>=await new T.TextureLoader().loadAsync('./materials/'+name+'.jpg')
     if(name.startsWith('santuario-')||name==='campanile'){

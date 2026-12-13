@@ -70,7 +70,7 @@ try{
         // Fixed viewpoints for comparing both street fronts and the waterline.
         const parked=(await state()).car
         for(const [name,x,z,heading] of [['Lampo',parked.x+1.15,parked.z-1.3,-.88],['Berths',2630,1387,-2.38],['Terraces',2611,1375,1.08],['Arcade',2626,1374,-.23],
-          ['Santuario',-1726,-1310,-.31],['Campanile',-1712.5,-1375.2,-2.72],['Rivassa',-3221.2,-2048.7,-.04],['Nave',412.49,2387.13,-.881],['Colombo',-244.9,3317.6,1.08],['ColomboFront',-226,3306,.02],['Surf',835,2653,2.41],['Offshore',-601,3459,2.91],['Doors',-1991.22,-2053.1,-2.266],['Greenhouse',-2768.3,1395.13,1.827],['Workshop',1130.49,-1371.04,-2.422]]){
+          ['Torre',-3579,1295.8,1.61],['Civezza',-2559,3031,1.91],['Cavassi',-3612,1338,.31],['Santuario',-1726,-1310,-.31],['Campanile',-1712.5,-1375.2,-2.72],['Rivassa',-3221.2,-2048.7,-.04],['Nave',412.49,2387.13,-.881],['Colombo',-244.9,3317.6,1.08],['ColomboFront',-226,3306,.02],['Surf',835,2653,2.41],['Offshore',-601,3459,2.91],['Doors',-1991.22,-2053.1,-2.266],['Greenhouse',-2768.3,1395.13,1.827],['Workshop',1130.49,-1371.04,-2.422]]){
           await page.evaluate(({x,z,heading})=>{
             const v=lf.state.imperia
             Object.assign(v.foot,{x,z,heading})

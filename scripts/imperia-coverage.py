@@ -39,7 +39,7 @@ with (out/'coverage.csv').open('w') as f:
     w=csv.writer(f)
     w.writerow(['type','name','metres','within_12m_of_catalogue','near_panoramax_preview_m','near_any_preview_m'])
     for (kind,name),lengths in sorted(byname.items()):w.writerow([['road','path'][kind],name,*lengths.round(1)])
-print('catalogue, cached Panoramax, cached KartaView',len(sources),len(photos),len(karta),'road/path metres [all, nearby record, nearby Panoramax preview, any preview]',totals.round())
+print('catalogue, cached Panoramax, cached KartaView, cached Mapillary',len(sources),len(photos),len(karta),len(extra),'road/path metres [all, nearby record, nearby Panoramax preview, any preview]',totals.round())
 for i in [0,1]:
     rows=[v for (k,name),v in byname.items() if k==i and name]
     print('named',len(rows),'near catalogue',sum(v[1]>0 for v in rows),'near cache',sum(v[3]>0 for v in rows))

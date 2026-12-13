@@ -1,3 +1,5 @@
+import {survey} from './imperiaSurvey'
+import {streetReflection} from './streetLight'
 import * as T from 'three'
 import {paint} from './surfaces'
 import {repeatScan} from './imperiaPhotos'
@@ -39,6 +41,7 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
     const mesh=root.getObjectByName(name) as T.Mesh<T.BufferGeometry,T.Material>
     mesh.material.customProgramCacheKey=()=>name+'-imperia'
     mesh.material.onBeforeCompile=s=>{
+      if(name==='Glazing')s.uniforms.streetLightField={value:survey.light.texture}
       Object.assign(s.uniforms,{badge:{value:badge},skyPhoto:{value:clouds},evening:lights.late,enamel:{value:enamel},rubber:{value:rubber},registration:{value:plate},
         plateY:{value:new T.Vector2(pickup?.421:.351,pickup?.824:.662)},rain:lights.wet})
       s.vertexShader='varying vec3 part;\n'+s.vertexShader.replace('#include <begin_vertex>',`
@@ -76,7 +79,7 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
       diffuseColor.rgb*=max(.15,grain*1.72-.65*tread);
       roughnessFactor=mix(grain,.39,rain);
     }`)
-  detail('Glazing','uniform sampler2D enamel,skyPhoto; uniform float rain,evening;','#include <lights_physical_fragment>',`
+  detail('Glazing',streetReflection+'uniform sampler2D enamel,skyPhoto; uniform float rain,evening;','#include <lights_physical_fragment>',`
     float film=texture2D(enamel,part.xy*.32+part.z*.16).r;
     material.roughness+=.14*film*(1.-rain);
     vec3 eye=normalize(vViewPosition);
@@ -84,6 +87,7 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
     vec2 skyUV=vec2(.55+atan(ray.x,-ray.z)*.159155,asin(clamp(ray.y,0.,.999))*.63662);
     vec3 cloud=texture2D(skyPhoto,skyUV).rgb*mix(vec3(.82,.94,1.),vec3(.42,.21,.23),evening);
     float fresnel=pow(1.-clamp(dot(eye,normal),0.,1.),3.);
+    totalEmissiveRadiance+=localReflection(ray)*(.23+.52*fresnel)*(1.-evening*.87);
     totalEmissiveRadiance+=cloud*(.17+.38*fresnel)*smoothstep(.0,.32,ray.y);
     
     if(part.z>.42 && abs(part.x)<.8){

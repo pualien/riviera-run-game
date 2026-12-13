@@ -53,7 +53,7 @@ function segment(p:XY,q:number[],i:number){
 }
 export class Imperia{
   tiles=new Map<number,Tile>()
-  places=[...sights,{name:'Santuario di Montegrazie',x:-1712.5,z:-1375.2}]
+  places=[...sights,{name:'Torre di Torrazza',x:-3579,z:1295.8},{name:'Santuario di Montegrazie',x:-1712.5,z:-1375.2}]
   private nodes:XY[]=[]
   private edges:number[][]=[]
   private ids=new Map<string,number>()

@@ -1,8 +1,10 @@
+import {torrazza} from './torrazza'
+import {streetReflection} from './streetLight'
 import {sanctuary} from './imperiaSanctuary'
 import {crossingPaint} from './streetSurvey'
 import {colombo,colomboFront} from './colombo'
 import {foreshore} from './imperiaSurf'
-import {survey,vegetation,colomboHeight,registered} from './imperiaSurvey'
+import {survey,vegetation,vergeCover,colomboHeight,registered} from './imperiaSurvey'
 import {buildingUse,specialWall} from './imperiaBuildings'
 import {streetDetails,type DetailCell} from './imperiaDetail'
 import {vehicleImages} from './vehicleImages'
@@ -94,11 +96,13 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   const moltedo=photograph('moltedo')
   const panes=new T.MeshStandardMaterial({color:0x718588,side:T.DoubleSide,roughness:.18,metalness:.28})
   panes.onBeforeCompile=s=>{
+    s.uniforms.streetLightField={value:survey.light.texture}
     s.uniforms.skySheet={value:tex.clouds};s.uniforms.night=lights.late
-    s.fragmentShader='uniform sampler2D skySheet;uniform float night;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+    s.fragmentShader=streetReflection+'uniform sampler2D skySheet;uniform float night;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 ray=transformDirectionByInverseViewMatrix(reflect(-normalize(vViewPosition),normal),viewMatrix);
       vec3 reflected=texture2D(skySheet,vec2(.55+atan(ray.x,-ray.z)*.15915,max(.0,ray.y*.8))).rgb;
       float horizon=smoothstep(-.19,.18,ray.y);
+      outgoingLight+=localReflection(ray)*.45*(1.-night*.89);
       outgoingLight+=mix(vec3(.032,.048,.025),reflected*.47,horizon)*(1.-night*.81);
       #include <opaque_fragment>`)
   }
@@ -144,11 +148,12 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   for(const mat of [photo,balcony,dante,plaster,stores]){
     mat.onBeforeCompile=s=>{
       s.uniforms.rvLate=lights.late
+      s.uniforms.streetLightField={value:survey.light.texture}
       s.uniforms.frontage={value:survey.streets}
       s.vertexShader='varying vec3 wallPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         wallPoint=position;`)
-      s.fragmentShader='varying vec3 wallPoint;uniform sampler2D frontage;uniform float rvLate;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+      s.fragmentShader=streetReflection+'varying vec3 wallPoint;uniform sampler2D frontage;uniform float rvLate;\n'+s.fragmentShader.replace('#include <map_fragment>',`
         #include <map_fragment>
         vec3 face=normalize(cross(dFdx(wallPoint),dFdy(wallPoint)));
         float along=dot(wallPoint.xz,vec2(-face.z,face.x));
@@ -158,6 +163,9 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
         vec4 streetTone=texture2D(frontage,wallPoint.xz/10752.+.5);
         float plasterWarmth=(streetTone.g-.38)*streetTone.a;
         diffuseColor.rgb*=1.+vec3(.29,.03,-.39)*plasterWarmth;
+        vec3 reflection=reflect(normalize(wallPoint-cameraPosition),face);
+        float nearGlass=1.-smoothstep(24.,85.,distance(cameraPosition,wallPoint));
+        totalEmissiveRadiance+=localReflection(reflection)*window*.32*nearGlass*(1.-rvLate*.88);
         float occupied=fract(sin(dot(floor(vec2(along,wallPoint.y)/3.3),vec2(23.6,71.2)))*952.55);
         totalEmissiveRadiance+=vec3(.48,.215,.067)*window*rvLate*step(.74,occupied);
       `)
@@ -220,6 +228,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       const yellowHouse=path[0]===-211&&path[1]===3290.8
       const h=yellowHouse?colomboHeight:estimate
       if(tileKey(path[0],path[1])!==key)continue
+      if(path[0]===-3554.9&&path[1]===1290.6){torrazza(group,height(-3553,1292.9));continue}
       if(path[0]===-1724.7&&path[1]===-1350.8){sanctuary(group,height(-1726.7,-1325.7));continue}
       if(path[0]===-1727.2&&path[1]===-1357.5)continue // sanctuary chapel
       if(path[0]===-1726.7&&path[1]===-1348.8)continue // campanile
@@ -373,15 +382,37 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     batch(storefront,[],stores,frontUV);batch(walls,tints,plaster,uv);batch(top,tiles,roofsMaterial,roofUV)
     const trees=(tile?.trees??[]).filter(([a,b])=>tileKey(a,b)===key)
     // Scatter in satellite-green areas outside the mapped carriageway.
-    const tufts:Plant[]=[]
+    const tufts:Plant[]=[],vergeTrees:Plant[]=[]
     for(const road of tile?.roads??[]){
-      const [kind,w,,tunnel,q]=road
+      const [kind,w,name,tunnel,q]=road
       if(kind||tunnel||tufts.length>850)continue
       for(let n=2;n<q.length;n+=2){
         const ax=q[n-2],az=q[n-1],du=q[n]-ax,dv=q[n+1]-az
         const l=Math.hypot(du,dv)
         if(!l||Math.max(ax,q[n])<x-15||Math.min(ax,q[n])>x+size+15||
            Math.max(az,q[n+1])<z-15||Math.min(az,q[n+1])>z+size+15)continue
+        const orchard=name==='Strada Volpe Cavassi'||name==='Via della Torre',civezza=name==='Strada Civezza'
+        for(let d=2.7;d<l;d+=7.8){
+          const u=ax+du*d/l,v=az+dv*d/l,green=vergeCover(u,v)
+          if(height(u,v)<14||(!orchard&&!civezza&&green<.36))continue
+          for(const side of [-1,1]){
+            if(vergeTrees.length>(small?80:150))break
+            const seed=Math.sin(u*23+v*7+side)
+            const offset=side*(w*.5+3.45+seed*.83)
+            const a=u-dv*offset/l,b=v+du*offset/l
+            if(tileKey(a,b)!==key||imperia.blocked(a,b))continue
+            const nearest=imperia.street({x:a,z:b})
+            if(nearest.d<nearest.width/2+1.85)continue
+            if(!orchard&&green<.45&&!civezza&&vegetation(a,b)<.24)continue
+            if(orchard||green>.49||seed>.1)vergeTrees.push([a,height(a,b),b,2.38+seed*.58,1.42+.38*seed])
+            if(!orchard&&!civezza&&green<.58)continue
+            for(const step of [-2,0,2]){
+              const x=a+du*step/l+side*dv/l,z=b+dv*step/l-side*du/l
+              if(!imperia.blocked(x,z)&&imperia.street({x,z}).d>w*.5+1.34)
+                vergeTrees.push([x,height(x,z),z,.23,.49+seed*.12])
+            }
+          }
+        }
         for(let d=.7;d<l;d+=small?1.81:.85){
           for(const side of [-1,1]){
             const seed=Math.sin(ax*59+az*173+d*13+side)
@@ -399,7 +430,6 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
         }
       }
     }
-    verges(group,tufts)
     // Fill hillside orchards with irregular olives, keeping mapped ways clear.
     for(let k=0;k<(small?126:205);k++){
       const a=x+Math.abs(Math.sin(k*447+i*12+j)*7543)%size
@@ -417,7 +447,15 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       const [x,z]=trees[n],a=x+.95,b=z+.59
       if(height(a,b)>12&&!imperia.blocked(a,b)&&imperia.street({x:a,z:b}).d>8)cell.stones.push({x:a,z:b})
     }
-    plant(group,trees.map(([a,b])=>[a,height(a,b),b,2.38+.69*Math.sin(a),1.46+.49*Math.cos(b)]))
+    // Olive grove visible on both sides of the Torrazza approach.
+    for(let i=0;i<36;i++){
+      const a=-3555+Math.cos(i*2.4)*(8+i*.49),b=1293+Math.sin(i*2.4)*(7+i*.48)
+      if(tileKey(a,b)!==key||imperia.blocked(a,b)||imperia.street({x:a,z:b}).d<4.2)continue
+      vergeTrees.push([a,height(a,b),b,1.34+.42*Math.sin(i),1.85+.43*Math.cos(i)])
+    }
+    verges(group,tufts)
+    for(const [a,b] of trees)vergeTrees.push([a,height(a,b),b,2.38+.69*Math.sin(a),1.46+.49*Math.cos(b)])
+    plant(group,vergeTrees)
     scene.add(group)
     return {...cell,group,dispose(){
       scene.remove(group)
@@ -447,6 +485,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   function view(s:State,dt:number,look:{x:number,y:number,center:boolean},low:boolean,reset:boolean){
     const v=s.imperia!,p=person(v),c=v.car
     load(v)
+    survey.light.move(p.x,p.z)
     closeUp(p,chunks.values(),s.dusk)
     if(!promenade&&p.x>2160&&p.x<3080&&p.z>1050&&p.z<1710){
       promenade=calata(scene,tex,models,shade,lights)
@@ -473,6 +512,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     if(v.goal)marker.position.set(v.goal.x,height(v.goal.x,v.goal.z)+4,v.goal.z)
     if(reset||lastCar!==v.car||lastDrive!==v.driving||look.center){yaw=p.heading;tilt=idle=0}
     if(lastCar!==v.car&&v.driving){
+      if(distance(p,{x:-3579,z:1295.8})<2){yaw=1.48;tilt=.22}
       if(distance(p,{x:-1712.5,z:-1375.2})<2){yaw=-2.72;tilt=.26}
       if(distance(p,{x:390,z:2730})<2){tilt=.29;yaw+=.15}
       if(distance(p,{x:2358,z:1139})<2){yaw=2.18;tilt=.09}

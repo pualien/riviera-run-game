@@ -100,29 +100,39 @@ The Panoramax catalogue is clipped to the municipality. KartaView supplements it
 
 The observation file maps each preview ID to local X and Z in metres, lower-frame neutral brightness, warm mid-frame color, green fraction and upper-frame brightness. The four appearance estimates are normalized proxies and can include vehicles or shadows. Each 10.5 m grid cell blends up to eight observations within 30 m. The renderer applies limited changes to pavement, plaster and vegetation with distance falloff. Elsewhere it retains the satellite and mapped material estimates.
 
-The camera-pairs file contains sparse XYZ RGB estimates keyed by consecutive photo IDs. Positive Z points forward from the first camera, X right and Y down. The scale comes from GPS baseline length. The pipeline requires known perspective field of view, matched SIFT descriptors, a consistent relative pose, positive depth and parallax. Spherical thumbnails and uncalibrated cameras contribute appearance only. These independent camera frames remain offline for inspection. A continuous registered mesh would require more overlapping views, calibration and ground control. See [source credits](../public/materials/street-sources.txt).
+The camera-pairs file contains sparse XYZ RGB estimates keyed by consecutive photo IDs. Positive Z points forward from the first camera, X right and Y down. The scale comes from GPS baseline length. The pipeline uses calibrated perspective rays or tangent projections from full panoramas, matched SIFT descriptors, a consistent relative pose, positive depth and parallax. Cropped spherical thumbnails and uncalibrated perspective cameras contribute appearance only. These independent camera frames remain offline for inspection. A continuous registered mesh would require more overlapping views, calibration and ground control. See [source credits](../public/materials/street-sources.txt).
 
 ### Bundled coverage
 
-The municipal search found 3,708 Panoramax records. Of these, 3,389 previews were processed. The host for 319 records did not respond. Three gap passes added 547 KartaView images. Some older KartaView previews returned server errors. Across both sources, camera proximity covers 40.22 km of 467.45 km of roads and 12.85 km of 112.87 km of paths. The two-view stage retained 895 pairs containing 29,891 point estimates. These counts apply to the bundled snapshot. Availability and sample selection can change on subsequent runs.
+The municipal search found 3,708 Panoramax records. Of these, 3,389 previews were processed. The host for 319 records did not respond. Three gap passes added 547 KartaView images. Some older KartaView previews returned server errors. Mapillary added 3,491 images. Across the three sources, 74.16 km of 467.45 km of roads and 19.98 km of 112.87 km of paths lie within 12 m of a camera. The two-view stage retained 1,424 pairs containing 45,685 point estimates. These counts apply to the bundled snapshot. Availability and sample selection can change on subsequent runs.
 
 ## Rendering the stereo surveys
 
 Search for **Santuario di Montegrazie** and travel to Via Al Santuario. Walk around to the south side to see the annex. Two [exterior photographs](https://commons.wikimedia.org/wiki/File:Montegrazie_(Imperia)-santuario_esterni8.jpg) [by Davide Papalini](https://commons.wikimedia.org/wiki/File:Montegrazie_(Imperia)-santuario_esterni9.jpg) constrain the eave and ridge heights against the mapped footprint. The offline solver triangulates tie points and keeps 55 feature matches near the walls. The gable uses interpolated depth and the oculus uses its estimated center. Nave, apses, portico and tower are modeled approximations with additional local photographs. Search **Via Rivassa** in Moltedo for two repeated wall samples from the lane. This single image supplies color only.
 
-The yellow Colombo house uses 156 filtered stereo points to shape the upper wall. For the other Panoramax pairs, the first camera heading is estimated from the recovered motion and GPS baseline. The process assumes a 1.65 m camera height, constant ground level and little roll. Those assumptions and GPS errors make registration approximate. The importer accepts points near a mapped wall with sufficient span and a low plane residual. It removes the fitted slope, clips depth at 13.5 cm, interpolates within the sampled region and fixes the edges. Ten candidate faces passed. Nine use these grids directly and the Colombo house uses its separate higher resolution fit. The full clouds remain available offline. No survey vertices change the collision boundary.
+The yellow Colombo house uses 156 filtered stereo points to shape the upper wall. For the remaining pairs, the first camera heading is estimated from the recovered motion and GPS baseline. The process assumes a 1.65 m camera height, constant ground level and little roll. Those assumptions and GPS errors make registration approximate. The importer accepts points near a mapped wall with sufficient span and a low plane residual. It removes the fitted slope, clips depth at 13.5 cm, interpolates within the sampled region and fixes the edges. Nineteen candidate faces passed, including nine from Mapillary. Eighteen use these grids directly and the Colombo house uses its separate higher resolution fit. The full clouds remain available offline. No survey vertices change the collision boundary.
 
 From the project directory with the survey archive extracted and Python dependencies installed, rerun these steps after generating the initial profiles.
 
 ```sh
 python3 scripts/imperia-karta.py /tmp/imperia-photos --fill
-# Optional when MAPILLARY_ACCESS_TOKEN is set in the local environment
+# Supply a client token at the hidden prompt to refresh the Mapillary layers
 python3 scripts/imperia-mapillary.py /tmp/imperia-photos
 python3 scripts/imperia-profiles.py /tmp/imperia-photos
 python3 scripts/imperia-coverage.py /tmp/imperia-photos
 python3 scripts/imperia-register.py
+python3 scripts/imperia-light.py /tmp/imperia-photos
+python3 scripts/imperia-torrazza.py
 python3 scripts/imperia-relief.py
 npm run build
 ```
 
-The optional [Mapillary importer](https://help.mapillary.com/hc/en-us/articles/360010234680-Accessing-imagery-and-data-through-the-Mapillary-API) uses the official Graph endpoint and requires a client access token. Keep it outside the repository. The importer only writes preview files, camera metadata and public image and creator attribution. It skips records without a creator. Uncalibrated images contribute appearance only. No Mapillary images are included in this snapshot. No Google imagery is bundled.
+The optional [Mapillary importer](https://help.mapillary.com/hc/en-us/articles/360010234680-Accessing-imagery-and-data-through-the-Mapillary-API) uses the official Graph endpoint and requires a client access token. Keep it outside the repository. The importer only writes preview files, camera metadata and public image and creator attribution. It skips records without a creator. Uncalibrated images contribute appearance only. No Google imagery is bundled.
+
+## Mapillary imagery and light
+
+Search for **Torre di Torrazza** to see the masonry tower on Via della Torre. Its radius comes from the footprint. A cylindrical fit to 53 points and an image of the parapet give an estimated height of 9.6 m. The stair, corbels and planting are interpreted. The fit requires the two specific frames named in scripts/imperia-torrazza.py. If they disappear from the catalogue, retain the bundled fit. Strada Civezza and Strada Volpe Cavassi use sampled local stone courses and inferred stretches of roadside wall. The two materials repeat on mapped walls elsewhere. See the [credits](../public/imperia-credits.txt) and [photo index](../public/materials/street-sources.txt).
+
+The importer selects cameras in gaps using 8 m and 16 m cells, favoring panoramic and recent captures. Mapillary metadata supplies focal length and distortion for calibrated perspective frames. Full spherical frames use unit rays projected onto the best-supported tangent plane. Unregistered point sets stay offline. The survey measurements carry uncertainty from GPS position, camera calibration, viewing direction and acquisition date.
+
+A total of 199 full panoramas supply directional lighting. Each sample stores linear-light averages in 48 azimuths and 12 elevation bands, encoded with a square root and indexed by position. Car glass and nearby windows share an interpolated light field. The influence fades within 72 m of each camera. Reflections approximate local color and contrast. The game loads the baked data and three credited source previews from its own offline pack. It makes no authenticated API calls.

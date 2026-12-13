@@ -1,3 +1,4 @@
+import {photograph} from './imperiaPhotos'
 import {streetObjects} from './streetSurvey'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -46,10 +47,26 @@ export function streetDetails(scene:T.Scene,small:boolean){
   const rocks=pool(assets.get('rock_07')!,small?24:60)
   const fixtures=pool(new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.72})),small?1200:3200)
   const posts=pool(new T.Mesh(new T.CylinderGeometry(.45,.5,10),new T.MeshStandardMaterial({roughness:.5,metalness:.27})),small?340:930)
+  // Rectify the receding masonry courses in the two roadside photographs.
+  function masonryStrip(name:string,far:number,near:number,ratio:number,top:number,endTop:number,base:number,endBase:number){
+    const g=new T.BoxGeometry(1,1,1,1,1,12)
+    const uv=g.attributes.uv
+    for(let i=0;i<uv.count;i++){
+      const u=uv.getX(i),v=uv.getY(i)
+      const t=u/(ratio+(1-ratio)*u)
+      const y=(1-v)*(base+(endBase-base)*t)+v*(top+(endTop-top)*t)
+      uv.setXY(i,(far+(near-far)*t)/370,1-y/277)
+    }
+    const mat=photograph(name)
+    mat.side=T.FrontSide
+    return pool(new T.Mesh(g,mat),small?200:520)
+  }
+  const dressed=masonryStrip('civezza',265,367,1.93,140,68,227,262)
+  const rough=masonryStrip('cavassi',129,4,2.7,116,82,151,241)
   const glass=new T.MeshStandardMaterial({emissive:0xffbb69})
   const bulbs=pool(new T.Mesh(new T.CylinderGeometry(.54,.42,8),glass),128)
   bulbs.mesh.castShadow=false
-  const batches=[masonry,pots,rocks,fixtures,bulbs,posts]
+  const batches=[masonry,pots,rocks,fixtures,bulbs,posts,dressed,rough]
   const shore:XY[]=[],q=imperia.sea
   for(let i=2;i<q.length-8;i+=2){
     const dx=q[i+2]-q[i],dz=q[i+3]-q[i+1],length=Math.hypot(dx,dz)
@@ -138,7 +155,7 @@ export function streetDetails(scene:T.Scene,small:boolean){
       const {x,z}=v,h=imperia.height(x,z),s=5.1+2.9*Math.sin(x*92+z)
       rocks.put(x,h-s*.048,z,x+z,s,s*.86,s,0xd7d1c5)
     }
-    streetObjects(imperia,p,small?67:114,fixtures.put,bulbs.put,posts.put)
+    streetObjects(imperia,p,small?67:114,fixtures.put,bulbs.put,posts.put,dressed.put,rough.put)
     for(const b of batches)b.publish()
   }
 }

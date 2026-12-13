@@ -40,6 +40,9 @@ export function attachStreets(city:Imperia,layer:MapLayer){
     }
   }
   for(const [kind,q] of layer.edges)edge(kind,q)
+  // Estimate the observed stretches along the local road margins.
+  edge('civezza',[-2567.6,3035.8,-2552.5,3036.2,-2535.6,3037.3])
+  edge('cavassi',[-3622.2,1345.9,-3600.9,1317.1])
   for(const q of layer.curbs)edge('curb',q)
 }
 
@@ -71,7 +74,7 @@ export function crossingPaint(g:CanvasRenderingContext2D,x:number,z:number){
   }
 }
 type Put=(x:number,y:number,z:number,yaw:number,w:number,h:number,d:number,tint:number,pitch?:number)=>void
-export function streetObjects(city:Imperia,p:XY,range:number,put:Put,bulb:Put,post:Put){
+export function streetObjects(city:Imperia,p:XY,range:number,put:Put,bulb:Put,post:Put,stone:Put=put,rubble:Put=put){
   const steel=0x465152,cream=0xe6e1d3
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
     const section=sectors.get(key(p.x+i*192,p.z+j*192))
@@ -89,8 +92,10 @@ export function streetObjects(city:Imperia,p:XY,range:number,put:Put,bulb:Put,po
         put(x,y+.43,z,yaw,.073,1.14,.073,steel)
         for(const h of [.46,.88])put(x,y+h,z,yaw,.067,.082,len+.02,0x848782,pitch)
       }else{
-        const hedge=kind==='hedge',height=kind==='retaining_wall'?.87:1.28
-        put(x,y+height/2-.21,z,yaw,hedge?.61:.3,height+.39,len+.03,hedge?0x4b6231:0x9d8b76,pitch)
+        const hedge=kind==='hedge',rough=kind==='cavassi'||kind==='retaining_wall'
+        const height=kind==='retaining_wall'?.87:kind==='civezza'?2.43:kind==='cavassi'?1.46:1.28
+        const place=hedge?put:rough?rubble:stone
+        place(x,y+height/2-.21,z,yaw,hedge?.61:.3,height+.39,len+.03,hedge?0x4b6231:0xfff6e8,pitch)
         if(!hedge)put(x,y+height,z,yaw,.38,.096,len+.04,0xc0ad95,pitch)
       }
     }

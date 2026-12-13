@@ -19,7 +19,6 @@ for i,(h,color,q,tag) in enumerate(city['buildings']):
     h=heights.get(str(i),h)
     if h<6 or tag in ('church','chapel','greenhouse','industrial','garage','shed'):continue
     xy=np.reshape(q,(-1,2))
-    if xy[0,1]<1150:continue
     for j,(a,b) in enumerate(zip(xy,xy[1:])):
         span=np.linalg.norm(b-a)
         if not 4<span<65:continue

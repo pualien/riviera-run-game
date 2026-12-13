@@ -148,3 +148,28 @@ https://commons.wikimedia.org/wiki/File:Montegrazie_(Imperia)-santuario_esterni3
 https://commons.wikimedia.org/wiki/File:Montegrazie_(Imperia)-santuario_esterni7.jpg
 Originals in materials/santuario-road.jpg, santuario-chapel.jpg and
 santuario-apse.jpg. Chapel and apse adaptations are CC BY-SA 4.0.
+
+Mapillary contributors, CC BY-SA 4.0
+https://creativecommons.org/licenses/by-sa/4.0/
+The individual photos, author profiles and source URLs are listed in
+materials/street-sources.txt. Adaptations include street color, vegetation
+estimates, directional lighting, reconstructed depth and stone wall textures.
+Derived survey data and adapted photo surfaces retain CC BY-SA 4.0.
+
+Strada Civezza by namuit via Mapillary
+https://www.mapillary.com/app/?pKey=4588102808143635
+https://www.mapillary.com/app/user/namuit
+Strada Volpe Cavassi by namuit via Mapillary
+https://www.mapillary.com/app/?pKey=1708957560903019
+https://www.mapillary.com/app/user/namuit
+The two previews are included as materials/civezza.jpg and materials/cavassi.jpg.
+Selected stone courses are perspective mapped and repeated on other walls.
+
+Torre di Torrazza by namuit via Mapillary, CC BY-SA 4.0
+https://www.mapillary.com/app/user/namuit
+https://www.mapillary.com/app/?pKey=2268004954599928
+https://www.mapillary.com/app/?pKey=1713316426890035
+https://www.mapillary.com/app/?pKey=1846887726635440
+The first preview in materials/torrazza.jpg supplies the wall texture.
+The other two supplied points for the cylindrical fit in torrazza.json.
+Derived geometry and mapped textures remain CC BY-SA 4.0.
