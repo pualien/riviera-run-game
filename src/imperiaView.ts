@@ -31,7 +31,9 @@ import {atmosphere,paint,type surfaces} from './surfaces'
 import {angle,clamp,distance} from './motion'
 import {docks,imperia,person,size,tileKey,inside,type Visit} from './imperia'
 import {cartography,outline} from './imperiaMap'
-import {makeCar} from './motorpool'
+import {makeLampo} from './motorpool'
+import {rearView} from './lampo'
+import {damage} from './imperiaCareer'
 import type {loadPeople} from './models'
 import {fabrics} from './life'
 import type {State} from './types'
@@ -95,7 +97,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   colombo(scene)
   hinterland(scene);foreshore(scene,clock)
   const fountain=landmarks(scene),wind=beach(scene,tex)
-  const car=makeCar('coupe',0xbd482c),walker=models.person('courier'),driver=models.person('courier')
+  const car=makeLampo(),walker=models.person('courier'),driver=models.person('courier')
   const footShadow=new T.Mesh(new T.PlaneGeometry(1.03,.82).rotateX(-Math.PI/2),shade)
   footShadow.position.y=.018;walker.root.add(footShadow)
   // Separate tire contacts keep all four corners grounded in open shade.
@@ -186,6 +188,9 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   const marker=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xffbd3d}))
   scene.add(marker)
   const lights=lighting(),reflections=coachwork(scene,mount,walker.root,marker,renderer,small)
+  const mirrors=small||!renderer.extensions.has('EXT_color_buffer_float')?null:rearView(scene,mount,car.body,renderer,marker)
+  const offsets=new Float32Array(4)
+  let heave=0
   vehicleImages(car.root,false,lights,tex.clouds)
   const height=(x:number,z:number)=>imperia.height(x,z)
   // Avoid repeating a single photo at the same brightness on every block.
@@ -618,7 +623,23 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       Math.atan((height(c.x+cos,c.z+sin)-height(c.x-cos,c.z-sin))/2)-(f?.bike?v.steer*Math.min(1,Math.abs(c.speed)/6):0)
     mount.rotation.set(pitch,-c.heading,roll,'YXZ')
     if(ride)ride.animate(v,s.dusk)
-    else car.update(v.travel,v.steer,c.speed<0,0,s.dusk,v.tick)
+    else{
+      // Sample the contact patches relative to the chassis tangent plane.
+      // Bound suspension travel at DEM discontinuities and curb edges.
+      let average=0
+      for(let n=0;n<4;n++){
+        const right=n%2?.788:-.788,front=n<2?1.31:-1.31
+        const ground=height(c.x+cos*right+sin*front,c.z+sin*right-cos*front)
+        const plane=mount.position.y-.04+front*Math.tan(pitch)+right*Math.tan(roll)
+        offsets[n]=clamp(ground-plane,-.052,.052)
+        average+=offsets[n]*.25
+      }
+      heave=lastCar!==c||reduced?average:heave+(average-heave)*(1-Math.exp(-dt*12))
+      const wear=damage(v)/100
+      car.update(v.travel,v.steer,v.driving&&!!v.braking,wear,s.dusk,v.tick,offsets)
+      car.body.position.y=heave-.038*wear
+      car.wipe?.(dt,showers&&v.driving&&!sheltered(c.x,c.z),reduced,wear>=.63)
+    }
     rider.root.visible=!!f?.bike&&v.driving
     if(rider.root.visible){
       rider.jacket(fabrics[s.life.outfit])
@@ -716,15 +737,16 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     sky(time,s.dusk,camera.position,low,showers?.45+.43*intensity:wet?.28:0,ultra,night)
     rain.update(time,0,s.dusk,low,ultra)
     reflections.update(v,s.dusk,wet)
+    mirrors?.update(camera,v.tick,!f&&ultra&&!low)
     rain.update(time,reduced||shelteredView?0:intensity,s.dusk,low,ultra)
     return yaw
   }
-  return {scene,view,dispose(){
+  return {scene,view,footprint,dispose(){
     for(const buoy of buoys)for(const part of buoy.children)if(part instanceof T.Mesh){
       part.geometry.dispose();part.material.dispose()
     }
     story.dispose();rain.dispose();bounce.dispose();car.body.add(driver.root);car.root.add(roadShadow)
     footprint.dispose();roadShadow.geometry.dispose();roadShadow.material.dispose()
-    ride?.dispose();reflections.dispose()
+    ride?.dispose();mirrors?.dispose();reflections.dispose()
   },reset(){previous='';lastDrive=!lastDrive}}
 }

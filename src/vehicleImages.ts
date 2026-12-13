@@ -43,7 +43,10 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
     if(name==='Coachwork')mesh.material.addEventListener('dispose',()=>{plate.dispose();badge.dispose()})
     mesh.material.customProgramCacheKey=()=>name+'-imperia'
     mesh.material.onBeforeCompile=s=>{
-      if(name==='Glazing')s.uniforms.streetLightField={value:survey.light.texture}
+      if(name==='Glazing'){
+        s.uniforms.streetLightField={value:survey.light.texture}
+        s.uniforms.wiped={value:root.getObjectByName('Windshield wipers')?1:0}
+      }
       Object.assign(s.uniforms,{badge:{value:badge},skyPhoto:{value:clouds},evening:lights.late,enamel:{value:enamel},rubber:{value:rubber},registration:{value:plate},
         plateY:{value:new T.Vector2(pickup?.421:.351,pickup?.824:.662)},rain:lights.wet})
       s.vertexShader='varying vec3 part;\n'+s.vertexShader.replace('#include <begin_vertex>',`
@@ -84,7 +87,7 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
       diffuseColor.rgb*=max(.15,grain*1.72-.65*tread);
       roughnessFactor=mix(grain,.39,rain);
     }`)
-  detail('Glazing',streetReflection+'uniform sampler2D enamel,skyPhoto; uniform float rain,evening;','#include <lights_physical_fragment>',`
+  detail('Glazing',streetReflection+'uniform sampler2D enamel,skyPhoto; uniform float rain,evening,wiped;','#include <lights_physical_fragment>',`
     float film=texture2D(enamel,part.xy*.32+part.z*.16).r;
     material.roughness+=.14*film*(1.-rain);
     vec3 eye=normalize(vViewPosition);
@@ -96,6 +99,26 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
     diffuseColor.a=mix(.52,.92,fresnel);
     totalEmissiveRadiance+=cloud*(.057+.35*fresnel)*smoothstep(.0,.32,ray.y);
     
+    // Resolve beads only at close range. The swept sectors follow the two
+    // pivots and blade lengths in the windscreen plane.
+    vec2 pane=vec2(part.x+.68*part.z,part.y-part.z*.63);
+    float pixels=length(fwidth(pane));
+    if(rain>.0&&pixels<.032){
+      float wetGlass=rain;
+      if(wiped>.5&&part.z<-.39&&abs(part.x)<.85-(part.y-.89)*.43){
+        vec2 q=vec2(part.x+.704,(part.y-.904)*1.99);
+        if(q.x>.68)q.x-=.68;
+        float cleared=smoothstep(.115,.16,length(q))*(1.-smoothstep(.555,.58,length(q)))*step(.046,q.y)*step(.01,q.x);
+        wetGlass*=1.-cleared*.96;
+      }
+      vec2 cell=pane*36.;
+      float seed=fract(sin(dot(floor(cell),vec2(23.53,7.77)))*4131.4);
+      vec2 bead=fract(cell)-.5-.46*(vec2(seed,fract(7.7*seed))-.5);
+      float rim=1.-smoothstep(.035,.12,abs(length(bead)-.12*seed));
+      float coverage=rim*wetGlass*(1.-smoothstep(.006,.026,pixels))*step(.42,seed);
+      totalEmissiveRadiance+=vec3(.34,.42,.49)*coverage*smoothstep(-.06,.09,bead.y)*(1.-.7*evening);
+      diffuseColor.a+=coverage*.15;
+    }
     if(part.z>.42 && abs(part.x)<.8){
       float line=abs(fract(part.y*23.)-.5);
       material.diffuseColor*=1.-.45*(1.-smoothstep(.012,.065,line))*(1.-smoothstep(.09,.5,fwidth(part.y)*23.));

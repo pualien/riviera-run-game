@@ -17,7 +17,7 @@ export type XY={x:number,z:number}
 export type Stop=XY&{name:string}
 type Body=XY&{speed:number,heading:number}
 export type Visit={
-  career?:Career,slip?:number,impact?:number,altitude?:number,vertical?:number,
+  career?:Career,braking?:boolean,slip?:number,impact?:number,altitude?:number,vertical?:number,
   swimming?:boolean,jump?:number,heldJump?:boolean,climb?:{start:XY,end:XY,tick:number},
   motorists?:Driver[],traffic?:Motorist[],vehicle?:string,delivery?:number,deliverySpeed?:number,active:boolean,tick:number,car:Body,foot:Body,driving:boolean,travel:number,steer:number,goal?:Stop}
 type Street=[number,number,string,number,number[]]
@@ -438,6 +438,7 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:boolean){
   }
   const gas=i.forward-i.brake
   if(drive){
+    v.braking=i.hard||gas*p.speed<0
     const grip=wet?.74:1,top=(f?.speed??30)*(1-damage(v)*.005)
     const brake=i.hard?21:gas*p.speed<0?15:gas?(f?.pedal?3:8):f?.pedal?1:3
     p.speed=approach(p.speed,i.hard?0:gas<0?(f?.bike?-2:-7):gas*top,brake*grip/60)

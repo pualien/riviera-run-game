@@ -1,3 +1,4 @@
+import {cabin,wipers} from './lampo'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {batch} from './bikes'
@@ -89,10 +90,10 @@ function runningGear(utility:boolean,sport:boolean){
   mesh.receiveShadow=true
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   const pivot=new T.Object3D()
-  function roll(travel:number,steer:number){
+  function roll(travel:number,steer:number,offsets?:Float32Array){
     for(let n=0;n<4;n++){
       const side=n%2?1:-1
-      pivot.position.set(.788*side,r,n<2?-1.31:1.31)
+      pivot.position.set(.788*side,r+(offsets?.[n]??0),n<2?-1.31:1.31)
       pivot.rotation.set(-side*travel/r,(n<2?-steer:0)+(side<0?Math.PI:0),0,'YXZ')
       pivot.updateMatrix()
       mesh.setMatrixAt(n,pivot.matrix)
@@ -138,6 +139,8 @@ function lenses(parent:T.Group,parts:Parts){
   signals.name=mesh.name
   parent.remove(mesh)
   parent.add(signals)
+  const running=new T.Color(0xe1291b)
+  const position=mesh.geometry.attributes.position
   let last=-1
   const damage=dent(signals)
   return (lights:boolean,braking:boolean,tick:number,disabled:boolean,d:number)=>{
@@ -148,14 +151,15 @@ function lenses(parent:T.Group,parts:Parts){
     if(last===mask)return
     last=mask
     for(let i=0;i<colors.count;i++){
-      const b=banks[i],c=(mask&(1<<b)?on:off)[b]
+      const b=banks[i],tail=b===1&&Math.abs(position.getX(i))>.25
+      const c=mask&(1<<b)?on[b]:tail&&(mask&1)?running:off[b]
       colors.setXYZ(i,c.r,c.g,c.b)
     }
     colors.needsUpdate=true
   }
 }
 
-export function makeCar(kind:CarKind,paint=finishes[kind]){
+export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false){
   const sport=kind==='coupe',pickup=kind==='pickup',rescue=kind==='ambulance'
   const patrol=kind==='police',agency=kind==='federal',army=kind==='military'
   const utility=pickup||army||rescue||agency,service=patrol||rescue||agency||army
@@ -175,12 +179,17 @@ export function makeCar(kind:CarKind,paint=finishes[kind]){
 
   // Loft the lower panels between the curved arch lips, pinching the front
   // and rear corners into the bumpers. The load bed remains open from above.
-  const stations=[-2.03,-1.92]
+  const stations=lampo?[-2.03,-2,-1.96,-1.92,-1.81]:[-2.03,-1.92]
   for(const z of [-1.31,1.31]){
     for(let i=0;i<=20;i++)stations.push(z-arch*Math.cos(i*Math.PI/20))
     if(z<0)stations.push(-.76,0,.53,.76)
   }
+  if(lampo){
+    stations.push(1.81,1.96,2,nose,back)
+    for(let i=1;i<12;i++)if(i!==6)stations.push(-.76+i*1.52/12)
+  }
   stations.push(1.92,2.03)
+  if(lampo)stations.sort((a,b)=>a-b)
   const heightAt=(z:number)=>waist-Math.max(0,-z+nose)*(sport?.124:.071)-Math.max(0,z-1.81)*.12
   const widthAt=(z:number)=>.907-.37*Math.max(0,Math.abs(z)-1.856)
   const section=(z:number,side:number)=>{
@@ -213,6 +222,27 @@ export function makeCar(kind:CarKind,paint=finishes[kind]){
     skin.computeVertexNormals()
     p.append(skin,paint)
   }
+  const crown=(z:number,t:number)=>{
+    const rise=.032*Math.min(1,Math.abs(z-(z<0?nose:back))*4)
+    return v((widthAt(z)-.082)*t,heightAt(z)+rise*(1-t*t),z)
+  }
+  if(lampo)for(const front of [true,false]){
+    const rows=stations.filter(z=>front?z<=nose:z>=back)
+    const deck=new T.BufferGeometry().setFromPoints(rows.flatMap(z=>
+      Array.from({length:13},(_,j)=>crown(z,j/6-1))))
+    const indices:number[]=[]
+    for(let i=1;i<rows.length;i++)for(let j=0;j<12;j++){
+      const a=(i-1)*13+j
+      indices.push(a,a+13,a+1,a+1,a+13,a+14)
+    }
+    deck.setIndex(indices)
+    deck.computeVertexNormals()
+    p.append(deck,paint)
+    if(front)for(const side of sides){
+      const seam=(z:number)=>crown(z,side*5/6).add(v(0,.002,0))
+      for(let j=1;j<rows.length;j++)p.rail(seal,.004,seam(rows[j-1]),seam(rows[j]))
+    }
+  }
   for(let i=1;i<stations.length;i++){
     const a=stations[i-1],b=stations[i]
     for(const s of sides){
@@ -225,7 +255,7 @@ export function makeCar(kind:CarKind,paint=finishes[kind]){
         quad(p,lip,left[0],right[0],edge(right[0]),edge(left[0]))
       }
     }
-    if(!pickup||b<=.53){
+    if(!lampo&&(!pickup||b<=.53)){
       const deck=(z:number,side:number)=>section(z,side).at(-1)!
       quad(p,paint,deck(a,-1),deck(b,-1),deck(b,1),deck(a,1))
     }
@@ -241,10 +271,15 @@ export function makeCar(kind:CarKind,paint=finishes[kind]){
     p.box(dark,1.794,.061,.099,s*.018,sill+.02,z-.008*s)
   }
   // Seats and dashboard sit behind the dark window film.
-  p.box(dark,1.635,.103,back-nose,0,waist+.006,(nose+back)*.5,.04)
+  if(lampo){
+    cabin(p)
+    p.box(dark,1.65,.084,.64,0,waist-.027,back-.32,.031)
+    p.box(dark,1.65,.082,.321,0,waist-.026,nose+.16,.028)
+    for(const s of sides)p.box(seal,.093,.076,back-nose,s*.809,waist-.002,(nose+back)*.5,.021)
+  }else p.box(dark,1.635,.103,back-nose,0,waist+.006,(nose+back)*.5,.04)
   p.box(seal,1.57,.087,.266,0,waist+.074,nose+.162,.03)
-  p.append(new T.TorusGeometry(.144,.015,6,16).rotateX(-.52),dark,-.41,waist+.14,nose+.418)
-  for(const side of sides){
+  if(!lampo)p.append(new T.TorusGeometry(.144,.015,6,16).rotateX(-.52),dark,-.41,waist+.14,nose+.418)
+  if(!lampo)for(const side of sides){
     for(const z of pickup||rescue||sport?[.18]:[.16,.914]){
       const x=side*.395
       p.box(dark,.51,.314,.11,x,waist+.107,z,.042,.149)
@@ -284,7 +319,7 @@ export function makeCar(kind:CarKind,paint=finishes[kind]){
     for(const t of [.014,.975])p.rail(dark,.014,panePoint(-1,t),panePoint(1,t))
     if(rear){
       for(let j=1;j<10;j++)p.rail(0x765040,.0018,panePoint(-.94,j/11),panePoint(.94,j/11))
-    }else for(const start of [-.85,-.02]){
+    }else if(!lampo)for(const start of [-.85,-.02]){
       const joint=panePoint(start+.33,.155)
       p.rail(seal,.009,panePoint(start,.035),joint)
       p.rail(dark,.012,panePoint(start+.025,.11),panePoint(start+.635,.2))
@@ -307,10 +342,10 @@ export function makeCar(kind:CarKind,paint=finishes[kind]){
       p.rail(seal,.008,channel(i/6),channel((i+1)/6))
     }
     const wipe=(x:number,t:number)=>v(x,waist+.036+t*(height-waist-.074),nose-.009+(wind-nose)*t)
-    p.rail(dark,.012,wipe(s*.37,.04),wipe(s*.37+.09,.15))
-    p.rail(seal,.014,wipe(s*.37-.235,.105),wipe(s*.37+.32,.19))
+    if(!lampo)p.rail(dark,.012,wipe(s*.37,.04),wipe(s*.37+.09,.15))
+    if(!lampo)p.rail(seal,.014,wipe(s*.37-.235,.105),wipe(s*.37+.32,.19))
     // Hood seams follow the fall toward the nose.
-    p.rail(seal,.006,v(s*.59,heightAt(-1.93)+.002,-1.93),v(s*.68,waist+.002,nose))
+    if(!lampo)p.rail(seal,.006,v(s*.59,heightAt(-1.93)+.002,-1.93),v(s*.68,waist+.002,nose))
   }
   const hubY=waist+.145
   p.append(new T.TorusGeometry(.164,.019,7,28).rotateX(-.39),dark,-.386,hubY,-.585)
@@ -489,6 +524,22 @@ export function makeCar(kind:CarKind,paint=finishes[kind]){
     }
   }
 
+  if(lampo){
+    const covers=batch()
+    for(const s of sides){
+      for(const x of [.538,.681]){
+        p.append(new T.TorusGeometry(.061,.007,8,24),alloy,s*x,headY,-2.092)
+        covers.append(new T.SphereGeometry(1,24,12).scale(.059,.059,.014),0xf7fbff,s*x,headY,-2.099)
+      }
+      covers.box(0xd83320,.318,.106,.019,s*.613,tailY,2.108,.009)
+      p.box(seal,.39,.025,.062,s*.607,tailY+.087,2.056,.009)
+      p.box(alloy,.336,.009,.025,s*.61,tailY-.068,2.089)
+    }
+    const lens=covers.add(body,.12,.17)
+    lens.name='Lamp covers'
+    lens.castShadow=false
+    lens.material.transparent=true; lens.material.depthWrite=false; lens.material.opacity=.29
+  }
   const shell=p.add(body,army?.56:.303,army?.148:.341)
   shell.name='Coachwork'
   shell.material.side=T.DoubleSide
@@ -505,13 +556,16 @@ export function makeCar(kind:CarKind,paint=finishes[kind]){
   }
   const deform=dent(shell),intact=dent(glass),shattered=dent(broken)
   const signal=lenses(body,lamp)
+  const covers=lampo?dent(body.getObjectByName('Lamp covers') as T.Mesh):undefined
+  const wipe=lampo?wipers(body):undefined
   let previous=-1
-  function update(travel:number,steer:number,braking:boolean,damage:number,lights:boolean,tick:number){
+  function update(travel:number,steer:number,braking:boolean,damage:number,lights:boolean,tick:number,offsets?:Float32Array){
     const d=T.MathUtils.clamp(damage,0,1),disabled=d>=1
-    wheels.roll(travel,steer)
+    wheels.roll(travel,steer,offsets)
     signal(lights,braking,tick,disabled,d)
     if(previous===d)return
     previous=d
+    covers?.(d)
     deform(d)
     intact(d)
     shattered(d)
@@ -523,5 +577,10 @@ export function makeCar(kind:CarKind,paint=finishes[kind]){
     body.rotation.x=disabled?-.026:0
   }
   update(0,0,false,0,false,0)
-  return {root,body,update}
+  return {root,body,update,wipe}
+}
+
+
+export function makeLampo(){
+  return makeCar('coupe',0xbd482c,true)
 }

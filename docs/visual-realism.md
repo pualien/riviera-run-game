@@ -14,11 +14,20 @@ The matched Ultra quay view on an Apple M1 Pro went from 368 to 378 draw calls a
 
 Run `node tests/arcade.mjs` against the preview below for close views, a walk past both businesses, the upper façades and the boat approach. Captures go to `output/playwright/arcade`.
 
+## Lampo milestone
+
+The original procedural coupé now has curved bonnet and boot panels, an open cabin with gauges, upholstery, belts and speaker grilles, separate lens covers and independent wheel travel over sampled road heights. The brake lights use braking input. The workshop's west bay displays the Lampo with its saved damage, including broken glass, and updates after a repair.
+
+Rain activates the wipers when driving outside shelter. Reduced motion parks the blades. Wet glass uses an approximate swept area. Ultra uses separate crops of one rear camera for both mirrors within 6 m when viewed from behind. The shared camera updates every six simulation ticks. The standard chase view uses the silver backings. This limits rendering cost but cannot reproduce independent optical perspectives. Other modes use the static mirror backing.
+
+On the M1 Pro the parked Ultra test measured 21.6–22.2 ms with the mirrors enabled in the chase view and 14.4 ms with the 6 m cutoff. The separate rainy close-up with advancing simulation and active mirrors measured 25–25.2 ms median and 32.6–35 ms at the 95th percentile. These are brief synchronized readback tests.
+
+Run `node tests/lampo.mjs` against the local preview. The check captures turning and braking in rain, close views from both ends, and the same workshop view before and after a paid repair. Outputs are in `output/playwright/lampo`.
+
 ## Remaining production work
 
 | Area | Next visible result | Check |
 | --- | --- | --- |
-| Vehicles | Build a high-detail original Lampo mesh with a continuous curved body, modeled cabin, working mirrors, wipers, layered lenses and moving suspension. Preserve the existing controls and damage states. | Compare parked, turning, braking and garage views. Check wet glass and panel highlights. |
 | People and street life | Introduce varied heads, hair, cloth and body proportions, captured gait and conversation clips, hand contact with props, and waterfront work routines. | Inspect foot placement and seated poses at café distance, and crowd repetition over a full delivery. |
 | Materials | Extend measured surface scale, local repairs, displacement, drainage and moisture masks to city streets, walls and sandy shores. | Compare dry, raining and drying views with the same sun angle. |
 | Plants | Add distinct olive, palm, maritime pine, bougainvillea and grass assets with wind and distance variants. | Check leaf edge stability, silhouettes, shade and transitions in motion. |

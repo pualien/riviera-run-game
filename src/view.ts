@@ -61,7 +61,7 @@ export async function makeView(canvas:HTMLCanvasElement){
     get yaw(){return yaw},get scale(){return scale},
     render(s:State,dt:number,look:{x:number,y:number,center:boolean},showers=false,reduced=false,night=0){
       if(s.imperia?.career?.room){
-        garage??=officina(m)
+        garage??=officina(m,riviera.footprint,map)
         garage.update(s.imperia,dt,camera.aspect)
         renderer.render(garage.scene,garage.camera)
         yaw=0;first=true
