@@ -30,7 +30,7 @@ async function download(cache, files) {
   }
   await notify('downloading', remaining)
   for (const file of files) {
-    const response = await fetch(file.url, { cache: 'no-cache' })
+    const response = await fetch(file.url, { cache: 'no-store' })
     if (!await matches(response.clone(), file)) throw new Error('Incomplete file ' + file.url)
     await cache.put(file.url, response)
     remaining -= file.bytes
@@ -53,7 +53,7 @@ self.addEventListener('install', event => {
   })())
 })
 self.addEventListener('activate', event => {
-  // Native waiting keeps a new worker from taking over live trips.
+  // The app requests activation at a safe point, or all clients have closed.
   event.waitUntil((async () => {
     const gaps = await missing(await caches.open(name))
     if (gaps.length) {
@@ -65,8 +65,36 @@ self.addEventListener('activate', event => {
     for (const key of await caches.keys()) if (key.startsWith(prefix) && key !== name) await caches.delete(key)
   })())
 })
+async function downloadAfterRequest(port) {
+  try {
+    await download(await caches.open(name), pack.files)
+    await notify('ready', 0)
+    port?.postMessage('ready')
+  } catch (error) {
+    await failure(error)
+    port?.postMessage('error')
+  }
+}
 self.addEventListener('message', event => {
   const action = event.data?.action
+  if (action === 'activate') {
+    event.waitUntil((async () => {
+      // A second tab may have an unsaved trip. Leave it on its own release.
+      const windows = await self.clients.matchAll({ type:'window', includeUncontrolled:true })
+      if (windows.some(tab => tab.url.startsWith(self.registration.scope) && tab.id !== event.source.id)) {
+        event.ports[0]?.postMessage('busy')
+        return
+      }
+      await self.skipWaiting()
+    })())
+    return
+  }
+  if (action === 'refresh') {
+    // Replace entries only after checking their digest. An interrupted refresh
+    // leaves a working copy of every previously verified file.
+    event.waitUntil(downloadAfterRequest(event.ports[0]))
+    return
+  }
   if (action !== 'verify' && action !== 'repair') return
   event.waitUntil((async () => {
     const cache = await caches.open(name)
@@ -79,7 +107,7 @@ self.addEventListener('message', event => {
   })().catch(failure))
 })
 
-const recovery = '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Riviera Run</title><body style="background:#0a2737;color:#fff4db;font:18px system-ui;margin:12%"><h1>Riviera Run</h1><p>The district download is incomplete or damaged. Reconnect and retry to restore offline play. If the problem continues, free space and close all game windows before reopening. Your saved game is stored separately.</p><a style="color:#ffbc50;padding:12px 0;display:inline-block" href="./">Retry</a></body>'
+const recovery = '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Riviera Run</title><body style="background:#0a2737;color:#fff4db;font:18px system-ui;margin:12%"><h1>Riviera Run</h1><p>The district download is incomplete or damaged. Reconnect and retry to restore offline play. If the problem continues, free space and close all game windows before reopening. Your saved game is stored separately.</p><a style="color:#ffbc50;padding:12px 0;display:inline-block" href="./">Retry</a> · <a style="color:#ffbc50" href="./refresh.html">Clear game cache</a></body>'
 self.addEventListener('fetch', event => {
   const request = event.request
   const url = new URL(request.url)

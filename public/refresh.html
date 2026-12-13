@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a2737">
+<link rel="icon" href="./icon-192.png">
+<title>Update Riviera Run</title>
+<style>
+body{background:#0a2737;color:#fff4db;font:17px/1.5 system-ui;margin:0;padding:8vh 7vw}
+main{max-width:28rem;margin:auto} h1{line-height:1.15} b,a{color:#ffbc50}
+button,a{display:inline-block;font:inherit;font-weight:650;padding:.8rem 1rem}
+button{color:#0a2737;background:#ffbc50;border:0;border-radius:.75rem;cursor:pointer}
+button:disabled{opacity:.6}progress{width:100%;accent-color:#ffbc50}
+</style>
+<main>
+<b>Riviera Run</b>
+<h1>Refresh game files</h1>
+<p>Keep this window open while the game downloads. Saved trips, profiles and settings stay on this device.</p>
+<p role="status" id="status">Close other Riviera Run windows before updating.</p>
+<progress hidden></progress>
+<button>Clear game cache &amp; reload</button>
+<a href="./">Back to game</a>
+</main>
+<script>
+const statusLine = document.querySelector('#status')
+const button = document.querySelector('button')
+const bar = document.querySelector('progress')
+const sw = navigator.serviceWorker
+sw?.addEventListener('message', ({data}) => {
+  if (!button.disabled || data?.type !== 'district' || data.status !== 'downloading') return
+  bar.hidden = false
+  bar.value = 1 - data.remaining / data.bytes
+  statusLine.textContent = data.remaining ? 'Downloading · ' + (data.remaining/1e6).toFixed(1) + ' MB left' : 'Verifying game files…'
+})
+function installed(worker) {
+  return new Promise((resolve,reject) => {
+    const check = () => {
+      if (worker.state === 'redundant') reject()
+      if (['installed','activating','activated'].includes(worker.state)) resolve()
+    }
+    worker.addEventListener('statechange', check)
+    check()
+  })
+}
+function request(worker,action) {
+  return new Promise((resolve,reject) => {
+    const channel = new MessageChannel()
+    const timer = setTimeout(() => finish('error'), 180000)
+    function finish(result) {
+      clearTimeout(timer)
+      channel.port1.close()
+      worker.removeEventListener('statechange', check)
+      if (result === 'ready') resolve()
+      else reject(result)
+    }
+    function check() {
+      if (worker.state === 'activated') finish('ready')
+      if (worker.state === 'redundant') finish('error')
+    }
+    if (action === 'activate') worker.addEventListener('statechange', check)
+    channel.port1.onmessage = event => finish(event.data)
+    worker.postMessage({action},[channel.port2])
+  })
+}
+async function refresh() {
+  button.disabled = true
+  statusLine.textContent = 'Checking for the latest version…'
+  try {
+    if (!sw) throw 'unsupported'
+    const reg = await sw.register('./sw.js',{updateViaCache:'none'})
+    if (!reg.installing) await reg.update()
+    const candidate = reg.installing || reg.waiting
+    if (candidate) {
+      await installed(candidate)
+      if (candidate.state === 'installed' && reg.active) await request(candidate,'activate')
+      else await sw.ready
+    } else {
+      await request((await sw.ready).active,'refresh')
+    }
+    location.replace('./')
+  } catch (error) {
+    bar.hidden = true
+    statusLine.textContent = error === 'busy' ? 'Close other Riviera Run windows and retry.' :
+      error === 'unsupported' ? 'Game caching is unavailable in this browser.' :
+      'Could not refresh. Check your connection and free space, then retry. Your saves are safe.'
+    button.disabled = false
+    button.textContent = 'Retry'
+  }
+}
+button.onclick = refresh
+if (location.hash === '#start') refresh()
+</script>
+</html>

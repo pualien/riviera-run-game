@@ -98,7 +98,8 @@ export class UI {
   private journal:''|'saving'|'saved'|'error' = ''
   private subtitle = { value:'', end:0, priority:0 }
   private toast = { value:'', end:0 }
-  private offline = new Offline(() => this.packStatus())
+  private offline = new Offline(() => this.packStatus(),
+    () => this.panel==='launch'||(this.panel==='pause'&&this.journal==='saved'))
   private actions:Actions
   private fromTitle=false
   get ticking(){return this.playing}
@@ -183,6 +184,7 @@ export class UI {
     }
     this.menu.innerHTML = this.view(panel)
     this.menu.scrollTop = 0
+    if(panel==='launch'||(panel==='pause'&&focus!=='resume'))this.offline.applyUpdate()
     this.packStatus()
     this.saveStatus()
     const primary = this.menu.querySelector<HTMLElement>(`[data-action="${focus}"]`) ??
@@ -219,6 +221,8 @@ export class UI {
   private view(panel:Screen) {
     if (panel === 'launch') return this.launch()
     const s = this.state
+    const refresh = import.meta.env.PROD ? button('refresh-pack','Clear game cache & reload','replay')+
+      '<p>Downloads the latest game files. Keeps saved trips and settings.</p>' : ''
     let body = '', css = ''
     switch (panel) {
       case 'pause':
@@ -232,12 +236,13 @@ export class UI {
         }
         break
       case 'settings':
-        body = heading('Settings') + this.preferences()
+        body = heading('Settings') + refresh + this.preferences()
         break
       case 'offline':
         body = `${heading('Offline play')}
           <p id="pack" role="status"></p><progress id="download" max="100" hidden></progress>
           <p id="pack-hint"></p>
+          ${refresh}
           ${button('redownload','Retry','replay')}
           ${button('install','Install Riviera Run','offline','primary')}
           <p>Save now keeps this trip on this device. Your browser may remove local data to free space.</p>
@@ -484,6 +489,7 @@ export class UI {
       case 'confirm':
         if(this.panel==='discard')this.actions.discard()
         break
+      case 'refresh-pack': location.assign('./refresh.html#start'); break
       case 'redownload': void this.offline.start(true); break
       case 'install': this.offline.prompt(); break
     }
@@ -528,8 +534,15 @@ export class UI {
   saved(status:'saving'|'saved'|'error') {
     this.journal = status
     this.saveStatus()
+    if(status==='saved')this.offline.applyUpdate()
   }
   private saveStatus() {
+    const refresh=this.menu.querySelector<HTMLButtonElement>('[data-action="refresh-pack"]')
+    if(refresh){
+      refresh.disabled=this.journal==='saving'||this.journal==='error'
+      if(refresh.disabled)refresh.textContent=this.journal==='error'?'Save failed · retry before clearing':'Saving…'
+      else if(!refresh.querySelector('svg'))refresh.textContent='Clear game cache & reload'
+    }
     const status = get('status')
     if (!status) return
     const error=this.journal==='error'
