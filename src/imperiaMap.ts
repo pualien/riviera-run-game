@@ -1,7 +1,7 @@
-import {selected} from './fleet'
+import {selected as fleetSelection} from './fleet'
 import {walks} from './landmarkStops'
 import {roadFinish} from './streetSurvey'
-import {sights,imperia,person,type Visit,type XY,type Stop,type District,type Tile} from './imperia'
+import {docks,sights,imperia,person,type Visit,type XY,type Stop,type District,type Tile} from './imperia'
 import {distance} from './motion'
 
 type Ctx=CanvasRenderingContext2D
@@ -118,8 +118,8 @@ let cached:{goal:XY,from:XY,path:XY[]}|undefined
 export function traceVisit(v:Visit){
   const p=person(v)
   if(!v.goal)return []
-  const f=selected(v)
-  if(f?.air||f?.boat)return [p,v.goal]
+  const f=fleetSelection(v)
+  if(f?.air||f?.boat||v.career?.album?.trial||!v.driving)return [p,v.goal]
   if(!cached||cached.goal!==v.goal||distance(p,cached.from)>12)
     cached={goal:v.goal,from:{...p},path:imperia.route(p,v.goal)}
   return cached.path
@@ -162,6 +162,8 @@ export function renderMap(canvas:HTMLCanvasElement,v:Visit,view?:MapView,selecte
     g.save();g.translate(u*k,w*k);g.rotate(Math.PI/4);g.fillStyle='#102938';g.fillRect(-18,-18,36,36)
     g.fillStyle=color;g.fillRect(-13,-13,26,26);g.restore()
   }
+  if(fleetSelection(v)?.boat)for(const dock of docks)mark(dock,'#72eee0')
+  if(v.career?.patrol)mark(v.career.patrol.car,'#f15650')
   if(!v.driving)mark(v.car,'#72eee0')
   if(selected||v.goal)mark((selected??v.goal)!,'#ffb839')
   label('N',view?367:0,view?-352:-138)

@@ -1,5 +1,6 @@
+import {depots,jobStop} from './imperiaCareer'
 import * as T from 'three'
-import {imperia,person,type Visit} from './imperia'
+import {imperia,person,trafficLights,type Visit} from './imperia'
 import {makeCar} from './motorpool'
 import {nearDante,trafficPose} from './piazzaTraffic'
 import {portWalk,gallery} from './landmarkStops'
@@ -29,8 +30,58 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
   const drivers:ReturnType<typeof makeCar>[]=[]
   const paths=routes.map(footpath)
   const shadow=new T.PlaneGeometry(3.2,5.4).rotateX(-Math.PI/2)
+  const lamps:T.Group[]=[]
+  const black=new T.MeshStandardMaterial({color:0x263336})
+  const red=new T.MeshBasicMaterial({color:0xff3521}),green=new T.MeshBasicMaterial({color:0x33ff8a})
+  const pole=new T.CylinderGeometry(.055,.075,2.7,8),head=new T.BoxGeometry(.37,.84,.29),bulb=new T.SphereGeometry(.125,8,6)
+  const agents=(['Lina','Emi','Teo'] as const).map(name=>{
+    const actor=models.person(name);scene.add(actor.root);return actor
+  })
+  const patrol=makeCar('sedan',0x1d4373)
+  const beacon=new T.Mesh(new T.BoxGeometry(1.05,.15,.25),new T.MeshBasicMaterial({color:0x3388ff}))
+  beacon.position.y=1.53;patrol.root.add(beacon);scene.add(patrol.root)
   return (v:Visit,dt:number,low:boolean,dusk:boolean)=>{
     const p=person(v)
+    const chase=v.career?.patrol
+    patrol.root.visible=!!chase&&chase.close>=0
+    if(chase){
+      const {x,z,heading}=chase.car
+      patrol.root.position.set(x,imperia.height(x,z)+.04,z);patrol.root.rotation.y=-heading
+      beacon.material.color.set(v.tick%48<24?0x2288ff:0xeeeefe)
+      patrol.update(v.tick*.32,0,false,0,dusk,v.tick)
+    }
+    const job=v.career?.job
+    agents.forEach((actor,i)=>{
+      const q=depots[i]??(job?jobStop(job):undefined)
+      actor.root.visible=!!q&&distanceTo(q)<58&&(i<2||!depots.some(d=>Math.hypot(d.x-q.x,d.z-q.z)<10))
+      if(!q||!actor.root.visible)return
+      let x=q.x,z=q.z
+      if(i===2){
+        const road=imperia.street(q)
+        for(const sign of [1,-1]){
+          const u=x+sign*3.1*Math.cos(road.heading),w=z+sign*3.1*Math.sin(road.heading)
+          if(!imperia.blocked(u,w)){x=u;z=w;break}
+        }
+      }
+      actor.root.position.set(x,imperia.height(x,z)+.03,z)
+      actor.root.rotation.y=-Math.atan2(p.x-x,z-p.z)
+      actor.update(dt,0,distanceTo(q)<12?'signal':'idle',(v.tick%150)/150)
+    })
+    function distanceTo(a:{x:number,z:number}){return Math.hypot(a.x-p.x,a.z-p.z)}
+    lamps.forEach(g=>g.visible=false)
+    trafficLights(p,v.tick).forEach((q,i)=>{
+      if(!lamps[i]){
+        const g=new T.Group()
+        const post=new T.Mesh(pole,black),box=new T.Mesh(head,black)
+        post.position.y=1.35;box.position.y=2.7
+        const a=new T.Mesh(bulb,red),b=new T.Mesh(bulb,green)
+        a.position.set(0,2.9,.15);b.position.set(0,2.5,.15)
+        g.add(post,box,a,b);scene.add(g);lamps.push(g)
+      }
+      const g=lamps[i];g.visible=true
+      g.position.set(q.x,imperia.height(q.x,q.z),q.z);g.rotation.y=-q.heading
+      g.children[2].visible=q.red;g.children[3].visible=!q.red
+    })
     for(const car of drivers)if(car)car.root.visible=false
     function drive(i:number,travel:number,speed:number,{x,z,heading}:ReturnType<typeof trafficPose>,steer:number){
       if(Math.hypot(x-p.x,z-p.z)>(low?48:100))return
@@ -62,7 +113,8 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
         // Step to the side of walkers instead of vanishing at arm's length.
         const nx=Math.cos(a.heading),nz=Math.sin(a.heading)
         const side=(a.x-p.x)*nx+(a.z-p.z)*nz<0?-1:1
-        const avoid=side*Math.max(0,1-dist/2.5)*.81
+        const startled=v.driving&&Math.abs(v.car.speed)>4&&dist<9
+        const avoid=side*Math.max(0,1-dist/(startled?9:2.5))*(startled?2.45:.81)
         if(avoid&&!imperia.blocked(a.x+nx*avoid,a.z+nz*avoid)){
           a.x+=nx*avoid;a.z+=nz*avoid
         }
@@ -74,7 +126,8 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
         m.root.visible=true
         m.root.position.set(a.x,imperia.height(a.x,a.z)+.035,a.z)
         m.root.rotation.y=-a.heading
-        m.update(dt,a.pace,'idle')
+        if(startled)m.root.rotation.y=-Math.atan2(p.x-a.x,a.z-p.z)
+        m.update(dt,startled?0:a.pace,startled?'signal':'idle',.48)
       }
     }
   }

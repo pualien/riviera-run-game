@@ -1,3 +1,5 @@
+import {cancelTrial} from './sunday'
+import {conditions,jobStop} from './imperiaCareer'
 import {loadImperia,visit,move,visitAction,person,travel,imperia} from './imperia'
 import {freshState} from './sim'
 import {makeView} from './view'
@@ -28,9 +30,15 @@ async function boot(){
   const restored=await journal.restore().catch(e=>{message=e.message;return undefined})
   const continuing=!!restored?.imperia
   if(journal.recovered)message='Recovered your previous save.'
-  el('#loading').textContent='Loading Imperia…'
+  function stage(label:string,n:number){
+    el('#loading span').textContent=label
+    el('#loading progress').setAttribute('value',String(n))
+  }
+  stage('Mapping the coast…',2)
   await loadImperia()
+  stage('Preparing vehicles and streets…',3)
   const view=await makeView(canvas)
+  stage('Opening the marina…',4)
   const state=restored??freshState()
   const v=state.imperia??=visit()
   v.active=true
@@ -66,7 +74,7 @@ async function boot(){
     slot,start(){resume();save()},
     pause(){stats.hidden=true;audio.pause();acc=last=0;save();refresh()},
     resume,save:()=>save(),retry:()=>save(true),discard:()=>location.reload(),
-    recover(){travel(v,person(v));ui.input.recenter();ui.post('Back on the road');save()},
+    recover(){if(v.career?.album?.trial)cancelTrial(v);travel(v,person(v));if(v.career?.job)v.goal=jobStop(v.career.job);ui.input.recenter();ui.post('Back on the road');save()},
     settings(settings){
       if(!settings.diagnostics)sample=undefined
       if(view.ultraAvailable&&view.ultra!==settings.ultra){
@@ -80,20 +88,22 @@ async function boot(){
     performanceSummary(){return (sample??=new FrameSample()).summary()},
   },view.ultraAvailable)
   view.setUltra(ui.settings.ultra)
-  if(restored){ui.settings.wet=state.wet;ui.settings.dusk=state.dusk}
+  if(restored&&!ui.settings.cycle){ui.settings.wet=state.wet;ui.settings.dusk=state.dusk}
   else{state.wet=ui.settings.wet;state.dusk=ui.settings.dusk}
   function step(){
     const input=ui.input.sample(view.yaw),driving=v.driving
-    const msg=move(v,input,input.interact&&!pressed)
+    const climate=ui.settings.cycle?conditions(v.tick):ui.settings
+    const msg=move(v,input,input.interact&&!pressed,climate.wet||climate.showers)
     pressed=input.interact
     if(msg)ui.post(msg,4)
     if(driving!==v.driving)audio.cue(v.driving?'entered':'exited',ui.settings.voices&&!ui.settings.muted?ui.settings.volume:0)
     if(msg||driving!==v.driving||v.tick%900===0)save()
   }
   function draw(dt:number){
-    const options=ui.settings
+    const options=ui.settings.cycle?{...ui.settings,...conditions(v.tick)}:ui.settings
+    state.wet=options.wet;state.dusk=options.dusk
     refresh()
-    view.render(state,dt,ui.input.look(dt),options.showers,options.reduced)
+    view.render(state,dt,ui.input.look(dt),options.showers,options.reduced,ui.settings.cycle?conditions(v.tick).night:0)
     if(ui.playing)audio.update(state,options.muted?0:options.volume,view.yaw,options.voices,line=>ui.caption(line,2,0),options.station,options.music,options.showers)
     stats.hidden=!options.diagnostics||!ui.playing
     if(!stats.hidden){

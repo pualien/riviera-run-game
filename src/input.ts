@@ -1,7 +1,7 @@
 import type { Input } from './types'
 import type { Settings } from './ui'
 
-type Control = 'pad' | 'gas' | 'brake' | 'look'
+type Control = 'jump' | 'rise' | 'lower' | 'pad' | 'gas' | 'brake' | 'look'
 type Pointer = { control:Control, x:number, y:number, radius:number }
 type Host = {
   playing:boolean
@@ -16,7 +16,7 @@ type Host = {
 }
 
 const codes = new Set([
-  'KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
+  'KeyQ','KeyZ','KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
   'ShiftLeft','ShiftRight','Space','KeyE','KeyJ','KeyL','KeyC','KeyR','KeyH','KeyM','Enter',
 ])
 const clamp = (v:number) => Math.min(1, Math.max(-1, v))
@@ -69,7 +69,7 @@ export class Controls {
     window.addEventListener('pointerdown', e => {
       if (e.pointerType === 'touch' || e.pointerType === 'pen') this.mode(true)
     }, { capture:true })
-    for (const control of ['pad','gas','brake','look'] as const) {
+    for (const control of ['pad','gas','brake','look','jump','rise','lower'] as const) {
       const area = document.getElementById(control === 'look' ? 'scene' : control)!
       area.addEventListener('pointerdown', e => {
         if (!this.ui.playing || e.button !== 0 || this.held(control)) return
@@ -184,7 +184,8 @@ export class Controls {
     const interact = this.press
     this.press = false
     return {
-      yaw, steer, forward:brake ? 0 : forward, brake, hard:keys.has('Space'),
+      yaw, steer, forward:brake ? 0 : forward, brake, hard:keys.has('Space')||this.held('jump'),
+      lift:Number(keys.has('KeyQ')||this.held('rise'))-Number(keys.has('KeyZ')||this.held('lower')),
       interact, skip:false, run:keys.has('ShiftLeft') || keys.has('ShiftRight') || radius > .76,
     }
   }

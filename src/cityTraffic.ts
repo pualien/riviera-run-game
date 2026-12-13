@@ -10,7 +10,7 @@ const distance=(a:XY,b:XY)=>Math.hypot(a.x-b.x,a.z-b.z)
 const pose=(l:Lane,d:number)=>({x:l.x+d*l.dx,z:l.z+d*l.dz,heading:l.heading})
 
 // Index directed road segments once. Visits store only numeric lane IDs.
-export function cityTraffic(city:Imperia){
+export function cityTraffic(city:Imperia,capacity=5){
   const lanes:Lane[]=[],exits=new Map<string,number[]>(),cells=new Map<number,number[]>()
   function link(x:number,z:number,u:number,w:number,offset:number){
     const length=Math.hypot(u-x,w-z)
@@ -48,13 +48,27 @@ export function cityTraffic(city:Imperia){
     }
     return best
   })
+  // Alternate crossing traffic at major junctions. Short connectors inherit
+  // the stop line of their next lane so drivers brake before the turn.
+  const signals=lanes.flatMap((l,id)=>{
+    if((exits.get(l.to)?.length??0)<3||l.length<10)return []
+    const q=pose(l,l.length-5)
+    q.x-=l.dz*2.35;q.z+=l.dx*2.35
+    if(city.blocked(q.x,q.z))return []
+    return [{...q,id,axis:Math.abs(l.dx)>Math.abs(l.dz)?1:0}]
+  })
+  const controlled=new Map(signals.map(q=>[q.id,q]))
+  const red=(axis:number,tick:number)=>Math.floor(tick/480)%2!==axis||tick%480>438
+  function nearby(p:XY,tick:number){
+    return signals.filter(q=>distance(q,p)<68).map(q=>({...q,red:red(q.axis,tick)}))
+  }
   function clear(q:ReturnType<typeof pose>){
     return Math.hypot(q.x-2371,q.z-1148)>27&&
       !(q.x>2435&&q.x<2796&&q.z>1350&&q.z<1412)&&city.clearRoad(q.x,q.z,q.heading)
   }
   function advance(v:Visit,p:XY){
     const cars=v.motorists??=[]
-    if(cars.length<5&&(!cars.length||v.tick%60===0)){
+    if(cars.length<capacity&&(!cars.length||v.tick%60===0)){
       const candidates:{lane:number,d:number,range:number}[]=[]
       for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
         for(const lane of cells.get(key(p.x+i*96,p.z+j*96))??[]){
@@ -67,17 +81,26 @@ export function cityTraffic(city:Imperia){
       }
       for(const {lane,d} of candidates.sort((a,b)=>a.range-b.range)){
         const q=pose(lanes[lane],d)
-        if(cars.some(c=>distance(c,q)<24)||distance(q,v.car)<9||!clear(q))continue
+        if(cars.some(c=>distance(c,q)<(capacity>5?16:24))||distance(q,v.car)<9||!clear(q))continue
         let slot=0
         while(cars.some(c=>c.slot===slot))slot++
         cars.push({...q,lane,d,slot,travel:0,speed:5})
-        if(cars.length===5)break
+        if(cars.length===capacity)break
       }
     }
     for(let i=cars.length-1;i>=0;i--){
       const c=cars[i],l=lanes[c.lane]
       if(!l||distance(c,p)>123){cars.splice(i,1);continue}
       let room=next[c.lane]<0?l.length-c.d:25
+      let remaining=l.length-c.d,k=c.lane
+      for(let n=0;n<6&&remaining<36&&k>=0;n++){
+        const light=controlled.get(k)
+        if(light&&red(light.axis,v.tick)&&remaining>=6){
+          room=Math.min(room,remaining-6);break
+        }
+        k=next[k]
+        if(k>=0)remaining+=lanes[k].length
+      }
       function yieldTo(a:XY,margin:number){
         const x=a.x-c.x,z=a.z-c.z,lead=x*l.dx+z*l.dz
         if(lead>0&&Math.abs(z*l.dx-x*l.dz)<2.1)room=Math.min(room,lead-margin)
@@ -107,12 +130,17 @@ export function cityTraffic(city:Imperia){
         else c.speed=0
         continue
       }
-      if(carGap(v.car,q)<1.9||!v.driving&&carGap(v.foot,q)<.7||cars.some(a=>a!==c&&carGap(a,q)<1.18)){
+      // A stopped queue must be able to open a gap after a close pass.
+      function closing(a:XY,clearance:number){
+        const gap=carGap(a,q)
+        return gap<clearance&&gap<=carGap(a,c)
+      }
+      if(closing(v.car,1.9)||!v.driving&&closing(v.foot,.7)||cars.some(a=>a!==c&&closing(a,1.18))){
         c.speed=0;continue
       }
       if(!step&&next[lane]<0&&distance(c,p)>56){cars.splice(i,1);continue}
       Object.assign(c,q,{d,lane,travel:c.travel+step})
     }
   }
-  return {advance,count:lanes.length}
+  return {advance,count:lanes.length,nearby}
 }

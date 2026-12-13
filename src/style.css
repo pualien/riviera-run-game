@@ -401,3 +401,22 @@ html,body { margin:0; width:100%; height:100%; }
 .sheet:has(.fleet) { width:min(760px,100%); }
 @media (min-width:680px) { .fleet { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 #app .fleet [aria-pressed=true] { outline:2px solid #ffc96a; }
+
+#app #work { background:var(--sign); white-space:nowrap; padding:8px 12px; }
+#app #motion { position:absolute; right:var(--r); top:calc(var(--t) + 128px); display:grid; gap:5px; }
+#app #motion button { background:var(--sign); touch-action:none; }
+#app.left #motion { left:var(--l); right:auto; }
+#app #mission { min-width:0; }
+#app .sheet button:disabled { opacity:.63; }
+@media(max-height:590px) {
+  #app.touch #work { position:absolute; right:var(--r); top:54px; }
+  #app.touch #motion { top:calc(var(--t) + 110px); right:calc(var(--r) + 110px); }
+  #app.touch #motion button { min-height:40px; padding:6px; }
+}
+
+#app .story-tabs {display:flex;gap:4px;padding-block:12px;flex-wrap:wrap}
+#app .story-tabs button {flex:1;padding:6px;min-height:44px;font-size:.88em}
+#app .story-tabs button[aria-pressed=true] {background:var(--amber);color:var(--ink)}
+#app .story-tabs+h3 {margin-top:8px}
+.story-stats {display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:.95em;color:var(--muted)}
+.story-stats span:first-child {color:var(--amber);font-weight:bold}

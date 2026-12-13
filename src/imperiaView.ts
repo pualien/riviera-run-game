@@ -1,7 +1,8 @@
+import {sundayView} from './sundayView'
 import {coastalRain,sheltered,showerStrength} from './coastalRain'
 import {districtBounce} from './districtBounce'
 import {districtLife} from './districtLife'
-import {boatMotion} from './boatMotion'
+import {boatMotion,seaLevel} from './boatMotion'
 import {selected} from './fleet'
 import {buildRide} from './fleetView'
 import {landmark,districtArt,piazzas} from './landmarkArt'
@@ -27,7 +28,7 @@ import {hinterland,landmarks,surface,waterfront} from './imperiaArt'
 import * as T from 'three'
 import {atmosphere,paint,type surfaces} from './surfaces'
 import {angle,clamp,distance} from './motion'
-import {imperia,person,size,tileKey,inside,type Visit} from './imperia'
+import {docks,imperia,person,size,tileKey,inside,type Visit} from './imperia'
 import {cartography,outline} from './imperiaMap'
 import {makeCar} from './motorpool'
 import type {loadPeople} from './models'
@@ -75,7 +76,17 @@ function facade(){
 
 export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType<typeof loadPeople>>,tex:Awaited<ReturnType<typeof surfaces>>,shade:T.Material,renderer:T.WebGLRenderer,small:boolean){
   const scene=new T.Scene(),sky=atmosphere(scene,tex.clouds,survey)
-  const rain=coastalRain(scene)
+  const rain=coastalRain(scene),story=sundayView(scene)
+  const buoys=docks.map(({x,z})=>{
+    const buoy=new T.Group()
+    const base=new T.Mesh(new T.CylinderGeometry(.42,.64,.85,16),new T.MeshStandardMaterial({color:0xd54a22}))
+    const band=new T.Mesh(new T.CylinderGeometry(.5,.53,.18,16),new T.MeshBasicMaterial({color:0xfff0cc}))
+    band.position.y=.12
+    const light=new T.Mesh(new T.SphereGeometry(.18,12,8),new T.MeshBasicMaterial({color:0x55ffe5}))
+    light.position.y=.55
+    buoy.add(base,band,light);buoy.position.set(x,0,z);scene.add(buoy)
+    return buoy
+  })
   const afloat=boatMotion(scene,survey.shore)
   const residents=districtLife(scene,models,shade)
   const closeUp=streetDetails(scene,small)
@@ -93,7 +104,9 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   rider.update(0,0,'seated')
   rider.root.scale.setScalar(.9)
   const mount=new T.Group()
-  mount.add(car.root,rider.root)
+  const passenger=models.person('Teo')
+  passenger.root.position.set(.37,.13,0);passenger.root.scale.setScalar(.85)
+  mount.add(car.root,rider.root,passenger.root)
   scene.add(mount,walker.root)
   let lastSpeed=0,bodyPitch=0,bodyRoll=0
   let ride:ReturnType<typeof buildRide>|undefined
@@ -526,7 +539,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     }
   }
   const aim=new T.Vector3(),arm=new T.Vector3()
-  function view(s:State,dt:number,look:{x:number,y:number,center:boolean},low:boolean,reset:boolean,ultra:boolean,showers=false,reduced=false){
+  function view(s:State,dt:number,look:{x:number,y:number,center:boolean},low:boolean,reset:boolean,ultra:boolean,showers=false,reduced=false,night=0){
     const v=s.imperia!,p=person(v),c=v.car
     load(v)
     bounce.update(ultra,height(p.x,p.z))
@@ -543,6 +556,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     }
     promenade?.(v,dt,low,s.dusk)
     residents(v,dt,low,s.dusk)
+    story.update(v,reduced)
     clock.value=v.tick/60;bob(clock.value,s.dusk);fountain(clock.value);wind(clock.value,p.x,p.z)
     const f=selected(v)
     if(ride?.root.name!==f?.name){
@@ -567,11 +581,21 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       }
     }
     car.root.visible=!f
-    const lift=f?.air?(f.category==='Planes'?105:65):0
+    const lift=f?.air?v.altitude??(f.category==='Planes'?105:65):0
+    for(const buoy of buoys){
+      buoy.visible=!!f?.boat
+      if(buoy.visible)buoy.position.y=.22+seaLevel(survey.shore,buoy.position.x,buoy.position.z,v.tick/60)
+    }
     const boat=afloat(v,f?.boat?f:undefined,s.dusk)
-    const y=(boat?.y??height(p.x,p.z))+lift,sin=Math.sin(c.heading),cos=Math.cos(c.heading)
+    const climb=v.climb?v.climb.tick/48:0
+    const jump=Math.sin(Math.PI*(v.jump??0)/42)*.88+Math.sin(climb*Math.PI)*.65
+    const waterY=v.swimming?seaLevel(survey.shore,p.x,p.z,v.tick/60):0
+    const floor=v.swimming?imperia.beachFloor(p):-Infinity
+    const swim=v.swimming?clamp((waterY-floor-.35)/.89,0,1)*(1-climb):0
+    const swimY=Math.max(floor,waterY-1.24+climb*2.4)
+    const y=(v.swimming?swimY:boat?.y??height(p.x,p.z))+lift+jump,sin=Math.sin(c.heading),cos=Math.cos(c.heading)
     mount.position.set(c.x,(boat?.y??height(c.x,c.z))+.04+lift,c.z)
-    const pitch=f?.air?0:boat?boat.pitch:Math.atan((height(c.x+sin*1.5,c.z-cos*1.5)-height(c.x-sin*1.5,c.z+cos*1.5))/3)
+    const pitch=f?.air?(v.vertical??0)*.009:boat?boat.pitch:Math.atan((height(c.x+sin*1.5,c.z-cos*1.5)-height(c.x-sin*1.5,c.z+cos*1.5))/3)
     const roll=f?.air?-v.steer*.42:boat?boat.roll:
       Math.atan((height(c.x+cos,c.z+sin)-height(c.x-cos,c.z-sin))/2)-(f?.bike?v.steer*Math.min(1,Math.abs(c.speed)/6):0)
     mount.rotation.set(pitch,-c.heading,roll,'YXZ')
@@ -603,11 +627,25 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       lastSpeed=c.speed
     }
     const sprung=ride?.body??car.body
-    sprung.rotation.set(bodyPitch,0,bodyRoll)
+    const rebound=reduced?0:Math.max(0,1-(v.tick-(v.impact??-90))/32)
+    sprung.rotation.set(bodyPitch+Math.sin(v.tick*.46)*rebound*.065,0,bodyRoll+(v.slip??0)*.085)
+    passenger.root.visible=!!v.career?.job?.loaded&&v.career.job.kind==='taxi'
+    if(passenger.root.visible)passenger.update(dt,0,'seated')
     driver.root.visible=v.driving
     if(v.driving){driver.jacket(fabrics[s.life.outfit]);driver.update(dt,0,'seated')}
     walker.root.position.set(p.x,y+.04,p.z);walker.root.rotation.y=-p.heading
-    if(!v.driving){walker.jacket(fabrics[s.life.outfit]);walker.update(dt,p.speed,'idle')}
+    if(!v.driving){
+      walker.jacket(fabrics[s.life.outfit])
+      walker.update(dt,p.speed,v.climb?'lift':'idle',climb,undefined,swim)
+      if(v.jump||v.climb){
+        for(const side of ['L','R']){
+          const leg=walker.root.getObjectByName('Thigh'+side)!
+          leg.rotation.x+=jump*(side==='L'?.9:.38)
+          walker.root.getObjectByName('Shin'+side)!.rotation.x-=jump*.84
+          walker.root.getObjectByName('Arm'+side)!.rotation.x+=jump*(v.climb?2.3:.66)
+        }
+      }
+    }
     marker.visible=!!v.goal
     if(v.goal)marker.position.set(v.goal.x,height(v.goal.x,v.goal.z)+4,v.goal.z)
     const cut=reset||lastCar!==v.car||lastDrive!==v.driving||look.center
@@ -634,7 +672,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       yaw+=angle(c.heading-yaw)*(1-Math.exp(-dt*7));tilt*=Math.exp(-dt*3)
     }
     const vertical=camera.aspect<.86,back=(v.driving?f?.back??7.3:4)*(vertical?(f?.air?1.95:1.26):1)
-    aim.set(p.x,y+(f?.air?0:f?.bike&&v.driving?1.08:1.48),p.z)
+    aim.set(p.x,y+(v.swimming?1.64:f?.air?0:f?.bike&&v.driving?1.08:1.48),p.z)
     arm.set(-Math.sin(yaw),(f?.air?.39:v.driving?.26:.17)-tilt-(v.driving?pitch:0),Math.cos(yaw))
     let len=back
     if(!lift)for(let d=.4;d<back;d+=.22)if(imperia.blocked(p.x+d*arm.x,p.z+d*arm.z)){len=Math.max(.14,d-.52);break}
@@ -643,7 +681,11 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     armLength=len
     walker.root.visible=!v.driving&&len>.8
     camera.position.copy(aim).addScaledVector(arm,len)
-    camera.position.y=Math.max(camera.position.y,(boat?0:height(camera.position.x,camera.position.z))+.55)
+    if(v.swimming){
+      // Look over the lip of the quay when the swimmer is just offshore.
+      const land=inside(imperia.data.boundary,camera.position.x,camera.position.z)
+      camera.position.y=Math.max(camera.position.y,land?height(camera.position.x,camera.position.z)+2.8:2.55)
+    }else camera.position.y=Math.max(camera.position.y,(boat?0:height(camera.position.x,camera.position.z))+.55)
     aim.y+=tilt*2-.18
     if(v.driving)aim.addScaledVector(new T.Vector3(Math.sin(yaw),pitch,-Math.cos(yaw)),3)
     camera.lookAt(aim);camera.far=4900;camera.fov=vertical?68+wide*.7:58+wide;camera.updateProjectionMatrix()
@@ -653,11 +695,17 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     lights.late.value=+s.dusk;lights.wet.value=+wet
     lights.ripple.value.set(time,ultra&&!reduced&&!shelteredView?intensity:0)
     lights.car.value.set(c.x,c.z,cos,sin)
-    sky(time,s.dusk,camera.position,low,showers?.45+.43*intensity:wet?.28:0,ultra)
+    sky(time,s.dusk,camera.position,low,showers?.45+.43*intensity:wet?.28:0,ultra,night)
     rain.update(time,0,s.dusk,low,ultra)
     reflections.update(v,s.dusk,wet)
     rain.update(time,reduced||shelteredView?0:intensity,s.dusk,low,ultra)
     return yaw
   }
-  return {scene,view,dispose(){rain.dispose();bounce.dispose();car.body.add(driver.root);car.root.add(roadShadow);ride?.dispose();reflections.dispose()},reset(){previous='';lastDrive=!lastDrive}}
+  return {scene,view,dispose(){
+    for(const buoy of buoys)for(const part of buoy.children)if(part instanceof T.Mesh){
+      part.geometry.dispose();part.material.dispose()
+    }
+    story.dispose();rain.dispose();bounce.dispose();car.body.add(driver.root);car.root.add(roadShadow)
+    ride?.dispose();reflections.dispose()
+  },reset(){previous='';lastDrive=!lastDrive}}
 }

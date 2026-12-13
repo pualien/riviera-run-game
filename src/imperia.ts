@@ -1,3 +1,5 @@
+import {advanceTrial,nearbyFrame,collect,trackedTin} from './sunday'
+import {career,damage,handoff,impact,jobPrompt,pursuit,type Career} from './imperiaCareer'
 import {cityTraffic,type Driver} from './cityTraffic'
 import {advanceTraffic,nearDante,trafficPose,carGap,type Motorist} from './piazzaTraffic'
 import {selected,type Vehicle} from './fleet'
@@ -14,7 +16,10 @@ import type {Input} from './types'
 export type XY={x:number,z:number}
 export type Stop=XY&{name:string}
 type Body=XY&{speed:number,heading:number}
-export type Visit={motorists?:Driver[],traffic?:Motorist[],vehicle?:string,delivery?:number,deliverySpeed?:number,active:boolean,tick:number,car:Body,foot:Body,driving:boolean,travel:number,steer:number,goal?:Stop}
+export type Visit={
+  career?:Career,slip?:number,impact?:number,altitude?:number,vertical?:number,
+  swimming?:boolean,jump?:number,heldJump?:boolean,climb?:{start:XY,end:XY,tick:number},
+  motorists?:Driver[],traffic?:Motorist[],vehicle?:string,delivery?:number,deliverySpeed?:number,active:boolean,tick:number,car:Body,foot:Body,driving:boolean,travel:number,steer:number,goal?:Stop}
 type Street=[number,number,string,number,number[]]
 type Building=[number,number,number[],string]
 type Land=[string,number[]]
@@ -154,6 +159,25 @@ export class Imperia{
     const t=clamp((Math.hypot(x-2371,z-1148)-12)/22,0,1)
     return 11+(elevation-11)*t*t*(3-2*t)
   }
+  // Mirror the sloping strip in foreshore(). The municipal boundary
+  // marks the top of the sand, several metres before deep water.
+  beachFloor(p:XY){
+    const q=this.sea
+    let floor=-Infinity
+    for(let i=2;i<q.length-8;i+=2){
+      if(p.x<Math.min(q[i],q[i+2])-7||p.x>Math.max(q[i],q[i+2])+7||
+         p.z<Math.min(q[i+1],q[i+3])-7||p.z>Math.max(q[i+1],q[i+3])+7)continue
+      const {x,z,d,heading}=segment(p,q,i)
+      if(d>7)continue
+      const u=x-1.6*Math.cos(heading),w=z-1.6*Math.sin(heading)
+      if(!this.tiles.get(tileKey(u,w))?.land.some(([kind,ring])=>kind==='sand'&&inside(ring,u,w)))continue
+      const h=this.height(x,z)
+      if(h>1.65)continue
+      const t=Math.max(0,(d-.59)/5.8)
+      floor=Math.max(floor,(1-t)*(h+.043)-t*.41-Math.max(0,t-1)*7)
+    }
+    return floor
+  }
   blocked(x:number,z:number){
     if(seawall(x,z)||fixtures(x,z)||this.fixtures.get(tileKey(x,z))?.some(p=>(p.x-x)**2+(p.z-z)**2<p.r*p.r))return true
     if((x-2371)**2+(z-1148)**2<100)return true
@@ -222,18 +246,28 @@ export class Imperia{
 export let imperia:Imperia
 let network:ReturnType<typeof cityTraffic>|undefined
 let loading:Promise<void>|undefined
+export const trafficLights=(p:XY,tick:number)=>network?.nearby(p,tick)??[]
+export function installDistrict(data:District,layer:Parameters<typeof attachStreets>[1]){
+  imperia=new Imperia(data)
+  attachStreets(imperia,layer)
+  network=cityTraffic(imperia,9)
+}
 export function loadImperia(){
   return loading??=(async()=>{
     const r=await fetch('./imperia.bin')
     if(!r.ok||!r.body)throw Error('Missing district')
     const data=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json()
     const [layer]=await Promise.all([streetMap(),preparePhotos(),prepareDetails(),prepareSurvey()])
-    imperia=new Imperia(data)
-    attachStreets(imperia,layer)
-    network=cityTraffic(imperia)
+    installDistrict(data,layer)
   })().catch(e=>{loading=undefined;throw e})
 }
+function resetMotion(v:Visit){
+  v.slip=0;v.altitude=v.vertical=v.jump=0;v.swimming=v.heldJump=false
+  delete v.climb
+  if(v.career){delete v.career.room;v.career.speeding=0}
+}
 export function travel(v:Visit,stop:XY & {name?:string}){
+  resetMotion(v)
   const f=selected(v)
   if(f?.air||f?.boat)delete v.vehicle
   const {x,z,heading}=imperia.street(stop,true)
@@ -252,10 +286,12 @@ export function travel(v:Visit,stop:XY & {name?:string}){
   }
 }
 export function switchVehicle(v:Visit,f?:Vehicle){
+  resetMotion(v)
   const old=selected(v)
   if(f?.boat){
     v.car={x:1050,z:2860,heading:1.04,speed:0}
   }else if(f?.air){
+    v.altitude=f.category==='Planes'?105:65
     v.car={...person(v),speed:f.category==='Planes'?24:0}
   }else if(old?.air||old?.boat||!v.driving||old?.bike){
     travel(v,person(v))
@@ -267,34 +303,90 @@ export function switchVehicle(v:Visit,f?:Vehicle){
 }
 export function visitAction(v:Visit){
   const f=selected(v),name=f?.name??'Lampo'
-  if(f?.boat||f?.air)return 'Back to road'
+  if(career(v).room)return 'Leave garage'
+  if(v.career?.album?.trial)return ''
+  if(nearbyFrame(v)>=0)return 'Open film tin'
+  if(f?.boat){
+    const dock=berth(v)
+    return dock&&Math.abs(v.car.speed)<1?'Dock · '+dock.name:'Back to road'
+  }
+  if(f?.air)return v.altitude===0?'Leave aircraft':'Back to road'
+  const prompt=jobPrompt(v)
+  if(prompt&&prompt!=='Bring a car'&&prompt!=='Stop here')return prompt
+  if(v.swimming||v.jump||v.climb)return ''
   return v.driving?Math.abs(v.car.speed)<.35?'Exit '+name:'':distance(v.foot,v.car)<3.4?(f?.bike?'Ride ':'Drive ')+name:''
 }
+export const docks=[
+  {x:835,z:2671,name:'Borgo Marina',stop:sights[0]},
+  {x:2640,z:1405,name:'Calata Cuneo',stop:sights[1]}
+]
+export const berth=(v:Visit)=>docks.find(q=>distance(q,v.car)<17)
 function cruise(v:Visit,f:Vehicle,i:Input){
   const p=v.car,plane=f.category==='Planes',gas=i.forward-i.brake
   const moving=p.speed!==0
-  const target=plane?(gas>0?f.speed:gas<0||i.hard?15:28):i.hard?0:gas<0?-5:gas*f.speed
+  if(f.air){
+    v.altitude??=plane?105:65
+    const lift=i.lift??0
+    const stalled=plane&&p.speed<14
+    const rate=stalled?-6:lift*15
+    v.vertical=approach(v.vertical??0,rate,.4)
+    const next=clamp(v.altitude+v.vertical/60,0,240)
+    if(next<2&&v.vertical<0&&(!inside(imperia.data.boundary,p.x,p.z)||imperia.blocked(p.x,p.z))){
+      v.vertical=0;v.altitude=2
+      if(lift<0&&v.tick%120===0)return 'Land on clear ground'
+    }else{
+      v.altitude=next
+    }
+    if(!next||next===240)v.vertical=0
+  }
+  const target=plane&&(v.altitude??0)>0?(gas>0?f.speed:gas<0||i.hard?15:28):i.hard?0:gas<0?-5:gas*f.speed
   p.speed=approach(p.speed,target,(i.hard?16:f.boat?5:12)/60)
   v.steer=approach(v.steer,i.steer,.035)
   p.heading+=v.steer*(f.boat?clamp(p.speed/5,-1,1):plane?.65:1.25)/60
   const x=p.x+Math.sin(p.heading)*p.speed/60,z=p.z-Math.cos(p.heading)*p.speed/60
   const edge=Math.max(Math.abs(x),Math.abs(z))>5050
-  if(edge||f.boat&&(!inside(imperia.sea,x,z)||inside(imperia.data.boundary,x,z))){
+  if(edge||f.air&&(v.altitude??0)<2&&(!inside(imperia.data.boundary,x,z)||imperia.blocked(x,z))||f.boat&&(!inside(imperia.sea,x,z)||inside(imperia.data.boundary,x,z))){
     if(plane)p.heading+=Math.PI
     else p.speed=0
     if(!moving)return ''
-    return edge?'Map edge · Turn back':'Shore · Reverse to turn'
+    return edge?'Map edge · Turn back':f.air?'Obstruction · Climb or turn':'Shore · Reverse to turn'
   }
   p.x=x;p.z=z
-  if(v.goal&&distance(p,v.goal)<35){const msg='Arrived · '+v.goal.name;delete v.goal;return msg}
+  if(!v.career?.album?.trial&&v.goal&&distance(p,v.goal)<35){const msg='Arrived · '+v.goal.name;delete v.goal;return msg}
   return ''
 }
-export function move(v:Visit,i:Input,press:boolean){
+export function move(v:Visit,i:Input,press:boolean,wet=false){
+  const room=career(v).room
+  if(room){
+    v.tick++
+    if(press){delete career(v).room;v.foot.speed=0;return 'Outside the garage'}
+    const x=i.steer,z=i.brake-i.forward
+    v.foot.speed=Math.hypot(x,z)*2.5
+    if(x||z)v.foot.heading=Math.atan2(x,-z)
+    room.x=clamp(room.x+x/24,-3.6,3.6)
+    room.z=clamp(room.z+z/24,-1.3,2.4)
+    return ''
+  }
+  if(v.career?.album?.trial){
+    const status=advanceVisit(v,i,false,wet)
+    return advanceTrial(v)||status
+  }
+  if(press&&nearbyFrame(v)>=0){v.tick++;return collect(v)}
+  const msg=advanceVisit(v,i,press,wet)
+  const f=selected(v)
+  const alert=f?.boat||f?.air?'':pursuit(v)
+  return alert||msg
+}
+function advanceVisit(v:Visit,i:Input,press:boolean,wet:boolean){
   v.tick++
   const p=person(v),drive=v.driving
   const f=selected(v)
   if(f?.air||f?.boat){
-    if(press){travel(v,p);return 'Back on the road'}
+    if(press){
+      const dock=f.boat&&Math.abs(p.speed)<1?berth(v):undefined
+      travel(v,dock?.stop??p)
+      return dock?'Docked · '+dock.name:'Back on the road'
+    }
     return cruise(v,f,i)
   }
   const roundabout=nearDante(p)
@@ -303,8 +395,36 @@ export function move(v:Visit,i:Input,press:boolean){
   const atPort=local(p)
   if(atPort)advanceService(v)
   const truck=(x:number,z:number)=>atPort&&serviceDistance({x,z},v.delivery!)<.36
-  const traffic=(x:number,z:number)=>v.motorists?.some(a=>carGap({x,z},a)<(drive?1.65:.32))||roundabout&&v.traffic?.some(a=>carGap({x,z},trafficPose(a.travel))<.32)
+  const traffic=(x:number,z:number)=>v.motorists?.some(a=>carGap({x,z},a)<(drive?.28:.32))||roundabout&&v.traffic?.some(a=>carGap({x,z},trafficPose(a.travel))<.32)
+  if(v.climb){
+    const a=v.climb,t=++a.tick/48
+    p.x=a.start.x+(a.end.x-a.start.x)*t;p.z=a.start.z+(a.end.z-a.start.z)*t
+    if(t>=1){delete v.climb;v.swimming=false}
+    return ''
+  }
+  if(!drive){
+    const jump=i.hard&&!v.heldJump
+    v.heldJump=i.hard
+    if(jump&&!v.jump){
+      // Mantle a low fixture or the quay lip, never a building footprint.
+      for(let d=.4;d<=2.6;d+=.2){
+        const x=p.x+Math.sin(p.heading)*d,z=p.z-Math.cos(p.heading)*d
+        if(imperia.tiles.get(tileKey(x,z))?.buildings.some(b=>inside(b[2],x,z)))break
+        if(imperia.blocked(x,z)||!inside(imperia.data.boundary,x,z))continue
+        if(traffic(x,z)||truck(x,z)||distance({x,z},v.car)<1.17)break
+        if(d>.5||v.swimming){
+          v.climb={start:{x:p.x,z:p.z},end:{x,z},tick:0};p.speed=0
+          return 'Climbing'
+        }
+        break
+      }
+      if(!v.swimming)v.jump=42
+    }
+    if(v.jump)v.jump--
+  }
   if(press&&visitAction(v)){
+    const msg=handoff(v)
+    if(msg)return msg
     p.speed=0
     if(drive){
       for(const side of [-1.65,1.65]){
@@ -318,26 +438,33 @@ export function move(v:Visit,i:Input,press:boolean){
   }
   const gas=i.forward-i.brake
   if(drive){
-    p.speed=approach(p.speed,i.hard?0:gas<0?(f?.bike?-2:-7):gas*(f?.speed??30),(i.hard?21:gas*p.speed<0?15:gas?(f?.pedal?3:8):f?.pedal?1:3)/60)
+    const grip=wet?.74:1,top=(f?.speed??30)*(1-damage(v)*.005)
+    const brake=i.hard?21:gas*p.speed<0?15:gas?(f?.pedal?3:8):f?.pedal?1:3
+    p.speed=approach(p.speed,i.hard?0:gas<0?(f?.bike?-2:-7):gas*top,brake*grip/60)
+    const slide=f?.bike?0:i.steer*clamp((p.speed-6)/12,0,1)*(i.hard?.53:wet?.17:.055)
+    v.slip=approach(v.slip??0,slide,(i.hard?.042:.014)*grip)
     v.steer=approach(v.steer,i.steer*Math.min(.55,Math.atan(25/Math.max(1,p.speed**2))),.044)
-    p.heading+=p.speed*Math.tan(v.steer)/155
+    p.heading+=p.speed*Math.tan(v.steer)/155+v.slip*.023
   }else{
     const len=Math.hypot(gas,i.steer)
-    p.speed=approach(p.speed,Math.min(1,len)*(i.run?6:2.7),.36)
+    p.speed=approach(p.speed,Math.min(1,len)*(v.swimming?1.55:i.run?6:2.7),.36)
     if(len)p.heading+=clamp(angle(i.yaw+Math.atan2(i.steer,gas)-p.heading),-.3,.3)
   }
   if(!p.speed)return ''
-  const ds=p.speed/60,s=Math.sin(p.heading),c=Math.cos(p.heading)
+  const ds=p.speed/60,bearing=p.heading-(drive?v.slip??0:0),s=Math.sin(bearing),c=Math.cos(bearing)
   const x=p.x+s*ds,z=p.z-c*ds
   const front=drive?Math.sign(ds)*(f?.bike?.9:1.75):0
-  const blocked=(xx:number,zz:number)=>truck(xx,zz)||traffic(xx,zz)||imperia.blocked(xx,zz)||!inside(imperia.data.boundary,xx,zz)
+  const water=!drive&&!inside(imperia.data.boundary,x,z)&&inside(imperia.sea,x,z)&&Math.max(Math.abs(x),Math.abs(z))<5050
+  const blocked=(xx:number,zz:number)=>truck(xx,zz)||traffic(xx,zz)||imperia.blocked(xx,zz)||!water&&!inside(imperia.data.boundary,xx,zz)
   if(blocked(x,z)||drive&&atPort&&serviceDistance({x,z},v.delivery!)<1.08||drive&&(f?.bike?[-.32,.32]:[-.78,.78]).some(k=>blocked(x+s*front+c*k,z-c*front+s*k))||
      !drive&&distance({x,z},v.car)<1.17){
+    if(drive)return impact(v)
     p.speed=0;return ''
   }
+  v.swimming=water
   p.x=x;p.z=z
   if(drive)v.travel+=ds
-  if(v.goal&&distance(p,v.goal)<9){const msg='Arrived · '+v.goal.name;delete v.goal;return msg}
+  if(!v.career?.album?.trial&&!career(v).job&&v.goal&&distance(p,v.goal)<9&&!trackedTin(v)){const msg='Arrived · '+v.goal.name;delete v.goal;return msg}
   return ''
 }
 

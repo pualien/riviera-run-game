@@ -72,6 +72,7 @@ export type Input = {
   steer: number // -1 left, 1 right
   forward: number // 0..1
   brake: number // 0..1, also backward
+  lift?:number
   hard: boolean
   run: boolean
   interact: boolean

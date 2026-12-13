@@ -6,11 +6,25 @@ Drive the Lampo from Borgo Marina or stop and press **E** to walk. Press **M** o
 
 Imperia is the only playable map. Pause to save locally. Continue restores your position in the same browser and profile. Older profiles with no Imperia visit start at the marina.
 
+## First shift
+
+Press **F** or tap **Jobs** at Borgo Marina. Accept Lina’s delivery and press **E** while stopped to collect the charts. Turn around, follow the amber route to Museo Navale, then stop within 16 m and press **E** to earn €220. This unlocks rotating taxi and delivery work. Jobs, money, damage and purchases save with your local profile.
+
+At Borgo Marina or Calata Cuneo, step out, choose **Garage**, then enter. Walk toward the desk and open **Service**. Buy a car or repair the current vehicle. Choose an owned car in **Pause → Vehicles** for a €45 bonus per job. The original free fleet remains available.
+
+Use **Space** on foot to jump or climb a low obstacle. Walk into the sea to swim. On the road, wet pavement increases braking distance and sustained speeding can start a police pursuit. Turn on **Settings → Imperia → Automatic time and weather** for a 24-minute day.
+
+## The Sunday Reel
+
+Open **Pause → Story & city** or choose **Story & city** from Jobs. Lina’s first delivery counts as chapter one, including on older profiles. Take Teo to the theatre, search Imperia for film tins and decide where the film premieres. The choice changes the ending, the exhibition poster and who trusts you.
+
+**Album** holds the recovered footage notes. **Districts** starts the Oneglia footrace or the Marina buoy circuit. **Property** offers two businesses with permanent benefits. The start screen shows your saved balance and active course, job or chapter.
+
 ## Vehicles
 
-Open **Pause → Vehicles** to choose from 24 vehicles or return to the original Lampo. Switching clears the current route. Use **W/S** to accelerate and brake, **A/D** to steer, or the on-screen controls. Stop and press **E** to leave a car, motorbike or bicycle.
+Open **Pause → Vehicles** to choose from 24 vehicles or return to the original Lampo. Switching clears free-roam routes. Finish or cancel a loaded job before switching. Use **W/S** to accelerate and brake, **A/D** to steer, or the on-screen controls. Stop and press **E** to leave a car, motorbike or bicycle.
 
-Boats launch off Borgo Marina. Planes start in flight and keep moving, while helicopters can hover. Aircraft follow the terrain automatically. Press **E** or tap **Back to road** to return to the Lampo on a nearby road. Map travel also returns boats and aircraft to the road.
+Boats launch off Borgo Marina. Planes start in flight and keep moving, while helicopters can hover. Use **Q / Z** or **Climb / Descend** to change height above terrain. Land on clear ground. Stop a boat near a turquoise buoy to dock. Press **E** or tap **Back to road** to return to the Lampo on a nearby road. Map travel also returns boats and aircraft to the road.
 
 With the production preview running, use `node tests/fleet.mjs` to check vehicle selection, movement, steering, save restoration and the touch menu in Chrome.
 
@@ -28,11 +42,13 @@ The local stereo reconstruction uses 19 measured façade sections. Two combine o
 
 Travel to **Piazza Dante** for circulating cars that yield to the player. Walk along Via San Giovanni, the Santa Chiara gallery, Parasio or Spianata Borgo Peri to meet pedestrians. Try **Villa Grock** for wind in the cypresses or **Piazza San Giovanni** at dusk for the windows and street lighting. Select **Mogano** and accelerate to see the wake follow your turns.
 
-Piazza Dante and Calata Cuneo have dedicated routes. Elsewhere, up to five nearby motorists follow eligible paved streets and mapped one-way directions. Cars stop at blocked or disconnected roads. Try Borgo Prino and Borgo Marina. Pedestrians follow predefined paths. Streetlamp pools are calculated from mapped positions and the offshore swell drives boat motion. Road repairs and covers are illustrative. With the production preview running, `node tests/realism.mjs` captures the scenes in `output/playwright/realism`.
+Piazza Dante and Calata Cuneo have dedicated routes. Elsewhere, up to nine nearby motorists follow eligible paved streets and mapped one-way directions. Cars stop at blocked or disconnected roads. Try Borgo Prino and Borgo Marina. Pedestrians follow predefined paths. Streetlamp pools are calculated from mapped positions and the offshore swell drives boat motion. Road repairs and covers are illustrative. With the production preview running, `node tests/realism.mjs` captures the scenes in `output/playwright/realism`.
 
 ## Local development
 
-Run `npm ci`, then `npm run dev`. For the production build, run `npm run build` and `npm run preview`. With the preview serving port 4173 and Chrome installed, run `npm run test:e2e` to check desktop, touch and offline recovery. Run `npm test` for the unit suite.
+Run `npm ci`, then `npm run dev`. For the production build, run `npm run build` and `npm run preview`. With the preview serving port 4173 and Chrome installed, run `npm run test:e2e` to check desktop, touch and offline recovery. Run `npm test` for the unit suite. With the preview running, `node tests/career.mjs` exercises jobs, garage purchases, reload, flight, docking, swimming, night lighting and police on desktop and touch layouts.
+
+The cover is an original SVG illustration. Regenerate it with `node scripts/riviera-poster.mjs`. With the preview running, `node tests/cover.mjs` checks loading and launch at five sizes and `node tests/sunday.mjs` checks both endings, properties, collectibles and saved courses.
 
 ## Development archive
 

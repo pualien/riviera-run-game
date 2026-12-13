@@ -4,7 +4,31 @@ Choose **Explore Imperia** to start at Borgo Marina. Imperia is the only playabl
 
 Drive with WASD, brake with Space and stop to exit with E. Touch controls also work. Use **Pause → Back to road** if stuck. Pause to save, then use Continue on the same origin. Existing profiles resume their saved Imperia visit when available.
 
+## Dispatch and garages
+
+Open **Jobs** with F or the top button. Collect Lina’s charts at Borgo Marina and deliver them to Museo Navale for €220. An amber marker identifies the current stop. Use the original Lampo or any car. Stop within 16 m, then press E or tap the action. The first run unlocks rotating €145 deliveries and €175 taxi fares. Opening the map still works during jobs. Cancel in Jobs to change destinations or fast travel.
+
+Use **Jobs → Route to nearest garage** when off duty. At Borgo Marina or Calata Cuneo, leave the vehicle near the attendant and choose **Garage → Enter**. Walk forward to Emi’s counter and press F or tap **Service**. Purchases mark cars as owned under **Pause → Vehicles**. Jobs in an owned car pay €45 extra. Damage lowers top speed by up to half. Repair the active vehicle at the counter. Both garages share the same interior.
+
+## Story and city
+
+Open **Story & city** from Jobs or Pause. The Sunday Reel follows Lina’s charts from Borgo Marina to Museo Navale. Next, drive Teo from the museum to Teatro Cavour. Find any two of four film tins before picking a premiere site. Load the projector at Borgo Marina and complete the final delivery to save the ending. The venue choice becomes permanent on delivery. Revisit the premiere site from Story to see the poster.
+
+- **Album** marks a tin on the map. Visit the landmark on foot and press E or tap **Open film tin** nearby. Each find pays €60 once. Recover all four to switch between the original and lemon jackets in Album.
+- **People** tracks trust. A completed job earns one point with its client. Three points add €25 to that client’s future jobs. The theatre premiere earns two extra points with Teo and the quay premiere earns two with Lina.
+- **Property** unlocks through reputation, the sum of trust points and tins found. At three reputation, the €350 Marina workshop makes repairs free. At five, the €480 Oneglia print shop adds €35 per completed job. Both businesses offer direct travel. These are business benefits with no new interiors.
+- **Districts** starts a timed course at its starting line. Pass the amber gates in sequence. New records earn €85 for the footrace or €125 for the boat course. Pause stops the clock and saves your run. Tap **Course** to quit. Back to road also ends a course.
+
+## Movement and traffic
+
+- On foot, press Space or tap Jump to leap or climb across a low obstacle. Walk into the sea to swim. Face the edge and use Climb to get out at a quay.
+- Wet roads reduce grip. Hold Space while turning at speed to slide. Traffic lights alternate at selected junctions. After three seconds above 82.8 km/h, a patrol follows your path. Pull over for a warning or a fine of up to €50, or hold a gap over 75 m for four seconds. Travel and vehicle changes are unavailable during a pursuit.
+- In an aircraft, Q raises and Z lowers the flight height relative to the terrain. Use the equivalent touch buttons. Planes need 14 m/s to lift off. Land on clear ground and brake. Helicopters can take off vertically.
+- Boats launch offshore. Approach a turquoise buoy by Borgo Marina or Calata Cuneo and slow below 1 m/s within 17 m. Press E to dock and return to the road.
+
 ## Lighting and landscape
+
+Enable **Automatic time and weather** in Imperia settings for one game hour per minute of play. A repeating weather cycle leaves the road wet after rain. Disable the cycle to restore manual conditions.
 
 Open **Pause → Settings → Imperia** to switch on **Rain showers**, **Wet streets** or **Dusk**. Rain brings in cloud cover, coastal haze, falling drops and wet reflections. Leave Wet streets on when you turn off Rain showers to keep the pavement damp. The covered Santa Chiara passage and Calata shop thresholds soften the rain sound and suppress nearby streaks.
 
@@ -26,7 +50,7 @@ Four local photographs supply architectural textures. The game samples the windo
 
 The sea is a separate animated surface at zero elevation. The coastal grid blends from a 1.2 m quay to the source terrain over 92 m, beginning 32 m inland. This reduces hills caused by the source elevation grid averaging roofs with water. It also simplifies steep coastal slopes. A coarse elevation mesh extends the view beyond the nearby detailed blocks. The traffic island at Piazza Dante is levelled locally. The Calata Cuneo travel stop uses the promenade in free roam even though it is mapped as pedestrian.
 
-Many trees and most building heights and road widths are procedural. Outer rings omit courtyards. Terrain is smoothed. Bridges, tunnels and railways are surface markings. The district has no accessible interiors or local missions. Pedestrians and service traffic are concentrated at Calata Cuneo. Search covers names, not house numbers.
+Many trees and most building heights and road widths are procedural. Outer rings omit courtyards. Terrain is smoothed. Bridges, tunnels and railways are surface markings. The two garage locations are enterable. Other façades remain exterior scenery. Calata Cuneo has dedicated pedestrian and service traffic. Search covers names, not house numbers.
 
 The route graph uses shared road vertices, allows both directions, and omits footpaths and turn restrictions. Routes can encounter steep slopes or obstructions. Some roads are disconnected where the boundary cuts the network. Use fast travel in those cases. Do not use the game for real navigation.
 

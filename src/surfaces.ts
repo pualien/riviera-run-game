@@ -213,19 +213,20 @@ export const sunDir=afternoon.clone()
 export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Texture,satellite:T.Texture}){
   const clock={value:0}, evening={value:0}
   const overcast={value:0}
-  const uniforms={overcast,t:clock,dusk:evening,sun:{value:sunDir},clouds:{value:clouds}}
+  const uniforms={night:{value:0},overcast,t:clock,dusk:evening,sun:{value:sunDir},clouds:{value:clouds}}
   const shader=(geo:T.BufferGeometry,fragment:string)=>{
     const mat=new T.ShaderMaterial({uniforms,side:T.DoubleSide,depthWrite:false,
       vertexShader:`varying vec3 pt;
         void main(){pt=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(pt,1.);}`,
       fragmentShader:`varying vec3 pt; uniform float t; uniform float dusk; uniform vec3 sun;
-        uniform sampler2D clouds; uniform float overcast;
+        uniform sampler2D clouds; uniform float overcast; uniform float night;
         ${noise}
         void main(){
           vec3 ray=normalize(pt-cameraPosition);
           vec3 haze=mix(vec3(.756,.694,.64),vec3(.55,.302,.29),dusk);
           vec3 sky=mix(vec3(.124,.295,.58),vec3(.03,.045,.147),dusk);
           ${fragment}
+          col=mix(col,col*vec3(.035,.07,.19)+vec3(.002,.005,.015),night);
           gl_FragColor=vec4(col,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -269,7 +270,8 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
   const fog=scene.fog=new T.FogExp2(0xf6d8b7,.00356)
   const right=new T.Vector3(),up=new T.Vector3()
   let last=-1
-  return (time:number,dusk:boolean,p:T.Vector3,low:boolean,cloud=0,ultra=false)=>{
+  return (time:number,dusk:boolean,p:T.Vector3,low:boolean,cloud=0,ultra=false,night=0)=>{
+    uniforms.night.value=night
     const shadowSize=ultra?4096:low?1024:2048
     sun.shadow.normalBias=ultra?.012:.022
     sun.shadow.bias=ultra?-.000035:-.000065
@@ -305,7 +307,13 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
       sun.intensity=(dusk?2.45:4.65)*(1-cloud*.78)
       sun.color.set(dusk?0xff9962:0xffe6c6)
       fill.intensity=(dusk?.64:.84)+cloud*.31
-      scene.environmentIntensity=dusk?.38:.5
+      scene.environmentIntensity=(dusk?.38:.5)*(1-night*.62)
+      if(night){
+        sun.intensity*=1-night*.91
+        fill.intensity*=1-night*.48
+        fog.color.lerp(overcastTint.set(0x162647),night)
+        sun.color.lerp(overcastTint.set(0x97baff),night)
+      }
     }
     // Stabilize the shadow grid in the light's own basis when driving.
     const texel=72/shadowSize

@@ -1,3 +1,4 @@
+import {officina} from './officina'
 import {imperiaView} from './imperiaView'
 import * as T from 'three'
 import {finish} from './finish'
@@ -35,6 +36,7 @@ export async function makeView(canvas:HTMLCanvasElement){
   const contactMat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:blob})
   const riviera=imperiaView(camera,m,tex,contactMat,renderer,small)
   riviera.scene.environment=map
+  let garage:ReturnType<typeof officina>|undefined
   let scale=1,yaw=0,first=true
   function resize(level=scale){
     scale=level
@@ -57,11 +59,18 @@ export async function makeView(canvas:HTMLCanvasElement){
       resize(1)
     },
     get yaw(){return yaw},get scale(){return scale},
-    render(s:State,dt:number,look:{x:number,y:number,center:boolean},showers=false,reduced=false){
-      yaw=riviera.view(s,dt,look,small||scale<.88,first,ultra,showers,reduced)
+    render(s:State,dt:number,look:{x:number,y:number,center:boolean},showers=false,reduced=false,night=0){
+      if(s.imperia?.career?.room){
+        garage??=officina(m)
+        garage.update(s.imperia,dt,camera.aspect)
+        renderer.render(garage.scene,garage.camera)
+        yaw=0;first=true
+        return
+      }
+      yaw=riviera.view(s,dt,look,small||scale<.88,first,ultra,showers,reduced,night)
       first=false
       post.render(riviera.scene,s.wet||showers,scale>.76&&!lowTier,s.imperia!.tick/60,s.dusk,ultra,dt,showers,reduced)
     },
-    dispose(){riviera.dispose();map.dispose();blob.dispose();contactMat.dispose();post.dispose();renderer.dispose()}
+    dispose(){garage?.dispose();riviera.dispose();map.dispose();blob.dispose();contactMat.dispose();post.dispose();renderer.dispose()}
   }
 }
