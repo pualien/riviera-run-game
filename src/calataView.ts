@@ -1,3 +1,4 @@
+import {apronHeight} from './surfaceWeather'
 import {quayCrew} from './quayCrew'
 import {conversation,locals,promenadeStyle} from './residents'
 import {houses,frontage,fittings} from './quayHouses'
@@ -332,12 +333,17 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
 // painted lines at street level. Shared coordinates keep the curves aligned
 // with pedestrians, bollards and the delivery loop.
 function pavement(parent:T.Group,tex:Textures,lights:Lighting){
-  const g=new T.PlaneGeometry(308,29.8,77,1).rotateX(-Math.PI/2)
+  // Put vertices at both gutters and the crown instead of tessellating flat paving.
+  const rows=[30.87,18.41,18.07,17.73,12.4,7.07,6.73,6.39,1.07]
+  const segments=154
+  const g=new T.PlaneGeometry(308,29.8,segments,rows.length-1).rotateX(-Math.PI/2)
   const pos=g.attributes.position
   for(let i=0;i<pos.count;i++){
     const x=pos.getX(i)+2618
-    pos.setXYZ(i,x,1.216,lip(x)+pos.getZ(i)-15.97)
+    const d=rows[Math.floor(i/(segments+1))]
+    pos.setXYZ(i,x,apronHeight(x-2465,d),lip(x)-d)
   }
+  g.computeVertexNormals()
   const mat=new T.MeshStandardMaterial({map:tex.road.map,normalMap:tex.road.normalMap,roughness:.94})
   mat.onBeforeCompile=s=>{
     s.uniforms.stoneMap={value:tex.stone.map}
@@ -345,7 +351,7 @@ function pavement(parent:T.Group,tex:Textures,lights:Lighting){
     s.vertexShader='varying vec2 street;\n'+s.vertexShader.replace('#include <uv_vertex>',`
       #include <uv_vertex>
       street=vec2(position.x-2465.,1403.9-(position.x-2465.)*.069-position.z);
-      vMapUv=street*.24;vNormalMapUv=vMapUv;`)
+      vMapUv=street*.21;vNormalMapUv=vMapUv;`)
     s.fragmentShader='varying vec2 street;uniform sampler2D stoneMap,stoneNR;\n'+s.fragmentShader
       .replace('#include <map_fragment>',`
         #include <map_fragment>
@@ -368,7 +374,7 @@ function pavement(parent:T.Group,tex:Textures,lights:Lighting){
         road*=1.-.095*exp(-pow(abs(lane-2.1)*1.8,2.));
         float lines=1.-smoothstep(.049,.05+aa,min(abs(lane-4.45),abs(lane-4.75)));
         float dash=(1.-smoothstep(.055,.058+aa,lane))*smoothstep(1.34,1.49,seam);
-        vec3 pavement=texture2D(stoneMap,street*.44).rgb*vec3(1.16,1.12,1.02);
+        vec3 pavement=texture2D(stoneMap,street*.5).rgb*vec3(1.16,1.12,1.02);
         vec2 slab=street*vec2(.95,1.6);
         slab.x+=.5*mod(floor(slab.y),2.);
         vec2 joint=abs(fract(slab)-.5);
@@ -383,7 +389,7 @@ function pavement(parent:T.Group,tex:Textures,lights:Lighting){
         diffuseColor.rgb*=1.-.45*exp(-abs(lane-6.)*6.);
         diffuseColor.rgb*=1.-.21*exp(-abs(lane-5.62)*35.);`)
       .replace('#include <roughnessmap_fragment>',`
-        vec3 surfaceNR=mix(texture2D(normalMap,vNormalMapUv).rgb,texture2D(stoneNR,street*.44).rgb,edge);
+        vec3 surfaceNR=mix(texture2D(normalMap,vNormalMapUv).rgb,texture2D(stoneNR,street*.5).rgb,edge);
         float roughnessFactor=clamp(surfaceNR.b-(.14*tire+.08*repair)*(1.-edge),.49,.99);`)
       .replace('#include <normal_fragment_maps>',perturb)
     roadLighting(s,lights,true)

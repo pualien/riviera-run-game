@@ -1,10 +1,11 @@
+import {sandRelief} from './surfaceWeather'
 import * as T from 'three'
 import {imperia,inside,tileKey} from './imperia'
 import {repeatScan} from './imperiaPhotos'
 
 // Continue only mapped sandy shorelines below the tide. Stop the strip
 // at piers and seawalls. The original ground and collision limits stay put.
-export function foreshore(scene:T.Scene,time:{value:number}){
+export function foreshore(scene:T.Scene,time:{value:number},moisture:{value:number}){
   const q=imperia.sea,vertices:number[]=[],uv:number[]=[]
   const wet=(x:number,z:number)=>imperia.tiles.get(tileKey(x,z))?.land.some(([kind,ring])=>kind==='sand'&&inside(ring,x,z))
   for(let i=2;i<q.length-8;i+=2){
@@ -45,10 +46,11 @@ export function foreshore(scene:T.Scene,time:{value:number}){
   const sand=new T.MeshStandardMaterial({map:repeatScan('beach'),roughness:.89,side:T.DoubleSide})
   sand.onBeforeCompile=s=>{
     s.uniforms.surfClock=time
+    s.uniforms.surfWet=moisture
     s.vertexShader='varying vec3 bank;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       bank=position;`)
-    s.fragmentShader='varying vec3 bank; uniform float surfClock;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    s.fragmentShader=sandRelief+'varying vec3 bank; uniform float surfClock,surfWet;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       float t=surfClock*1.42;
       float grain=texture2D(map,bank.zx*.63).r;
@@ -61,7 +63,9 @@ export function foreshore(scene:T.Scene,time:{value:number}){
       float wash=1.-smoothstep(froth-.03,froth+.015,bank.y);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.35,.33),wash*.69);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.92,.97,.99),edge*(.57+.41*sin(37.*grain+phase)));
-    `)
+    `).replace('#include <lights_physical_fragment>',`
+      dune(bank.xz,1.-damp,surfWet,diffuseColor.rgb,roughnessFactor,normal);
+      #include <lights_physical_fragment>`)
   }
   const beach=new T.Mesh(mesh,sand)
   beach.receiveShadow=true

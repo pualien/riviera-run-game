@@ -1,3 +1,4 @@
+import {sandRelief} from './surfaceWeather'
 import {selected} from './fleet'
 import * as T from 'three'
 import {headlights} from './headlights'
@@ -17,6 +18,7 @@ export function roadLighting(s:T.WebGLProgramParametersWithUniforms,lights:Light
     rvPoint=(modelMatrix*vec4(transformed,1.)).xz;
     #include <project_vertex>`)
   s.fragmentShader=`
+    ${quay?'':sandRelief}
     varying vec2 rvPoint;
     uniform vec4 rvCar;
     uniform vec2 rvRipple;
@@ -35,9 +37,45 @@ export function roadLighting(s:T.WebGLProgramParametersWithUniforms,lights:Light
     `+s.fragmentShader.replace('#include <lights_physical_fragment>',`
       float surfaceMask=${quay?'1.':'max(road,1.-smoothstep(.06,.14,distance(base,vec3(.59,.48,.36))))'};
       float waterFilm=0.;
+      float retention=0.;
+      float outlet=0.;
+      ${quay?`
+        // A 62 x 38 cm iron grate in each channel every 18 metres.
+        vec2 drain=vec2(mod(street.x-156.+9.,18.)-9.,lane-5.67);
+        vec2 margin=abs(drain)-vec2(.31,.19);
+        float rim=max(margin.x,margin.y);
+        float filterWidth=clamp(fwidth(street.x)+aa,.004,.22);
+        float grate=1.-smoothstep(-.006,filterWidth,rim);
+        float slot=abs(mod(drain.x+.031,.062)-.031);
+        float gap=(1.-smoothstep(.009,.013+filterWidth*.5,slot))*(1.-smoothstep(-.05,-.03,rim));
+        gap*=1.-smoothstep(.018,.068,filterWidth);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.087,.071,.056)*(1.-.94*gap)*(.76+grit),grate);
+        roughnessFactor=mix(roughnessFactor,.41+.37*gap,grate);
+        outlet=1.-smoothstep(.0,.73,rim);
+        retention=.19*gutter+.085*tire+.066*repair-.059*(1.-edge)*(1.-lane/6.);
+        retention=mix(retention,-.085,edge);
+      `:`
+        dune(rvPoint,beach,rvWet,diffuseColor.rgb,roughnessFactor,normal);
+        // Uneven saw cuts and bitumen seals in local resurfacing jobs.
+        vec2 cell=rvPoint/vec2(8.,6.);
+        float seed=rvHash(floor(cell));
+        vec2 sawCut=abs((fract(cell)-.5)*vec2(8.,6.))-vec2(.58+seed,.48+seed*.25);
+        float cut=max(sawCut.x,sawCut.y)+.07*(grain-.5);
+        float border=clamp(fwidth(cut),.012,.21);
+        float job=nearTar*step(.69,seed);
+        float fill=job*(1.-smoothstep(-border,border,cut));
+        float seal=job*(1.-smoothstep(.012,.04+border,abs(cut)));
+        diffuseColor.rgb*=1.-.23*fill-.28*seal;
+        roughnessFactor*=1.-.13*fill-.19*seal;
+        retention=.09*seal-.04*fill;
+      `}
+
       if(rvWet>.0&&surfaceMask>.01){
         float pools=rvNoise(rvPoint*.39)*.58+rvNoise(rvPoint*1.27)*.26+rvNoise(rvPoint*4.6)*.16;
-        waterFilm=rvWet*surfaceMask*(.18+.82*smoothstep(.42,.67,pools));
+        // As the sheet evaporates, only depressions retain specular water.
+        float level=pools+retention-.33*(1.-rvWet);
+        waterFilm=surfaceMask*(1.-outlet)*(.14*rvWet*rvWet+
+          .86*smoothstep(.015,.47,rvWet)*smoothstep(.408,.68,level));
         roughnessFactor=mix(roughnessFactor,.112,waterFilm);
         diffuseColor.rgb*=1.-waterFilm*.64;
         if(rvRipple.y>0.&&waterFilm>.32){

@@ -14,6 +14,7 @@ import {streetReflection} from './streetLight'
 import {sanctuary} from './imperiaSanctuary'
 import {crossingPaint,pavementLight} from './streetSurvey'
 import {colombo,colomboFront} from './colombo'
+import {moistureClock} from './surfaceWeather'
 import {foreshore} from './imperiaSurf'
 import {survey,vegetation,vergeCover,colomboHeight,registered} from './imperiaSurvey'
 import {buildingUse,specialWall} from './imperiaBuildings'
@@ -95,7 +96,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   const closeUp=streetDetails(scene,small)
   const clock={value:0},bob=waterfront(scene)
   colombo(scene)
-  hinterland(scene);foreshore(scene,clock)
+  hinterland(scene);foreshore(scene,clock,tex.wet)
   const fountain=landmarks(scene),wind=beach(scene,tex)
   const car=makeLampo(),walker=models.person('courier'),driver=models.person('courier')
   const footShadow=new T.Mesh(new T.PlaneGeometry(1.03,.82).rotateX(-Math.PI/2),shade)
@@ -158,15 +159,16 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   const solid=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.94})
   solid.onBeforeCompile=s=>{
     s.uniforms.masonry={value:tex.wall.map}
+    s.uniforms.rvDamp=tex.wet
     s.vertexShader='varying vec3 localWall;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       localWall=position;`)
-    s.fragmentShader='varying vec3 localWall;uniform sampler2D masonry;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+    s.fragmentShader='varying vec3 localWall;uniform sampler2D masonry;uniform float rvDamp;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec3 n=normalize(cross(dFdx(localWall),dFdy(localWall)));
       float run=dot(localWall.xz,vec2(-n.z,n.x));
-      vec3 plasterSample=texture2D(masonry,vec2(run,localWall.y)*.19).rgb;
-      diffuseColor.rgb*=.72+.57*plasterSample;`)
+      vec3 plasterSample=texture2D(masonry,vec2(run,localWall.y)/2.23).rgb;
+      diffuseColor.rgb*=(.72+.57*plasterSample)*(1.-rvDamp*(.16+.13*abs(n.y)));`)
   }
   const colors=[0xf2bc84,0xe89c7f,0xf5dfb2,0xeabc9f,0xffdd97,0xe1c0ae,0xe5d6b2,0xd39872].map(c=>new T.Color(c))
   const roofs=[0xa45b45,0x904935,0xc2714c,0x786f65].map(c=>new T.Color(c))
@@ -187,6 +189,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   plant(scene,island)
   const marker=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xffbd3d}))
   scene.add(marker)
+  const moisture=moistureClock()
   const lights=lighting(),reflections=coachwork(scene,mount,walker.root,marker,renderer,small)
   const mirrors=small||!renderer.extensions.has('EXT_color_buffer_float')?null:rearView(scene,mount,car.body,renderer,marker)
   const offsets=new Float32Array(4)
@@ -199,10 +202,12 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       s.uniforms.rvLate=lights.late
       s.uniforms.streetLightField={value:survey.light.texture}
       s.uniforms.frontage={value:survey.streets}
+      s.uniforms.rvDamp=tex.wet
+      s.uniforms.limewash={value:tex.wall.map}
       s.vertexShader='varying vec3 wallPoint,wallNormal;\n'+s.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         wallPoint=position;wallNormal=normal;`)
-      s.fragmentShader=streetReflection+'varying vec3 wallPoint,wallNormal;uniform sampler2D frontage;uniform float rvLate;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+      s.fragmentShader=streetReflection+'varying vec3 wallPoint,wallNormal;uniform sampler2D frontage,limewash;uniform float rvLate,rvDamp;\n'+s.fragmentShader.replace('#include <map_fragment>',`
         #include <map_fragment>
         vec3 face=normalize(wallNormal);
         float along=dot(wallPoint.xz,vec2(-face.z,face.x));
@@ -214,10 +219,16 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
         diffuseColor.rgb*=1.+vec3(.29,.03,-.39)*plasterWarmth;
         vec3 reflection=reflect(normalize(wallPoint-cameraPosition),face);
         float nearGlass=1.-smoothstep(24.,85.,distance(cameraPosition,wallPoint));
+        vec2 faceUV=vec2(along,wallPoint.y)/2.23;
+        float streak=texture2D(limewash,faceUV*vec2(1.43,.17)).g;
+        float absorption=nearGlass*(1.-window)*rvDamp*(.14+.26*(1.-streak));
+        diffuseColor.rgb*=1.-absorption;
         totalEmissiveRadiance+=localReflection(reflection)*window*.32*nearGlass*(1.-rvLate*.88);
         float occupied=fract(sin(dot(floor(vec2(along,wallPoint.y)/3.3),vec2(23.6,71.2)))*952.55);
         totalEmissiveRadiance+=vec3(.48,.215,.067)*window*rvLate*step(.74,occupied);
-      `)
+      `).replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor*=1.-absorption*.8;`)
     }
   }
   const bounce=districtBounce(lights.late)
@@ -731,7 +742,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     const wet=showers||s.wet,time=v.tick/60
     const intensity=showers?showerStrength(time):0
     const shelteredView=sheltered(p.x,p.z)||sheltered(camera.position.x,camera.position.z)
-    lights.late.value=+s.dusk;lights.wet.value=+wet
+    lights.late.value=+s.dusk;lights.wet.value=tex.wet.value=moisture(v.tick,wet)
     lights.ripple.value.set(time,ultra&&!reduced&&!shelteredView?intensity:0)
     lights.car.value.set(c.x,c.z,cos,sin)
     sky(time,s.dusk,camera.position,low,showers?.45+.43*intensity:wet?.28:0,ultra,night)

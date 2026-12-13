@@ -35,9 +35,10 @@ export const perturb=`
   normal=normalize(tbn*vec3(slope*normalScale,nz));
 `
 
-function masonry(textures:Awaited<ReturnType<typeof scan>>,metres:number){
+function masonry(textures:Awaited<ReturnType<typeof scan>>,metres:number,wet:{value:number}){
   const mat=new T.MeshStandardMaterial({...textures,roughness:1})
   mat.onBeforeCompile=s=>{
+    s.uniforms.wallWet=wet
     s.uniforms.repeatMetres={value:metres}
     s.vertexShader='uniform float repeatMetres; varying float heightLF;\n'+s.vertexShader.replace('#include <uv_vertex>',`
       #include <uv_vertex>
@@ -51,7 +52,7 @@ function masonry(textures:Awaited<ReturnType<typeof scan>>,metres:number){
       bool quay=origin.x>2460.&&origin.x<2776.&&origin.z>1359.&&origin.z<1385.;
       heightLF=position.y*scaleLF.y+(quay?origin.y-1.2:.5*scaleLF.y);
     `)
-    s.fragmentShader='varying float heightLF;\n'+s.fragmentShader
+    s.fragmentShader='uniform float wallWet; varying float heightLF;\n'+s.fragmentShader
       .replace('#include <map_fragment>',`
         #include <map_fragment>
         // Limewash pigment comes from the instance colour. Keep salt staining at grade.
@@ -61,10 +62,17 @@ function masonry(textures:Awaited<ReturnType<typeof scan>>,metres:number){
         diffuseColor.rgb*=vec3(1.43,1.53,1.66)*(.77+.42*wash);
         diffuseColor.rgb*=mix(vec3(1.),vec3(.67,.62,.56),salt);
         diffuseColor.rgb*=.84+.32*streaks;
+        // A broken tide mark in porous lime and long paths below the sill.
+        float baseDamp=1.-smoothstep(.05,.46,heightLF-.59*streaks.g-.29*wash);
+        float runoff=1.-smoothstep(.22,.57,streaks.r);
+        float dampWall=clamp(wallWet*(.16+.42*runoff+.75*baseDamp),0.,1.);
+        float bloom=1.-smoothstep(.02,.104,abs(heightLF-.59*streaks.g-.29*wash-.28));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.69,.61,.48),bloom*.23);
+        diffuseColor.rgb*=1.-.19*baseDamp-.38*dampWall;
       `)
       .replace('#include <roughnessmap_fragment>',`
         vec3 surfaceNR=texture2D(normalMap,vNormalMapUv).rgb;
-        float roughnessFactor=roughness*surfaceNR.b;
+        float roughnessFactor=roughness*surfaceNR.b*(1.-.32*dampWall);
       `)
       .replace('#include <normal_fragment_maps>',perturb)
   }
@@ -92,7 +100,7 @@ export async function surfaces(){
   }
   const wet={value:0},pool={value:0}
   const driver={value:new T.Vector4()},lamps={value:new T.Vector2()}
-  const wall=masonry(plaster,2.23),stone=masonry(blocks,2)
+  const wall=masonry(plaster,2.23,wet),stone=masonry(blocks,2,wet)
   const road=new T.MeshStandardMaterial({...tar,roughness:1})
   const drainage=new T.DataTexture(basinField,512,512,T.RedFormat)
   drainage.wrapS=drainage.wrapT=T.RepeatWrapping

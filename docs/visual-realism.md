@@ -32,11 +32,20 @@ The walk uses shoulder, elbow, thigh and knee angles from CMU trial 07_01. The g
 
 Run `node tests/residents.mjs` against the local preview. It captures the same café before and after a walk, the tray at rest and in motion, and samples 41 positions around the delivery loop. The unit tests check hand placement, shoe height on flat ground, outfit uniqueness and clearance past the bench. Separate character meshes, independent clothing simulation and continuous on-device performance measurements remain future work.
 
+## Materials milestone
+
+The 308 m quay rises 14 mm at the centre and drops up to 10 mm in two drainage channels. Grates repeat every 18 m. Geometry defines the road profile, while shaders draw the grate slots and model retention near repairs, gutters and tire tracks. City streets use the same asphalt scale and add sealed repair patches. Plaster repeats every 2.23 m and stone every 2 m. Wall streaks, salt marks and damp areas use the existing scans. Wind ripples on the beach use a 19 cm wavelength with filtered normals that fade at distance.
+
+With both showers and wet weather off, visible moisture dissipates over 36 seconds of simulation time. This is an artistic approximation. Driving grip still follows the gameplay weather setting, and collision surfaces remain unchanged. The drying state resets on reload.
+
+Run `node tests/materials.mjs` to capture dry weather, showers, partial drying and the return to dry weather at the quay, trattoria, shore and Piazza Dante. The sun angle stays fixed. Clouds, exposure, waves and passersby can change. Check `output/playwright/materials`.
+
+The stationary Ultra sample on an Apple M1 Pro kept 393 draw calls and 197 textures. The profile added 2,310 triangles. Median warm render/readback time moved from 15.7 to 16.4 ms in single runs. Continuous driving and physical phone performance remain unmeasured.
+
 ## Remaining production work
 
 | Area | Next visible result | Check |
 | --- | --- | --- |
-| Materials | Extend measured surface scale, local repairs, displacement, drainage and moisture masks to city streets, walls and sandy shores. | Compare dry, raining and drying views with the same sun angle. |
 | Plants | Add distinct olive, palm, maritime pine, bougainvillea and grass assets with wind and distance variants. | Check leaf edge stability, silhouettes, shade and transitions in motion. |
 | Light and camera | Compare a richer indirect lighting bake, cascaded shadows, local reflection probes, volumetric clouds and temporal antialiasing. Tune exposure and grading at dawn, noon, golden hour and night. | Drive from sunlight through an alley, watch for ghosting, and keep reduced motion available. |
 | Sea | Couple wind-driven surface motion with hull response, spray and shore-specific breaking waves. | Compare sheltered berths with offshore water and check transitions at the beach. |

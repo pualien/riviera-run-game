@@ -69,7 +69,7 @@ export async function makeView(canvas:HTMLCanvasElement){
       }
       yaw=riviera.view(s,dt,look,small||scale<.88,first,ultra,showers,reduced,night)
       first=false
-      post.render(riviera.scene,s.wet||showers,scale>.76&&!lowTier,s.imperia!.tick/60,s.dusk,ultra,dt,showers,reduced)
+      post.render(riviera.scene,tex.wet.value>0,scale>.76&&!lowTier,s.imperia!.tick/60,s.dusk,ultra,dt,showers,reduced)
     },
     dispose(){garage?.dispose();riviera.dispose();map.dispose();blob.dispose();contactMat.dispose();post.dispose();renderer.dispose()}
   }
