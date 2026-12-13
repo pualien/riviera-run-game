@@ -1,3 +1,4 @@
+import {villaApproach,cascioneShops} from './streetApproachArt'
 import {foundation,terrainStep} from './streetPaving'
 import {parasioHouse,parasioWall} from './parasio'
 import {danteWall} from './dante'
@@ -36,7 +37,7 @@ import {hinterland,landmarks,surface,waterfront} from './imperiaArt'
 import * as T from 'three'
 import {atmosphere,paint,type surfaces} from './surfaces'
 import {angle,clamp,distance} from './motion'
-import {docks,imperia,person,size,tileKey,inside,type Visit} from './imperia'
+import {docks,roofLevel,imperia,person,size,tileKey,inside,type Visit} from './imperia'
 import {cartography,outline} from './imperiaMap'
 import {makeLampo} from './motorpool'
 import {rearView} from './lampo'
@@ -305,6 +306,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       target.push({m,tint})
     }
     const fixture=put(details)
+    villaApproach(group,key,pots,tex.wall,tex.stone,lights.late)
+    cascioneShops(group,key,pots,tex.wall,lights.late,survey.light.texture)
     const rivassa:number[]=[],rivassaUV:number[]=[]
     const storefront:number[]=[],frontUV:number[]=[]
     const walls:number[]=[],tints:number[]=[],uv:number[]=[],top:number[]=[],tiles:number[]=[]
@@ -332,7 +335,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
           for(const n of triangle){top.push(points[n].x,high+8.48,points[n].y);tiles.push(.26,.23,.19)}
         continue
       }
-      const floor=low-1.6,roof=high+h
+      const floor=low-1.6,roof=roofLevel(path,high,h)
       const outward=T.ShapeUtils.isClockWise(points)?1:-1
       const use=buildingUse(tag)
       let entry=0
@@ -385,7 +388,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
         const port=a.x>2420&&a.x<2820&&a.y>1340&&a.y<1395
         const central=Math.hypot(a.x-2371,a.y-1148)<185
         const len=a.distanceTo(b)
-        if(!port&&len>2.8&&len<72&&h>=3){
+        if(!port&&len>2.8&&len<72&&h>=3&&(roof>high||roof>height((a.x+b.x)/2,(a.y+b.y)/2))){
           const dx=(b.x-a.x)/len,dz=(b.y-a.y)/len,x=(a.x+b.x)/2,z=(a.y+b.y)/2
           if(!imperia.blocked(x-dz*outward*.52,z+dx*outward*.52))
             cell.faces.push({x,z,dx,dz,sign:outward,width:len,roof,base:high,index,plaster:!central&&(h<6||w<2||index===3)})

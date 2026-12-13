@@ -728,6 +728,8 @@ export function piazzas(g:CanvasRenderingContext2D){
   g.lineWidth=4;g.strokeStyle='#c9b9a2';g.stroke()
   g.beginPath();g.moveTo(2788,627);g.lineTo(2785,660)
   g.lineWidth=3.1;g.stroke()
+  g.beginPath();g.moveTo(2757.4,657.6);g.lineTo(2767,659.3);g.lineTo(2785,660)
+  g.lineWidth=3.65;g.stroke()
   g.restore()
   for(const [x,z,w,h,angle] of [[2609,1272,21,15,-.18],[402,2731,43,29,-.19]]){
     g.save();g.translate(x,z);g.rotate(angle)

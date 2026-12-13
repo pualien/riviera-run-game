@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {paint} from './surfaces'
-import {bounds,imperia,tileKey} from './imperia'
+import {bounds,roofLevel,imperia,tileKey} from './imperia'
 import {canopy,stem,gustGLSL,randomSequence,type Species} from './mediterranean'
 
 // A branched spray, with the darker, older leaves close to the stem.
@@ -184,7 +184,7 @@ export function skyline(scene:T.Scene){
     }
     const [a,b,d,e]=bounds(local),cx=((a+d)*c-(b+e)*s)/2,cz=((a+d)*s+(b+e)*c)/2
     const matrix=new T.Matrix4().makeRotationY(-yaw).scale(new T.Vector3(.91*(d-a),h+37,.91*(e-b)))
-    matrix.setPosition(cx,top+h/2-18.5,cz)
+    matrix.setPosition(cx,roofLevel(path,top,h)-h/2-18.5,cz)
     const key=tileKey(cx/4,cz/4)
     if(!blocks.has(key))blocks.set(key,[])
     blocks.get(key)!.push({matrix,tint:new T.Color(palette[index]),cell:tileKey(path[0],path[1])})

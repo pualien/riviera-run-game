@@ -16,7 +16,7 @@ try{
     await page.evaluate(()=>lf.advance(2))
   }
   await click('start')
-  for(const name of ['Piazza San Giovanni','Collegiata','Basilica di San Giovanni','Via San Giovanni','Piazza Dante','Calata Cuneo','Teatro Cavour','Piazza Duomo','Borgo Parasio','Via Parasio','Logge','Santa Chiara','Oratorio di San Pietro','Villa Grock','MACI','Museo dell','Passeggiata degli Innamorati','Spianata Borgo Peri','Porto Turistico']){
+  for(const name of ['Piazza San Giovanni','Collegiata','Basilica di San Giovanni','Via San Giovanni','Piazza Dante','Calata Cuneo','Teatro Cavour','Via Cascione','Piazza Duomo','Borgo Parasio','Piazza della Chiesa Vecchia','Via Parasio','Logge','Santa Chiara','Oratorio di San Pietro','Villa Grock','Via Fanny Roncati Carli','MACI','Museo dell','Passeggiata degli Innamorati','Spianata Borgo Peri','Porto Turistico']){
     await click('im-map')
     await page.locator('input[type="search"]').fill(name)
     await page.locator('.imp-results button').first().click()

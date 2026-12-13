@@ -1,3 +1,5 @@
+import {approachFixtures,gardenBoundary} from './streetApproaches'
+import {pavementHeight} from './streetPaving'
 import {pierAt} from './dante'
 import {advanceTrial,nearbyFrame,collect,trackedTin} from './sunday'
 import {career,damage,handoff,impact,jobPrompt,pursuit,type Career} from './imperiaCareer'
@@ -72,9 +74,18 @@ function segment(p:XY,q:number[],i:number){
   const point={x:x+t*dx,z:z+t*dz}
   return {...point,d:distance(p,point),heading:Math.atan2(dx,-dz)}
 }
+// This Via Vianelli house backs into the retaining wall beneath Piazza
+// Chiesa Vecchia. Its uphill corners are on the terrace in the coarse DEM.
+export function roofLevel(path:number[],high:number,h:number){
+  return path[0]===507.4&&path[1]===2873.6?Math.min(high+h,65):high+h
+}
+const chiesaSquare=[457,2858,473,2857,489,2862,499,2867,486.9,2882.4,470.5,2876,457,2875]
 export class Imperia{
   tiles=new Map<number,Tile>()
-  places=[...sights,{name:'Torre di Torrazza',x:-3579,z:1295.8},{name:'Santuario di Montegrazie',x:-1712.5,z:-1375.2}]
+  places=[...sights,
+    {name:'Torre di Torrazza',x:-3579,z:1295.8},{name:'Santuario di Montegrazie',x:-1712.5,z:-1375.2},
+    // Place long, multi-segment streets by the walking stops, with room to park.
+    {name:'Via Fanny Roncati Carli',x:2753.5,z:675},{name:'Via Felice Cascione',x:359.9,z:2599.7}]
   private nodes:XY[]=[]
   private edges:number[][]=[]
   private ids=new Map<string,number>()
@@ -139,13 +150,28 @@ export class Imperia{
           this.fixtures.get(k)!.push({x,z,r})
         }
     }
+    approachFixtures(fixture)
     for(const [x,z] of this.beach.rows)fixture(x,z,.43)
     for(const {x,z} of this.beach.items)fixture(x,z,1.26)
   }
+  private terrain={height:(x:number,z:number)=>this.elevation(x,z)}
   height(x:number,z:number){
+    // Keep feet, trees and masonry on the same triangles as the steep terrace.
+    if(x>440&&x<544&&z>2832&&z<2920)return pavementHeight(this.terrain,x,z)
+    return this.elevation(x,z)
+  }
+  private elevation(x:number,z:number){
     const q=this.data.dem,u=clamp((x+5376)/16,0,671.99),v=clamp((z+5376)/16,0,671.99)
     const i=Math.floor(u)+673*Math.floor(v),a=u%1,b=v%1
     const elevation=((q[i]*(1-a)+q[i+1]*a)*(1-b)+(q[i+673]*(1-a)+q[i+674]*a)*b)*.1
+    // The 16 m DEM smooths the belvedere into the houses below Via Rocca.
+    // Follow the retaining wall from (486.9,2882.4) to (499.3,2867.3).
+    if(x>440&&x<544&&z>2832&&z<2920){
+      const blend=clamp(Math.min(x-440,544-x,z-2832,2920-z)/24,0,1)
+      const downhill=.77*(x-486.9)+.64*(z-2882.4)
+      const grade=71-15*clamp((downhill-3)/12,0,1)
+      return elevation+(grade-elevation)*blend*blend*(3-2*blend)*clamp((27-downhill)/12,0,1)
+    }
     // Keep the walk level under the convent and ease the DEM into its retaining walls.
     if(x>312&&x<410&&z>2963&&z<3018){
       const blend=clamp((14-galleryDistance(x,z))/7,0,1)
@@ -180,7 +206,7 @@ export class Imperia{
     return floor
   }
   blocked(x:number,z:number){
-    if(seawall(x,z)||fixtures(x,z)||this.fixtures.get(tileKey(x,z))?.some(p=>(p.x-x)**2+(p.z-z)**2<p.r*p.r))return true
+    if(gardenBoundary(x,z)||seawall(x,z)||fixtures(x,z)||this.fixtures.get(tileKey(x,z))?.some(p=>(p.x-x)**2+(p.z-z)**2<p.r*p.r))return true
     if(pierAt(x,z)||(x-2371)**2+(z-1148)**2<100)return true
     if(x>323&&x<398&&z>2974&&z<3007&&galleryDistance(x,z)<1.45)return false
     const t=this.tiles.get(tileKey(x,z))
@@ -209,6 +235,8 @@ export class Imperia{
         if(hit.d<best.d&&(!global||this.clearRoad(hit.x,hit.z,hit.heading)))best={...hit,name,width}
       }
     }
+    // Only the west edge has a named road. Keep the terrace label on foot.
+    if(walking&&!global&&inside(chiesaSquare,p.x,p.z))best.name='Piazza Chiesa Vecchia'
     return best
   }
   // Junctions use shared OSM coordinates. Costs are actual segment lengths.

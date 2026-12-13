@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
-import {Imperia,sights,visit,inside} from '../src/imperia'
+import {Imperia,sights,visit,inside,roofLevel} from '../src/imperia'
 
 const city=new Imperia(JSON.parse(gunzipSync(readFileSync('public/imperia.bin')).toString()))
 const start=visit().car
@@ -112,6 +112,25 @@ test('Landmark walking arrivals leave room for the character and the camera',()=
     for(let d=0;d<=4;d+=.2)
       assert.ok(!city.blocked(x-d*Math.sin(heading),z+d*Math.cos(heading)),name+' at '+d)
   }
+})
+
+test('Piazza Chiesa Vecchia overlooks the rooftops between its two trees',()=>{
+  const [x,z,heading]=walks['Piazza Chiesa Vecchia']
+  assert.equal(city.street({x,z},false,true).name,'Piazza Chiesa Vecchia')
+  const terrace=city.height(x,z)
+  for(const [a,b] of [[472,2870],[486.6,2877.3],[491.9,2869.1]])
+    assert.ok(Math.abs(city.height(a,b)-terrace)<.3)
+  const heights=JSON.parse(gunzipSync(readFileSync('public/materials/street-map.bin')).toString()).heights
+  const sightline=Array.from({length:80},(_,d)=>({x:x+d*Math.sin(heading),z:z-d*Math.cos(heading)}))
+  let houses=0
+  city.data.buildings.forEach(([h,,path],i)=>{
+    if(!sightline.some(p=>inside(path,p.x,p.z)))return
+    const corners=path.flatMap((a,k)=>k%2?[]:[city.height(a,path[k+1])])
+    const roof=roofLevel(path,Math.max(...corners),heights[i]??h)
+    assert.ok(roof<terrace-2&&roof>Math.min(...corners),'house '+i)
+    houses++
+  })
+  assert.ok(houses>0)
 })
 
 test('Santa Chiara gallery and San Giovanni to Calata Cuneo have continuous walking clearance',()=>{

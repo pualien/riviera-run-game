@@ -1,3 +1,4 @@
+import {carli,cascione} from './streetApproaches'
 // Match the diagonal used by PlaneGeometry after rotating onto the XZ plane.
 // The source elevation field is bilinear, but a rendered triangle is planar.
 export const terrainStep=8
@@ -24,6 +25,9 @@ export function foundation(g:CanvasRenderingContext2D){
   g.lineWidth=.85;g.strokeStyle='rgba(0,0,0,.51)';g.stroke()
 }
 
+const sections=(path:number[][])=>path.slice(1).map((b,i)=>
+  `streetSection(site,${point(path[i])},${point(b)},station,street,tangent);`).join('\n')
+
 export const pavingGLSL=`
   // Continuous chainage through both turns. Project onto the closest
   // segment so opposite sides of the street share one cross section.
@@ -47,7 +51,49 @@ export const pavingGLSL=`
     float grime=contact*(.68+.32*grain);
     albedo*=1.-grime*vec3(.62,.60,.57);
     retention+=.08*grime;
-    if(distanceFade<=.0||abs(site.x-412.)>48.||abs(site.y-2904.)>32.)return;
+    if(distanceFade<=.0)return;
+    if(abs(site.x-2762.)<16.&&abs(site.y-654.)<75.){
+      float station=0.;
+      vec3 street=vec3(0.,0.,1e5);
+      vec2 tangent=vec2(0.);
+      ${sections(carli)}
+      float edge=abs(street.y+2.68);
+      float paint=1.-smoothstep(.043-aa,.058+aa,edge);
+      float wear=rvHash(floor(site*19.));
+      albedo=mix(albedo,vec3(.62,.60,.53),paint*distanceFade*(.58+.36*wear));
+      albedo*=1.-.33*distanceFade*smoothstep(2.6,3.2,abs(street.y))*(1.-smoothstep(3.3,3.8,abs(street.y)));
+    }
+    if(abs(site.x-352.)<86.&&abs(site.y-2610.)<68.){
+      float station=0.;
+      vec3 street=vec3(0.,0.,1e5);
+      vec2 tangent=vec2(0.);
+      ${sections(cascione)}
+      float across=abs(street.y);
+      // Two-by-one slabs. Each pair of diagonals changes the long axis.
+      vec2 q=vec2(street.x+street.y,street.x-street.y)*(.70710678/.32);
+      vec2 cell=floor(q);
+      float phase=mod(cell.x+cell.y,4.);
+      vec2 size=phase<2.?vec2(2.,1.):vec2(1.,2.);
+      vec2 origin=cell-(size-1.)*mod(phase,2.);
+      vec2 gap=min(q-origin,origin+size-q)*.32;
+      if(across>2.32){
+        vec2 curb=vec2(street.x,across-2.32)/vec2(.78,.38);
+        origin=floor(curb);
+        gap=(.5-abs(fract(curb)-.5))*vec2(.78,.38);
+      }
+      float joint=1.-smoothstep(.003-aa,.008+aa,min(gap.x,gap.y));
+      float tone=.86+.19*rvHash(origin)+.08*grain-.39*joint;
+      if(across>2.32&&across<2.70)tone+=.12;
+      float area=(1.-smoothstep(7.,10.,sqrt(street.z)))*smoothstep(0.,3.,street.x)*smoothstep(0.,3.,station-street.x);
+      albedo=mix(albedo,vec3(.34,.34,.335)*tone*(1.-.62*grime),area*distanceFade);
+      float drain=max(abs(mod(street.x,12.)-6.)-.26,abs(across-2.51)-.125);
+      float grate=1.-smoothstep(-aa,aa,drain);
+      float slot=smoothstep(.011,.018+aa,abs(mod(street.x,.052)-.026));
+      albedo=mix(albedo,vec3(.036+.095*slot),grate*area*distanceFade);
+      retention+=.08*joint*area;
+      outlet=max(outlet,grate*area);
+    }
+    if(abs(site.x-412.)>48.||abs(site.y-2904.)>32.)return;
 
     vec2 axis=vec2(${Math.cos(lane.yaw)},${-Math.sin(lane.yaw)});
     vec2 side=vec2(-axis.y,axis.x);

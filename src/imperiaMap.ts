@@ -195,7 +195,7 @@ export function mapEvents(menu:HTMLElement,v:Visit,done:(to:Stop,go:boolean)=>vo
   const normalize=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,'').trim()
   function search(){
     results.replaceChildren()
-    const term=normalize(field.value)
+    const term=normalize(field.value).replace(/^via cascione/, 'via felice cascione').replace(/^piazza della chiesa/, 'piazza chiesa')
     for(const a of imperia.places.filter(p=>normalize(p.name).includes(term.replace(/^basilica/, 'collegiata'))).slice(0,term?12:sights.length+2)){
       const button=document.createElement('button');button.textContent=a.name
       button.onclick=()=>{selected=a;focus(a);field.blur();canvas.scrollIntoView({block:'center'})}

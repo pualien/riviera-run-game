@@ -1,3 +1,4 @@
+import {carliX,carli,cascione} from '../src/streetApproaches'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
@@ -41,4 +42,18 @@ test('Street fixtures sit on the rendered terrain on both sides of each diagonal
     geo.dispose()
   }
   material.dispose()
+})
+
+test('Villa Grock approach and Cascione paving follow mapped stations',()=>{
+  for(const [name,path] of [['Via Fanny Roncati Carli',carli],['Via Felice Cascione',cascione]] as const){
+    const road=city.data.roads.find(r=>r[2]===name&&r[4].includes(path[1][0]))!
+    for(const [x,z] of path)assert.ok(road[4].some((u,i)=>i%2===0&&u===x&&road[4][i+1]===z))
+    for(let i=1;i<path.length;i++){
+      const [x,z]=path[i-1],[a,b]=path[i]
+      for(let j=0;j<=100;j++)assert.ok(!city.blocked(x+(a-x)*j/100,z+(b-z)*j/100),name)
+    }
+  }
+  for(let z=587;z<726;z++)assert.ok(city.clearRoad(carliX(z),z,.2))
+  for(const side of [-1,1])assert.ok(city.blocked(carliX(650)+side*3.36,650))
+  for(let i=0;i<=60;i++)assert.ok(!city.blocked(2755+i*.5,657.6+i*.04))
 })
