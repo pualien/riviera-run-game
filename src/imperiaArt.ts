@@ -1,7 +1,7 @@
 import type {Level} from './boatMotion'
 import {survey,cathedral} from './imperiaSurvey'
 import {roadLighting,type Lighting} from './rivieraLight'
-import {cafes} from './calata'
+import {cafes,diningBlocks} from './calata'
 import {portico,repeatScan} from './imperiaPhotos'
 import * as T from 'three'
 import {batch} from './bikes'
@@ -52,24 +52,43 @@ export function waterfront(scene:T.Scene,level:Level){
       }
     }
   }
-  for(const {x,z} of cafes){
+  for(const [index,{x,z,block}] of cafes.entries()){
     const y=imperia.height(x,z)
-    const fabric=[0x963c2b,0x29615b,0xe9d5a5,0xb0834b][Math.floor(x)%4]
+    const fabric=[0x963c2b,0x29615b,0x36506b,0xb0834b][block%4]
+    const dining=diningBlocks.has(block)
+    const served=index%3!==0
     // Tailored panels and a hanging valance, all baked into the quay batch.
     for(let i=0;i<10;i++){
-      const angle=i*Math.PI/5,tint=i%2&&Math.floor(x)%3?cream:fabric
+      const angle=i*Math.PI/5,tint=i%2&&block%3?cream:fabric
       quay.append(new T.CylinderGeometry(.11,1.94,.56,1,1,true,angle,Math.PI/5),tint,x,y+2.79,z)
       quay.append(new T.CylinderGeometry(1.94,1.94,.142,1,1,true,angle,Math.PI/5),tint,x,y+2.44,z)
     }
     quay.append(new T.CylinderGeometry(.115,.115,.07,10),copper,x,y+3.09,z)
     quay.box(0x604836,.067,3.04,.067,x,y+1.52,z)
     quay.append(new T.CylinderGeometry(.14,.31,.095,12),0x383632,x,y+.05,z)
-    quay.append(new T.CylinderGeometry(.049,.064,.208,9),0x345349,x+.13,y+.946,z-.18)
-    quay.append(new T.CylinderGeometry(.021,.028,.108,8),0x345349,x+.13,y+1.10,z-.18)
-    quay.append(new T.CylinderGeometry(.71,.71,.12,12),0x78503a,x,y+.78,z)
+    if(served){
+      quay.append(new T.CylinderGeometry(.049,.064,.208,9),0x345349,x+.13,y+.946,z-.18)
+      quay.append(new T.CylinderGeometry(.021,.028,.108,8),0x345349,x+.13,y+1.10,z-.18)
+      quay.append(new T.CylinderGeometry(.051,.055,.084,9),cream,x+.13,y+.94,z-.18)
+    }
+    quay.append(new T.CylinderGeometry(.71,.71,.12,16),dining?cream:0x78503a,x,y+.78,z)
+    if(dining){
+      // A runner over the linen, with a folded napkin at each place.
+      quay.box(fabric,.36,.006,1.36,x,y+.844,z)
+      for(const side of [-1,1])quay.box(fabric,.36,.29,.012,x,y+.702,z+side*.68)
+    }
     for(const d of [-1,1]){
-      quay.append(new T.CylinderGeometry(.104,.105,.032,10),cream,x+d*.52,y+.86,z-d*.18)
-      quay.append(new T.CylinderGeometry(.059,.046,.09,9),cream,x+d*.52,y+.916,z-d*.18)
+      if(dining){
+        quay.append(new T.CylinderGeometry(.156,.123,.023,12),0xfdf9e7,x+d*.4,y+.855,z+d*.08)
+        quay.box(fabric,.14,.017,.19,x+d*.4,y+.874,z+d*.08)
+        quay.box(0x9a9689,.182,.009,.017,x+d*.4,y+.85,z+d*.27)
+      }
+      if(served){
+        const cx=x+d*.52,cz=z-d*.18
+        quay.append(new T.CylinderGeometry(.104,.105,.032,10),cream,cx,y+.86,cz)
+        quay.append(new T.CylinderGeometry(.059,.046,.09,9),cream,cx,y+.916,cz)
+        quay.append(new T.CircleGeometry(.048,9).rotateX(-Math.PI/2),0x3e2418,cx,y+.962,cz)
+      }
       quay.box(0x664032,.46,.08,.45,x+d,y+.45,z)
       for(const l of [-.20,.20])quay.box(0x353435,.037,.58,.032,x+d*1.22,y+.72,z+l)
       for(let slat=0;slat<4;slat++)quay.box(0x78503a,.04,.067,.44,x+d*1.22,y+.66+.093*slat,z)

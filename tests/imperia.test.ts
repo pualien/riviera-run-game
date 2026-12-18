@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto"
-import {advanceService,blocks,cafes,lap,promenade,serviceDistance,servicePose} from '../src/calata'
+import {advanceService,shopRoutes,shopper,blocks,cafes,lap,promenade,serviceDistance,servicePose} from '../src/calata'
 import {walks,passage,portWalk} from '../src/landmarkStops'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -53,6 +53,23 @@ test('Calata Cuneo preserves a full loop and clear pedestrian paths',()=>{
   for(let i=0;i<14;i++)for(let t=0;t<600;t+=2){
     const {x,z}=promenade(i,t)
     assert.ok(inside(city.data.boundary,x,z)&&!city.blocked(x,z))
+  }
+})
+
+test('Window shoppers pause and turn without crossing café furniture or entering the street',()=>{
+  for(let i=0;i<shopRoutes.length;i++){
+    let paused=false,previous=shopper(i,0)
+    for(let n=1;n<=1200;n++){
+      const b=shopper(i,n/10)
+      assert.ok(Math.hypot(b.x-previous.x,b.z-previous.z)<.14)
+      assert.ok(Math.abs(b.heading-previous.heading)<.19)
+      if(!b.speed){paused=true;assert.equal(Math.abs(b.heading),0)}
+      for(const dz of [-.3,0,.3]){
+        assert.ok(!city.blocked(b.x,b.z+dz),i+' at '+b.x+', '+b.z)
+      }
+      previous=b
+    }
+    assert.ok(paused)
   }
 })
 

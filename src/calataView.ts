@@ -9,7 +9,7 @@ import {vehicleImages} from './vehicleImages'
 import {roadLighting,type Lighting} from './rivieraLight'
 import {fishingBerths} from './marina'
 import * as T from 'three'
-import {blocks,cafes,sortingBench,lip,local,promenade,servicePose} from './calata'
+import {shopRoutes,shopper,blocks,cafes,diningBlocks,sortingBench,lip,local,promenade,servicePose} from './calata'
 import {imperia,person,type Visit} from './imperia'
 import {photograph} from './imperiaPhotos'
 import type {loadPeople} from './models'
@@ -20,7 +20,13 @@ type Textures=Awaited<ReturnType<typeof surfaces>>
 type Models=Awaited<ReturnType<typeof loadPeople>>
 const iron=0x293535,marble=0xeee0bf,umber=0x593d2e
 const shutters=[0x244439,0x345149,0x384239,0x53463a]
-const shops=['GELATERIA','OSTERIA','CAFFÈ','PESCHERIA','FOCACCERIA','TRATTORIA']
+// One fascia per building. Names are fictional, ordered from west to east.
+const shops=[
+  'PESCHERIA','Bar della Darsena','IL MOLO','Nautica Ponente','Caffè Roma','OSTERIA DEL SALE',
+  'Emporio','Le Vele','ENOTECA','Bottega del Porto','FOCACCERIA','Trattoria del Pescatore',
+  'GELATERIA','Caffè del Borgo','La Cambusa','FRANTOIO','Pasta Fresca','La Lanterna',
+  'FOTO OTTICA','Caffè Letterario','RIVA','Il Gozzo','FORNO'
+]
 const canvas=[0x9d4739,0x26554a,0xd4b378,0x334950]
 
 // Each arcade has a continuous soffit. The back wall is set behind the piers.
@@ -61,10 +67,35 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
     const u=uv.getX(k),v=uv.getY(k)
     uv.setXY(k,(421+116*u-5*v)/620,1-(229-29*u-v*(63+15*u))/465)
   }
-  const lettering=paint(1024,768,g=>{
-    g.font='bold 72px Georgia';g.textAlign='center'
+  const rows=Math.ceil(shops.length/2)
+  const menus=[
+    ['Gelati','Limone','Nocciola','Fior di latte'],
+    ['Dal forno','Focaccia','Farinata','Pissalandrea'],
+    ['Oggi','Trofie al pesto','Acciughe','Orata al forno'],
+    ['Caffetteria','Espresso','Cappuccino','Brioche']
+  ]
+  const signHeight=96*rows,atlasHeight=signHeight+320
+  const lettering=paint(1024,atlasHeight,g=>{
+    g.textAlign='center'
     shops.forEach((name,i)=>{
-      g.fillStyle='#ffedcd';g.fillText(name,512,i*128+92)
+      const x=512*(i%2),y=96*Math.floor(i/2)
+      g.fillStyle=['#193a35','#502329','#163245','#493224'][i%4]
+      g.fillRect(x,y,512,96)
+      g.strokeStyle='#c59957';g.lineWidth=2
+      g.strokeRect(x+6,y+6,500,84)
+      g.fillStyle='#fff0ce'
+      g.font=['bold 46px Georgia','italic bold 50px Georgia','bold 42px Helvetica'][i%3]
+      g.fillText(name,x+256,y+64,462)
+    })
+    menus.forEach(([title,...items],i)=>{
+      const x=i*256+128,y=signHeight
+      g.fillStyle='#192e2a';g.fillRect(x-128,y,256,320)
+      g.strokeStyle='#e2c28e';g.strokeRect(x-116,y+12,232,296)
+      g.font='italic bold 40px Georgia';g.fillStyle='#ffd38e'
+      g.fillText(title,x,y+78,212)
+      g.fillRect(x-77,y+101,154,2)
+      g.fillStyle='#f9efd6';g.font='italic 29px Georgia'
+      items.forEach((text,k)=>g.fillText(text,x,y+155+k*51,210))
     })
   })
   const signs=new T.MeshBasicMaterial({map:lettering,transparent:true,depthWrite:false,side:T.DoubleSide})
@@ -131,10 +162,10 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
           trim(0xe4cc94,u+side*.22,1.3,.31,.036,.4,.055)
           trim(0xfde5b1,u+side*.67,2.23,.29,.25,.085,.08)
         }
-        const lettered=!shop||j===Math.floor((count-1)/2)
+        const lettered=j===Math.floor((count-1)/2)
         if(lettered)trim(0x51372d,u,2.87,.26,span-.25,.57,.16)
         else{
-          trim(id===10?0x23473e:0x432328,u,2.87,.26,span-.25,.57,.16)
+          trim(canvas[id%4],u,2.87,.26,span-.25,.57,.16)
           for(const y of [2.64,3.10])trim(0xd0a361,u,y,.352,span-.29,.028,.03)
           for(let k=-3;k<=3;k++)trim(0xb28852,u+k*(span-.31)/7,2.87,.35,.027,.46,.03)
         }
@@ -145,11 +176,22 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
           for(let row=0;row<7;row++)trim(0xdac99b,u-span*.5,1.67-row*.046,1.205,row%3?.18:.122,row?.009:.019,.006)
           trim(umber,u-span*.5,1.26,1.211,.361,.035,.16)
         }
-        const sign=id%shops.length
-        if(lettered)for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
-          const p=new T.Vector3(u+(a-.5)*(span-.54),2.62+b*.49,.35).applyMatrix4(frame)
-          vertices.push(p.x,p.y,p.z);coords.push(a,1-(sign+1-b)/shops.length)
+        const menu=id===12?0:id===10||id===22?1:diningBlocks.has(id)?2:[1,4,13,19].includes(id)?3:-1
+        const board=menu>=0&&j===count-1
+        if(board){
+          trim(umber,u,1.63,.41,.81,1,.06)
+          for(const side of [-1,1])trim(iron,u+side*.27,2.32,.41,.014,.42,.014)
         }
+        // Append complete triangles even when a single bay carries both signs.
+        const panel=(y:number,depth:number,w:number,h:number,left:number,bottom:number,du:number,dv:number)=>{
+          for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+            const p=new T.Vector3(u+(a-.5)*w,y+b*h,depth).applyMatrix4(frame)
+            vertices.push(p.x,p.y,p.z)
+            coords.push(left+a*du,bottom+b*dv)
+          }
+        }
+        if(lettered)panel(2.62,.35,span-.54,.49,(id%2+.005)/2,1-(Math.floor(id/2)+.98)*96/atlasHeight,.495,92/atlasHeight)
+        if(board)panel(1.17,.445,.74,.92,(menu+.01)/4,4/atlasHeight,.245,312/atlasHeight)
         if((id+j)%3===1){
           if(id%2===0){
             for(let k=-4;k<=4;k++){
@@ -268,6 +310,17 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
   const guests:(ReturnType<Models['person']>&{pose:ReturnType<typeof conversation>})[]=[]
   const occupied=cafes.filter((_,i)=>i%3!==0)
   const contactPlane=new T.PlaneGeometry(.9,.67).rotateX(-Math.PI/2)
+  function walker(slot:number,style:typeof locals[number]){
+    let m=walkers.get(slot)
+    if(!m){
+      m=models.person(style)
+      const feet=new T.Mesh(contactPlane,shade)
+      feet.position.y=.006
+      m.root.add(feet)
+      walkers.set(slot,m);root.add(m.root)
+    }
+    return m
+  }
   return (v:Visit,dt:number,low:boolean,dusk:boolean,reduced:boolean)=>{
     const p=person(v)
     root.visible=p.x>2160&&p.x<3080&&p.z>1050&&p.z<1710
@@ -311,17 +364,21 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
         guest.pose(v.tick/60,i,side,reduced)
       }
     }
+    for(let i=0;i<shopRoutes.length;i++){
+      const b=shopper(i,v.tick/60),range=Math.hypot(p.x-b.x,p.z-b.z)
+      if(range>(low?25:48))continue
+      const slot=14+i
+      const m=walker(slot,locals[(i+7)%locals.length])
+      m.root.visible=true
+      m.root.position.set(b.x,imperia.height(b.x,b.z)+.035,b.z)
+      m.root.rotation.y=-b.heading
+      m.detail(range)
+      m.update(dt,b.speed,'idle',0,(x,z)=>imperia.height(x,z)+.019)
+    }
     for(let i=0;i<14;i++){
       const b=promenade(i,v.tick/60)
       if(Math.hypot(p.x-b.x,p.z-b.z)>(low?48:78))continue
-      let m=walkers.get(i)
-      if(!m){
-        m=models.person(promenadeStyle(i))
-        const feet=new T.Mesh(contactPlane,shade)
-        feet.position.y=.006
-        m.root.add(feet)
-        walkers.set(i,m);root.add(m.root)
-      }
+      const m=walker(i,promenadeStyle(i))
       const avoid=Math.max(0,1-Math.hypot(b.x-v.car.x,b.z-v.car.z)/6)
       const clearance=Math.max(0,2.4-Math.max(0,Math.abs(b.x-sortingBench.x)-1.4))
       const z=Math.min(lip(b.x)-1.4-clearance,b.z+(b.z>v.car.z?3:-3)*avoid)

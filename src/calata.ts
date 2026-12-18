@@ -19,9 +19,10 @@ export const blocks=[
 ]
 export const lip=(x:number)=>1403.9-(x-2465)*.069
 export const sortingBench={x:2625,z:lip(2625)-2.85}
+export const diningBlocks=new Set([5,11,14,17,20])
 export const cafes=blocks.flatMap(([x,z,u,v],i)=>{
   if(i%3===0||u-x<8)return []
-  return [.26,.74].map(t=>({x:x+(u-x)*t,z:z+(v-z)*t+4.1}))
+  return [.26,.74].map(t=>({block:i,x:x+(u-x)*t,z:z+(v-z)*t+4.1}))
 })
 export function fixtures(x:number,z:number){
   if(x<2462||x>2772||z<1360||z>1405)return false
@@ -60,4 +61,22 @@ export function promenade(i:number,t:number){
   const z=lip(x)-(i%2?4.7:5.7)
   const dir=d>length?-1:1
   return {x,z,dir,speed:clamp(Math.min(d,Math.abs(length-d),2*length-d),0,1)*(1.03+.09*(i%4))}
+}
+
+// Window shoppers stay between the planters and the backs of the café chairs.
+// Each route ends at a display. Slow down over the last second, then turn to look.
+export const shopRoutes=[[0,1],[2,3],[4,5],[6,7],[8,9],[10,11],[13,14],[16,17],[18,18],[19,20],[21,22]]
+export function shopper(i:number,time:number){
+  const [west,east]=shopRoutes[i]
+  const [a,b]=blocks[west],[,,c,d]=blocks[east]
+  const length=c-a-5,pace=1.04+.08*(i%4),walk=length/pace+1,stop=4+i%5
+  const half=walk+stop,t=(time+i*17)%(2*half),u=t%half,dir=t<half?1:-1
+  const remaining=Math.max(0,walk-u)
+  const travel=u<1?pace*u*u/2:remaining<1?length-pace*remaining*remaining/2:pace*(u-.5)
+  const x=dir>0?a+2.5+travel:c-2.5-travel
+  const slope=(d-b)/(c-a)
+  const z=b+(x-a)*slope+2.43
+  const speed=pace*Math.min(1,u,remaining)
+  const heading=(dir*Math.PI/2+Math.atan(slope))*speed/pace
+  return {x,z,speed,heading}
 }
