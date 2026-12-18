@@ -43,8 +43,9 @@ import {makeLampo} from './motorpool'
 import {rearView} from './lampo'
 import {damage} from './imperiaCareer'
 import type {loadPeople} from './models'
-import {fabrics} from './life'
 import type {State} from './types'
+
+const fabrics={rust:'',marine:'#225d7b',lemon:'#e6ab32'}
 
 function facade(){
   const tex=paint(768,256,g=>{
@@ -475,7 +476,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     const permanent=structure.length,total=permanent+details.length
     if(total){
       const mesh=new T.InstancedMesh(fixtureBox,fixtureFinish,total)
-      structure.concat(details).forEach(({m,tint},i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(tint))})
+      const instanceColor=new T.Color()
+      structure.concat(details).forEach(({m,tint},i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,instanceColor.set(tint))})
       mesh.castShadow=mesh.receiveShadow=true
       group.add(mesh)
       mesh.computeBoundingSphere()

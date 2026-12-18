@@ -2,25 +2,25 @@ import {approachFixtures,gardenBoundary} from './streetApproaches'
 import {pavementHeight} from './streetPaving'
 import {pierAt} from './dante'
 import {advanceTrial,nearbyFrame,collect,trackedTin} from './sunday'
-import {career,damage,handoff,impact,jobPrompt,pursuit,type Career} from './imperiaCareer'
+import {career,damage,depot,handoff,impact,jobPrompt,pursuit,type Career} from './imperiaCareer'
 import {cityTraffic,type Driver} from './cityTraffic'
 import {advanceTraffic,nearDante,trafficPose,carGap,type Motorist} from './piazzaTraffic'
 import {selected,type Vehicle} from './fleet'
 import {walks,galleryDistance} from './landmarkStops'
-import {attachStreets,streetMap} from './streetSurvey'
+import {attachStreets,roadFinish,streetMap} from './streetSurvey'
 import {seawall} from './colomboRoad'
 import {prepareSurvey} from './imperiaSurvey'
 import {prepareDetails} from './imperiaDetail'
 import {advanceService,fixtures,lip,local,serviceDistance} from './calata'
 import {preparePhotos} from './imperiaPhotos'
 import {angle,approach,clamp,distance} from './motion'
-import type {Input} from './types'
+import type {Input,State} from './types'
 
 export type XY={x:number,z:number}
 export type Stop=XY&{name:string}
 type Body=XY&{speed:number,heading:number}
 export type Visit={
-  career?:Career,braking?:boolean,slip?:number,impact?:number,altitude?:number,vertical?:number,
+  career?:Career,braking?:boolean,brakeLock?:boolean,driveLock?:boolean,slip?:number,impact?:number,altitude?:number,vertical?:number,
   swimming?:boolean,jump?:number,heldJump?:boolean,climb?:{start:XY,end:XY,tick:number},
   motorists?:Driver[],traffic?:Motorist[],vehicle?:string,delivery?:number,deliverySpeed?:number,active:boolean,tick:number,car:Body,foot:Body,driving:boolean,travel:number,steer:number,goal?:Stop}
 type Street=[number,number,string,number,number[]]
@@ -34,6 +34,17 @@ export const person=(v:Visit)=>v.driving?v.car:v.foot
 const start={x:805,z:2597.4,heading:Math.PI/2,speed:0}
 export function visit():Visit{
   return {active:true,tick:0,car:{...start},foot:{...start},driving:true,travel:0,steer:0}
+}
+export function freshImperiaState():State{
+  return {
+    id:crypto.randomUUID(),tick:0,worldTick:0,deadline:7200,started:false,phase:'outbound',
+    departure:false,departAt:0,gates:[],seated:false,cargo:'hand',
+    foot:{x:0,y:0,z:0,heading:0,speed:0},van:{x:0,y:0,z:0,heading:0,speed:0,gear:'D',steer:0,travel:0,braking:false,pitch:0,roll:0,heave:0,heaveRate:0,slip:0,atCurb:false,curbHits:0},
+    anchor:{x:0,y:0,z:0,heading:0,speed:0},receipt:null,actors:[],wet:false,dusk:false,radio:false,opening:false,
+    life:{outfit:'rust',patch:'',suspended:null,trial:null,entries:[],cards:{},decision:'open',met:false,invited:false,inspected:false,job:null,vehicle:'van',dismissed:false,climate:{seed:5476,phase:0,cloud:0,rain:0,surface:0,pool:false},auto:true},
+    shore:{enabled:false,shuttle:0,aboard:false,stopRequested:false,launch:0,onLaunch:false,swimming:false,waterTime:0,circuits:0,trials:0,outfits:[]},
+    imperia:visit(),
+  } as unknown as State
 }
 export const sights:Stop[]=[
   {name:'Borgo Marina',x:805,z:2597.4},{name:'Oneglia · Calata Cuneo',x:2640,z:1374},
@@ -87,13 +98,38 @@ export class Imperia{
     // Place long, multi-segment streets by the walking stops, with room to park.
     {name:'Via Fanny Roncati Carli',x:2753.5,z:675},{name:'Via Felice Cascione',x:359.9,z:2599.7}]
   private nodes:XY[]=[]
-  private edges:number[][]=[]
+  private edges:{to:number,factor:number}[][]=[]
   private ids=new Map<string,number>()
   private lastGoal=-1
   private next:number[]=[]
   sea:number[]
   beach:ReturnType<typeof shoreline>
   private fixtures=new Map<number,Array<XY&{r:number}>>()
+  buildGraph(){
+    this.nodes=[];this.edges=[];this.ids.clear();this.lastGoal=-1;this.next=[]
+    for(const r of this.data.roads){
+      const [kind,,,,q]=r
+      if(kind)continue
+      const info=roadFinish(r)
+      const rank=info.type==='primary'||info.type==='secondary'?1:info.type==='tertiary'?1.08:info.type==='residential'?1.22:1.45
+      const fwd=info.oneway==='-1'?6:rank
+      const rev=info.oneway==='yes'?6:rank
+      let previous=-1
+      for(let i=0;i<q.length;i+=2){
+        const x=q[i],z=q[i+1],key=x+','+z
+        let n=this.ids.get(key)
+        if(n===undefined){
+          n=this.nodes.push({x,z})-1;this.ids.set(key,n);this.edges.push([])
+        }
+        if(previous>=0){
+          // Reverse search tree traces from goal back to origin, so incoming costs flip.
+          this.edges[n].push({to:previous,factor:fwd})
+          this.edges[previous].push({to:n,factor:rev})
+        }
+        previous=n
+      }
+    }
+  }
   constructor(public data:District){
     // Trace the coastal arc between the southern and eastern extremes.
     const q=data.boundary
@@ -129,18 +165,8 @@ export class Imperia{
         const i=Math.floor(q.length/4)*2
         this.places.push({name,x:q[i],z:q[i+1]});names.add(name)
       }
-      if(kind)continue
-      let previous=-1
-      for(let i=0;i<q.length;i+=2){
-        const x=q[i],z=q[i+1],key=x+','+z
-        let n=this.ids.get(key)
-        if(n===undefined){
-          n=this.nodes.push({x,z})-1;this.ids.set(key,n);this.edges.push([])
-        }
-        if(previous>=0){this.edges[n].push(previous);this.edges[previous].push(n)}
-        previous=n
-      }
     }
+    this.buildGraph()
     this.beach=shoreline(this)
     const fixture=(x:number,z:number,r:number)=>{
       for(let i=Math.floor((x-r)/size);i<=Math.floor((x+r)/size);i++)
@@ -239,7 +265,7 @@ export class Imperia{
     if(walking&&!global&&inside(chiesaSquare,p.x,p.z))best.name='Piazza Chiesa Vecchia'
     return best
   }
-  // Junctions use shared OSM coordinates. Costs are actual segment lengths.
+  // Junctions use shared OSM coordinates. Costs combine segment length with road class and one-way penalties.
   // Cache a reverse shortest-path tree so moving does not rebuild the graph.
   route(p:XY,goal:XY){
     const nearest=(v:XY)=>{
@@ -254,14 +280,42 @@ export class Imperia{
     if(end!==this.lastGoal){
       this.lastGoal=end
       this.next=Array(this.nodes.length).fill(-1)
-      const queue=[end],cost=new Float64Array(this.nodes.length).fill(Infinity)
+      const cost=new Float64Array(this.nodes.length).fill(Infinity)
       cost[end]=0
-      for(let h=0;h<queue.length;h++){
-        const i=queue[h]
-        for(const j of this.edges[i]){
-          const c=cost[i]+distance(this.nodes[i],this.nodes[j])
-          if(c>=cost[j])continue
-          cost[j]=c;this.next[j]=i;queue.push(j)
+      const heap:[number,number][]=[[0,end]]
+      const push=(d:number,node:number)=>{
+        heap.push([d,node])
+        let k=heap.length-1
+        while(k>0){
+          const parent=(k-1)>>1
+          if(heap[parent][0]<=heap[k][0])break
+          ;[heap[parent],heap[k]]=[heap[k],heap[parent]]
+          k=parent
+        }
+      }
+      const pop=()=>{
+        const top=heap[0],last=heap.pop()!
+        if(heap.length){
+          heap[0]=last
+          let k=0
+          for(;;){
+            let best=k,l=k*2+1,r=l+1
+            if(l<heap.length&&heap[l][0]<heap[best][0])best=l
+            if(r<heap.length&&heap[r][0]<heap[best][0])best=r
+            if(best===k)break
+            ;[heap[k],heap[best]]=[heap[best],heap[k]]
+            k=best
+          }
+        }
+        return top
+      }
+      while(heap.length){
+        const [dist,i]=pop()
+        if(dist>cost[i])continue
+        for(const edge of this.edges[i]){
+          const c=dist+distance(this.nodes[i],this.nodes[edge.to])*edge.factor
+          if(c>=cost[edge.to])continue
+          cost[edge.to]=c;this.next[edge.to]=i;push(c,edge.to)
         }
       }
     }
@@ -279,6 +333,7 @@ export const trafficLights=(p:XY,tick:number)=>network?.nearby(p,tick)??[]
 export function installDistrict(data:District,layer:Parameters<typeof attachStreets>[1]){
   imperia=new Imperia(data)
   attachStreets(imperia,layer)
+  imperia.buildGraph()
   network=cityTraffic(imperia,9)
 }
 export function loadImperia(){
@@ -291,7 +346,7 @@ export function loadImperia(){
   })().catch(e=>{loading=undefined;throw e})
 }
 function resetMotion(v:Visit){
-  v.slip=0;v.altitude=v.vertical=v.jump=0;v.swimming=v.heldJump=false
+  v.slip=0;v.altitude=v.vertical=v.jump=0;v.swimming=v.heldJump=v.brakeLock=v.driveLock=false
   delete v.climb
   if(v.career){delete v.career.room;v.career.speeding=0}
 }
@@ -332,7 +387,8 @@ export function switchVehicle(v:Visit,f?:Vehicle){
 }
 export function visitAction(v:Visit){
   const f=selected(v),name=f?.name??'Lampo'
-  if(career(v).room)return 'Leave garage'
+  const room=career(v).room
+  if(room)return room.z<=0?'Service':'Leave garage'
   if(v.career?.album?.trial)return ''
   if(nearbyFrame(v)>=0)return 'Open film tin'
   if(f?.boat){
@@ -343,7 +399,9 @@ export function visitAction(v:Visit){
   const prompt=jobPrompt(v)
   if(prompt&&prompt!=='Bring a car'&&prompt!=='Stop here')return prompt
   if(v.swimming||v.jump||v.climb)return ''
-  return v.driving?Math.abs(v.car.speed)<.35?'Exit '+name:'':distance(v.foot,v.car)<3.4?(f?.bike?'Ride ':'Drive ')+name:''
+  if(v.driving)return Math.abs(v.car.speed)<.35?'Exit '+name:''
+  if(distance(v.foot,v.car)<3.4)return (f?.bike?'Ride ':'Drive ')+name
+  return !v.career?.job&&!v.career?.patrol&&depot(v)?'Enter garage':''
 }
 export const docks=[
   {x:835,z:2671,name:'Borgo Marina',stop:sights[0]},
@@ -369,9 +427,9 @@ function cruise(v:Visit,f:Vehicle,i:Input){
     if(!next||next===240)v.vertical=0
   }
   const target=plane&&(v.altitude??0)>0?(gas>0?f.speed:gas<0||i.hard?15:28):i.hard?0:gas<0?-5:gas*f.speed
-  p.speed=approach(p.speed,target,(i.hard?16:f.boat?5:12)/60)
-  v.steer=approach(v.steer,i.steer,.035)
-  p.heading+=v.steer*(f.boat?clamp(p.speed/5,-1,1):plane?.65:1.25)/60
+  p.speed=approach(p.speed,target,(i.hard?16:gas>0?f.accel:f.boat?5:12)/60)
+  v.steer=approach(v.steer,i.steer,.035*f.turn)
+  p.heading+=v.steer*(f.boat?clamp(p.speed/5,-1,1):plane?.65:1.25)*f.turn/60
   const x=p.x+Math.sin(p.heading)*p.speed/60,z=p.z-Math.cos(p.heading)*p.speed/60
   const edge=Math.max(Math.abs(x),Math.abs(z))>5050
   if(edge||f.air&&(v.altitude??0)<2&&(!inside(imperia.data.boundary,x,z)||imperia.blocked(x,z))||f.boat&&(!inside(imperia.sea,x,z)||inside(imperia.data.boundary,x,z))){
@@ -388,7 +446,10 @@ export function move(v:Visit,i:Input,press:boolean,wet=false){
   const room=career(v).room
   if(room){
     v.tick++
-    if(press){delete career(v).room;v.foot.speed=0;return 'Outside the garage'}
+    if(press){
+      if(room.z<=0)return 'Open Service'
+      delete career(v).room;v.foot.speed=0;return 'Outside the garage'
+    }
     const x=i.steer,z=i.brake-i.forward
     v.foot.speed=Math.hypot(x,z)*2.5
     if(x||z)v.foot.heading=Math.atan2(x,-z)
@@ -454,6 +515,10 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:boolean){
   if(press&&visitAction(v)){
     const msg=handoff(v)
     if(msg)return msg
+    if(!drive&&visitAction(v)==='Enter garage'){
+      career(v).room={x:0,z:2};v.foot.speed=0;v.foot.heading=0
+      return 'Walk up to the desk · Open Service'
+    }
     p.speed=0
     if(drive){
       for(const side of [-1.65,1.65]){
@@ -467,13 +532,23 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:boolean){
   }
   const gas=i.forward-i.brake
   if(drive){
-    v.braking=i.hard||gas*p.speed<0
-    const grip=wet?.74:1,top=(f?.speed??30)*(1-damage(v)*.005)
-    const brake=i.hard?21:gas*p.speed<0?15:gas?(f?.pedal?3:8):f?.pedal?1:3
-    p.speed=approach(p.speed,i.hard?0:gas<0?(f?.bike?-2:-7):gas*top,brake*grip/60)
-    const slide=f?.bike?0:i.steer*clamp((p.speed-6)/12,0,1)*(i.hard?.53:wet?.17:.055)
+    if(!i.brake)v.brakeLock=false
+    if(!i.forward)v.driveLock=false
+    if(p.speed>.05&&i.brake)v.brakeLock=true
+    if(p.speed<-.05&&i.forward)v.driveLock=true
+    const brakingToStop=!!(i.hard||(p.speed>0&&i.brake)||(p.speed<0&&i.forward))
+    const allowReverse=i.brake&&!i.hard&&!v.brakeLock&&p.speed<=.05
+    const allowForward=i.forward&&!i.hard&&!v.driveLock&&p.speed>=-.05
+    const want=allowReverse?-1:allowForward?1:0
+    v.braking=brakingToStop||(i.brake>0&&p.speed<=0&&!!v.brakeLock)
+    const grip=(wet?.74:1)*(f?.grip??1),top=(f?.speed??30)*(1-damage(v)*.005)
+    const accel=f?.accel??8,brakeRate=f?.brake??15,coast=f?.pedal?1:3
+    const rate=i.hard?21:brakingToStop?brakeRate:want?accel:coast
+    const targetSpeed=i.hard?0:want<0?(f?.bike?-2:-7):want>0?top:0
+    p.speed=approach(p.speed,targetSpeed,rate*grip/60)
+    const slide=f?.bike?0:i.steer*clamp((p.speed-6)/12,0,1)*(i.hard?.53:wet?.17:.055)/(f?.grip??1)
     v.slip=approach(v.slip??0,slide,(i.hard?.042:.014)*grip)
-    v.steer=approach(v.steer,i.steer*Math.min(.55,Math.atan(25/Math.max(1,p.speed**2))),.044)
+    v.steer=approach(v.steer,i.steer*Math.min(.55,Math.atan(25/Math.max(1,p.speed**2)))*(f?.turn??1),.044*(f?.turn??1))
     p.heading+=p.speed*Math.tan(v.steer)/155+v.slip*.023
   }else{
     const len=Math.hypot(gas,i.steer)
@@ -486,9 +561,21 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:boolean){
   const front=drive?Math.sign(ds)*(f?.bike?.9:1.75):0
   const water=!drive&&!inside(imperia.data.boundary,x,z)&&inside(imperia.sea,x,z)&&Math.max(Math.abs(x),Math.abs(z))<5050
   const blocked=(xx:number,zz:number)=>truck(xx,zz)||traffic(xx,zz)||imperia.blocked(xx,zz)||!water&&!inside(imperia.data.boundary,xx,zz)
-  if(blocked(x,z)||drive&&atPort&&serviceDistance({x,z},v.delivery!)<1.08||drive&&(f?.bike?[-.32,.32]:[-.78,.78]).some(k=>blocked(x+s*front+c*k,z-c*front+s*k))||
-     !drive&&distance({x,z},v.car)<1.17){
-    if(drive)return impact(v)
+  const carClear=(cx:number,cz:number)=>!blocked(cx,cz)&&(!atPort||serviceDistance({x:cx,z:cz},v.delivery!)>=1.08)&&
+    !(f?.bike?[-.32,.32]:[-.78,.78]).some(k=>blocked(cx+s*front+c*k,cz-c*front+s*k))
+  if(drive&&!carClear(x,z)){
+    const slideX=carClear(x,p.z)&&Math.abs(c)*Math.abs(p.speed)<7
+    const slideZ=carClear(p.x,z)&&Math.abs(s)*Math.abs(p.speed)<7
+    if(slideX||slideZ){
+      if(slideX){p.x=x;p.heading+=clamp(angle((p.speed*s>=0?Math.PI/2:-Math.PI/2)-p.heading),-.06,.06)}
+      else{p.z=z;p.heading+=clamp(angle((p.speed*c>=0?0:Math.PI)-p.heading),-.06,.06)}
+      p.speed*=.94
+      v.travel+=Math.abs(ds)*.5
+      return ''
+    }
+    return impact(v)
+  }
+  if(!drive&&(blocked(x,z)||distance({x,z},v.car)<1.17)){
     p.speed=0;return ''
   }
   v.swimming=water

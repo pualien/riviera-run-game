@@ -2,6 +2,7 @@ import * as T from 'three'
 import {batch,wheel} from './bikes'
 import {makeCar} from './motorpool'
 import {craft} from './aircraft'
+import {damage} from './imperiaCareer'
 import type {Vehicle} from './fleet'
 import type {Visit} from './imperia'
 
@@ -228,7 +229,7 @@ export function buildRide(f:Vehicle){
       p.box(f.color,1.66,.1,1.72,0,h,1,.045)
       for(const s of sides)p.box(f.color,.1,h-.9,.14,s*.76,(h+.9)/2,1.74,.04)
     }
-    animate=(v,dusk)=>car.update(v.travel,v.steer,v.car.speed<0,0,dusk,v.tick)
+    animate=(v,dusk)=>car.update(v.travel,v.steer,v.car.speed<0,damage(v)/100,dusk,v.tick)
   }
   if(!['mini','float','twin'].includes(f.id))p.add(body??root,.29)
   return {root,body,animate,dispose(){

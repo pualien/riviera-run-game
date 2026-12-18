@@ -1,7 +1,7 @@
 import {selected as fleetSelection} from './fleet'
 import {walks} from './landmarkStops'
 import {roadFinish} from './streetSurvey'
-import {docks,sights,imperia,person,type Visit,type XY,type Stop,type District,type Tile} from './imperia'
+import {docks,sights,imperia,person,size,tileKey,type Visit,type XY,type Stop,type District,type Tile} from './imperia'
 import {distance} from './motion'
 
 type Ctx=CanvasRenderingContext2D
@@ -125,10 +125,24 @@ export function traceVisit(v:Visit){
   return cached.path
 }
 type MapView=XY&{span:number}
+let hudKey=''
 export function renderMap(canvas:HTMLCanvasElement,v:Visit,view?:MapView,selected?:Stop){
+  const p=person(v)
+  if(!view){
+    const patrol=v.career?.patrol
+    const key=[
+      Math.round(p.x*4),Math.round(p.z*4),Math.round(p.heading*100),
+      v.driving?1:0,v.vehicle??'',
+      v.goal?Math.round(v.goal.x)+','+Math.round(v.goal.z):'',
+      patrol?Math.round(patrol.car.x)+','+Math.round(patrol.car.z):'',
+      v.car?Math.round(v.car.x)+','+Math.round(v.car.z):''
+    ].join('|')
+    if(key===hudKey&&canvas.width===360&&canvas.height===360)return
+    hudKey=key
+  }
   const n=view?800:360,g=canvas.getContext('2d')!
   if(canvas.width!==n||canvas.height!==n)canvas.width=canvas.height=n
-  const p=person(v),center=view??p,scale=n/(view?.span??(v.driving?270:156))
+  const center=view??p,scale=n/(view?.span??(v.driving?270:156))
   const x=(a:number)=>(a-center.x)*scale,z=(a:number)=>(a-center.z)*scale
   g.clearRect(0,0,n,n);g.save();g.translate(n/2,n/2)
   if(!view){g.beginPath();g.arc(0,0,176,0,2*Math.PI);g.lineWidth=7;g.strokeStyle='#f6edd6';g.stroke();g.clip()}
@@ -136,6 +150,24 @@ export function renderMap(canvas:HTMLCanvasElement,v:Visit,view?:MapView,selecte
   g.save();g.scale(scale,scale);g.translate(-center.x,-center.z)
   outline(g,imperia.sea);g.fillStyle='#1b5369';g.fill();g.restore()
   g.drawImage(background(),x(-5376),z(-5376),10752*scale,10752*scale)
+  if(!view){
+    // Draw crisp local road centerlines over the coarse 4 m/px atlas on the HUD minimap.
+    g.save();g.scale(scale,scale);g.translate(-center.x,-center.z);g.lineCap=g.lineJoin='round'
+    const tx=Math.floor(center.x/size),tz=Math.floor(center.z/size),seen=new Set<object>()
+    for(let i=tx-1;i<=tx+1;i++)for(let j=tz-1;j<=tz+1;j++){
+      for(const road of imperia.tiles.get(i*1000+j)?.roads??[]){
+        if(seen.has(road))continue
+        seen.add(road)
+        const [kind,w,,,q]=road
+        if(kind>1)continue
+        outline(g,q)
+        g.strokeStyle=kind===1?'#dfd0ba':'#f3ead2'
+        g.lineWidth=kind===1?Math.max(1.5,w):Math.max(3,w)
+        g.stroke()
+      }
+    }
+    g.restore()
+  }
   const path=traceVisit(v)
   g.lineJoin='round'
   if(path.length){

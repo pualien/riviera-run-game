@@ -1,6 +1,6 @@
 import {album,finishJob,type Album,type Chapter} from './sunday'
 import {selected,type Vehicle} from './fleet'
-import {imperia,person,sights,type Stop,type Visit,type XY} from './imperia'
+import {imperia,person,sights,trafficLights,type Stop,type Visit,type XY} from './imperia'
 import {distance} from './motion'
 
 export type Job={chapter?:Chapter,kind:'delivery'|'taxi',client:string,pickup:Stop,end:Stop,loaded:boolean,fee:number}
@@ -79,11 +79,14 @@ export function impact(v:Visit){
   return 'Impact · '+damage(v)+'% damage'
 }
 
-// Follow the player's actual tire track, including corners, at 19 m/s.
+// Follow the player's actual tire track, including corners, at 19 m/s, steering around walls.
 export function pursuit(v:Visit){
   const c=career(v),p=person(v),a=c.patrol
   if(!a){
-    c.speeding=v.driving&&p.speed>23?c.speeding+1:0
+    const light=v.driving&&p.speed>12&&trafficLights(p,v.tick).some(l=>l.red&&distance(l,p)<8)
+    const crash=v.driving&&v.impact===v.tick&&damage(v)>10
+    if(v.driving&&(p.speed>23||light||crash))c.speeding+=p.speed>23?1:90
+    else c.speeding=Math.max(0,c.speeding-1)
     if(c.speeding<180)return ''
     c.speeding=0
     c.patrol={trail:[],car:{x:p.x,z:p.z,heading:p.heading},away:0,close:-100}
@@ -95,8 +98,14 @@ export function pursuit(v:Visit){
   const q=a.trail[0]
   if(q&&a.close>=0&&distance(a.car,p)>5){
     const d=distance(q,a.car),step=Math.min(19/60,d)
-    a.car.heading=Math.atan2(q.x-a.car.x,a.car.z-q.z)
-    a.car.x+=Math.sin(a.car.heading)*step;a.car.z-=Math.cos(a.car.heading)*step
+    const base=Math.atan2(q.x-a.car.x,a.car.z-q.z)
+    let heading=base
+    for(const delta of [0,.45,-.45,.95,-.95]){
+      const h=base+delta,nx=a.car.x+Math.sin(h)*step,nz=a.car.z-Math.cos(h)*step
+      if(!imperia?.blocked(nx,nz)){heading=h;break}
+    }
+    a.car.heading=heading
+    a.car.x+=Math.sin(heading)*step;a.car.z-=Math.cos(heading)*step
     if(d<=step+.001)a.trail.shift()
   }
   const gap=distance(a.car,p)

@@ -1,4 +1,6 @@
-import {makeLampo} from './motorpool'
+import {selected} from './fleet'
+import {damage} from './imperiaCareer'
+import {makeCar,makeLampo} from './motorpool'
 import * as T from 'three'
 import {paint} from './surfaces'
 import type {loadPeople} from './models'
@@ -17,15 +19,18 @@ export function officina(models:Awaited<ReturnType<typeof loadPeople>>,footprint
   }
   const blue=0x165461,cream=0xeedfbf,red=0xb24128,steel=0x39464d
   // Keep the walkable service aisle clear. The west bay is outside the
-  // room's movement limits and shows the saved Lampo damage during repair.
-  const car=makeLampo()
-  scene.add(car.root)
-  car.root.position.set(-5.04,.17,.34)
-  car.root.rotation.y=Math.PI-.18
+  // room's movement limits and shows the active car and its saved damage during repair.
+  const lampo=makeLampo()
+  let bayCar:ReturnType<typeof makeCar>|undefined
+  let bayVehicle=''
   const shadow=new T.Mesh(new T.PlaneGeometry(3.2,5.4).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({map:footprint,transparent:true,depthWrite:false}))
   shadow.position.y=-.014
-  car.root.add(shadow)
+  const bayMount=new T.Group()
+  bayMount.position.set(-5.04,.17,.34)
+  bayMount.rotation.y=Math.PI-.18
+  bayMount.add(lampo.root,shadow)
+  scene.add(bayMount)
   box(-5.04,.075,.34,2.52,.15,4.87,steel)
   for(const x of [-6.25,-3.83])box(x,.16,.34,.062,.032,4.87,0xffbc47)
   box(-5.04,3.54,.34,1.94,.08,.56,cream)
@@ -67,13 +72,32 @@ export function officina(models:Awaited<ReturnType<typeof loadPeople>>,footprint
   lamp.position.set(1,3.65,0);scene.add(lamp)
   return {scene,camera,update(v:Visit,dt:number,aspect:number){
     const room=v.career!.room!
-    car.update(0,0,false,(v.career!.damage.lampo??0)/100,false,v.tick)
+    const f=selected(v)
+    const id=f?.category==='Cars'?f.id:'lampo'
+    if(id!==bayVehicle){
+      bayVehicle=id
+      if(bayCar){
+        bayCar.root.removeFromParent()
+        bayCar.root.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();o.material.dispose()}})
+        bayCar=undefined
+      }
+      if(id!=='lampo'&&f){
+        bayCar=makeCar(f.id==='trail'?'pickup':f.id==='rosso'?'coupe':'sedan',f.color)
+        if(f.id==='mini')bayCar.root.scale.set(.87,1,.71)
+        bayMount.add(bayCar.root)
+      }
+      lampo.root.visible=id==='lampo'
+    }
+    const wear=damage(v)/100
+    if(bayCar)bayCar.update(0,0,false,wear,false,v.tick)
+    else lampo.update(0,0,false,wear,false,v.tick)
     player.root.position.set(room.x,0,room.z);player.root.rotation.y=-v.foot.heading
     player.update(dt,v.foot.speed);emi.update(dt,0)
     camera.aspect=aspect;camera.fov=aspect<.9?68:52;camera.updateProjectionMatrix()
     camera.position.set(room.x*.8,2.55,room.z+4.2)
     camera.lookAt(room.x*(room.x<0?1.12:.65),1,room.z-1.6)
   },dispose(){
-    car.root.traverse(m=>{if(m instanceof T.Mesh){m.geometry.dispose();m.material.dispose()}})
+    lampo.root.traverse(m=>{if(m instanceof T.Mesh){m.geometry.dispose();m.material.dispose()}})
+    bayCar?.root.traverse(m=>{if(m instanceof T.Mesh){m.geometry.dispose();m.material.dispose()}})
     cube.dispose();mats.forEach(m=>m.dispose());sign.dispose();panel.geometry.dispose();panel.material.dispose()}}
 }

@@ -121,16 +121,6 @@ self.addEventListener('fetch', event => {
       try {
         const cache = await caches.open(name)
         const gaps = await missing(cache)
-        if (gaps.length && gaps.every(file => file.url.startsWith(base + 'assets/cove-'))) {
-          try {
-            await download(cache, gaps)
-            await notify('ready', 0)
-          } catch (error) {
-            for (const file of gaps) await cache.delete(file.url)
-            await failure(error)
-          }
-          return (await cache.match(path)) || new Response(recovery, {headers:{'Content-Type':'text/html'}})
-        }
         if (gaps.length) {
           await download(cache, gaps)
           await notify('ready', 0)
@@ -145,14 +135,6 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(name)
     const cached = await cache.match(path)
     if (cached) return cached
-    if(path.startsWith(base + 'assets/cove-')){
-      const file=pack.files.find(f=>f.url===path)
-      try{
-        const res=await fetch(request)
-        if(await matches(res.clone(),file)){await cache.put(path,res.clone());return res}
-      }catch{}
-      return new Response('Shoreline unavailable',{status:503})
-    }
     await notify('error', pack.bytes, 'incomplete')
     return fetch(request)
   })())

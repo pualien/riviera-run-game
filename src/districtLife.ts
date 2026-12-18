@@ -114,7 +114,7 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
     if(nearDante(p))v.traffic?.forEach(({travel,speed},i)=>drive(i,travel,speed,trafficPose(travel),-.143))
     for(const c of v.motorists??[])drive(4+c.slot,c.travel,c.speed,c,0)
     for(const walker of walkers)if(walker)walker.root.visible=false
-    for(const path of paths){
+    paths.forEach((path,pathIndex)=>{
       for(let i=0;i<(low?3:5);i++){
         const a=path(v.tick/60,i)
         const dist=Math.hypot(p.x-a.x,p.z-a.z)
@@ -128,10 +128,11 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
           a.x+=nx*avoid;a.z+=nz*avoid
         }
         if(imperia.blocked(a.x,a.z)||Math.hypot(v.car.x-a.x,v.car.z-a.z)<2.35)continue
-        if(!walkers[i]){
-          const m=models.person(locals[i]);walkers[i]=m;scene.add(m.root)
+        const slot=pathIndex*5+i
+        if(!walkers[slot]){
+          const m=models.person(locals[(pathIndex*2+i)%locals.length]);walkers[slot]=m;scene.add(m.root)
         }
-        const m=walkers[i]
+        const m=walkers[slot]
         m.root.visible=true
         m.root.position.set(a.x,imperia.height(a.x,a.z)+.035,a.z)
         m.root.rotation.y=-a.heading
@@ -139,7 +140,7 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
         m.detail(dist)
         m.update(dt,startled?0:a.pace,startled?'signal':'idle',.48,(x,z)=>imperia.height(x,z)+.025)
       }
-    }
+    })
   }
   return {update,firstLamp}
 }

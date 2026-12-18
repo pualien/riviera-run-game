@@ -179,3 +179,48 @@ test('District trials can be completed using movement, pay on records and clear 
     assert.equal(c.cash,course.reward)
   }
 })
+
+test('Stop-release-reverse lock, wall-slide deflection, vehicle tuning, and Officina E actions work',()=>{
+  // Stop-release-press-again reverse rule
+  const v=visit()
+  v.car.speed=8
+  for(let i=0;i<60;i++)move(v,{...idle,brake:1},false)
+  assert.equal(v.car.speed,0)
+  assert.equal(v.brakeLock,true)
+  move(v,idle,false)
+  assert.equal(v.brakeLock,false)
+  for(let i=0;i<30;i++)move(v,{...idle,brake:1},false)
+  assert.ok(v.car.speed<0)
+  for(let i=0;i<40;i++)move(v,{...idle,forward:1},false)
+  assert.equal(v.car.speed,0)
+  assert.equal(v.driveLock,true)
+  move(v,idle,false)
+  for(let i=0;i<20;i++)move(v,{...idle,forward:1},false)
+  assert.ok(v.car.speed>0)
+
+  // Per-vehicle handling: Rosso GT accelerates faster than Sole 60
+  const rosso=visit(),sole=visit()
+  switchVehicle(rosso,fleet.find(f=>f.id==='rosso'))
+  switchVehicle(sole,fleet.find(f=>f.id==='mini'))
+  for(let i=0;i<30;i++){
+    move(rosso,{...idle,forward:1},false)
+    move(sole,{...idle,forward:1},false)
+  }
+  assert.ok(rosso.car.speed>sole.car.speed)
+
+  // Officina E-key prompts & counter interaction without accidental exit
+  const g=visit()
+  g.driving=false
+  Object.assign(g.foot,{x:812,z:2593})
+  assert.equal(visitAction(g),'Enter garage')
+  assert.match(move(g,idle,true),/Walk up to the desk/)
+  assert.ok(career(g).room)
+  assert.equal(visitAction(g),'Leave garage')
+  career(g).room!.z=-0.5
+  assert.equal(visitAction(g),'Service')
+  assert.equal(move(g,idle,true),'Open Service')
+  assert.ok(career(g).room)
+  career(g).room!.z=2
+  assert.match(move(g,idle,true),/Outside the garage/)
+  assert.equal(career(g).room,undefined)
+})

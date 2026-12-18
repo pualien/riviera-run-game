@@ -11,13 +11,13 @@ type Host = {
   map():void
   pause():void
   recover():void
-  skip():void
-  canSkip:boolean
+  radio():void
+  horn():void
 }
 
 const codes = new Set([
   'KeyQ','KeyZ','KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
-  'ShiftLeft','ShiftRight','Space','KeyE','KeyJ','KeyL','KeyC','KeyR','KeyH','KeyM','Enter',
+  'ShiftLeft','ShiftRight','Space','KeyE','KeyI','KeyJ','KeyK','KeyL','KeyC','KeyR','KeyH','KeyM','KeyB','KeyG',
 ])
 const clamp = (v:number) => Math.min(1, Math.max(-1, v))
 
@@ -55,9 +55,10 @@ export class Controls {
       if (event.code === 'KeyE') this.press = true
       if (event.code === 'KeyH') this.ui.guide()
       if (event.code === 'KeyM') this.ui.map()
+      if (event.code === 'KeyB') this.ui.radio()
+      if (event.code === 'KeyG') this.ui.horn()
       if (event.code === 'KeyC') this.center = true
       if (event.code === 'KeyR') this.heldSince = performance.now()
-      if (event.code === 'Enter' && this.ui.canSkip) this.ui.skip()
     })
     window.addEventListener('keyup', event => {
       this.keys.delete(event.code)
@@ -153,10 +154,11 @@ export class Controls {
   recenter() { this.center = true }
   look(dt:number) {
     const { sensitivity, invert } = this.ui.settings
-    const keys = +this.keys.has('KeyL') - +this.keys.has('KeyJ')
+    const keysX = +this.keys.has('KeyL') - +this.keys.has('KeyJ')
+    const keysY = +this.keys.has('KeyI') - +this.keys.has('KeyK')
     const result = {
-      x:(this.dx * .005 + keys * 2.4 * dt) * sensitivity,
-      y:this.dy * .004 * sensitivity * (invert ? -1 : 1),
+      x:(this.dx * .005 + keysX * 2.4 * dt) * sensitivity,
+      y:(this.dy * .004 + keysY * 1.4 * dt) * sensitivity * (invert ? -1 : 1),
       center:this.center,
     }
     this.center = false

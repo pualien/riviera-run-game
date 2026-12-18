@@ -9,7 +9,6 @@ import {mapBody,mapEvents,renderMap,traceVisit} from './imperiaMap'
 import {stations} from './radio'
 import {distance} from './motion'
 import type { State } from './types'
-import {passengerGoal} from './rides'
 import { Controls } from './input'
 import { Offline } from './offline'
 import { icon } from './symbols'
@@ -21,7 +20,7 @@ const defaults = {
   sensitivity:1, invert:false, guide:false, left:false, wet:false, showers:false, dusk:false, cycle:false, weather:true, ultra:false, diagnostics:false,
 }
 export type Settings = typeof defaults
-type Actions = Record<'start'|'pause'|'resume'|'save'|'retry'|'discard'|'recover', () => void>
+type Actions = Record<'start'|'pause'|'resume'|'save'|'retry'|'discard'|'recover'|'horn', () => void>
   & {settings:(s:Settings)=>void,performanceSummary:()=>string,slot:number}
 type Screen = 'loading'|'launch'|'play'|'pause'|'settings'|'offline'|'controls'|'discard'|'activity'
 const get = (id:string) => document.getElementById(id)!
@@ -54,7 +53,6 @@ const hud = `
     </div>
     <div id="motion"><button id="jump">Jump</button><button id="rise">Climb</button><button id="lower">Descend</button></div>
     <button id="action" data-action="interact"><kbd>E</kbd><span id="offer"></span></button>
-    <button id="skip" hidden data-action="skip"><kbd>Enter</kbd>Skip</button>
     <aside id="messages">
       <div id="unsaved" role="alert"></div>
       <div id="dialogue" role="status"></div>
@@ -84,7 +82,6 @@ export class UI {
   settings = load()
   input:Controls
   playing = false
-  canSkip = false
   private panel:Screen = 'loading'
   private previous:Screen = 'pause'
   private backFocus = ''
@@ -255,8 +252,8 @@ export class UI {
           <dl>${[
             ['Move · steer','WASD / arrows or pad'],['Run','Shift or pad edge'],
             ['Accelerate','W / ↑ or Drive'],['Brake','S / ↓ or Brake'],['Firm brake','Space'],['Jump · climb','Space or Jump'],['Jobs & garage','F or Jobs'],['Altitude','Q / Z or Climb / Descend'],
-            ['Interact','E or action button'],['Look','Drag or J / L'],['Recenter','C or crosshair'],
-            ['Recover','Hold R for 1 s or Pause'],['Local map','M'],['Guidance','H'],['Pause · back','Escape'],
+            ['Interact','E or action button'],['Look','Drag or I / J / K / L'],['Recenter','C or crosshair'],
+            ['Radio','B or Pause → Radio'],['Horn','G'],['Recover','Hold R for 1 s or Pause'],['Local map','M'],['Guidance','H'],['Pause · back','Escape'],
           ].map(([label,key])=>`<dt>${label}</dt><dd>${key}</dd>`).join('')}</dl>
           `
         break
@@ -485,7 +482,6 @@ export class UI {
         this.activate('resume')
         break
       case 'close': this.escape(); break
-      case 'skip': this.skip(); break
       case 'confirm':
         if(this.panel==='discard')this.actions.discard()
         break
@@ -514,12 +510,19 @@ export class UI {
     this.actions.recover()
   }
   map(){if(this.playing)this.activate('im-map')}
+  radio(){
+    if(!this.playing)return
+    this.settings.station=(this.settings.station+1)%stations.length
+    this.apply()
+    this.post('Radio · '+stations[this.settings.station])
+  }
+  horn(){if(this.playing)this.actions.horn()}
+  openService(){if(this.playing)this.openImperia('counter')}
   guide() {
     this.settings.guide = !this.settings.guide
     this.apply()
     this.post(this.settings.guide?'Route guidance on':'Route guidance off')
   }
-  skip(){}
   post(value:string, seconds=2) {
     this.toast = { value, end:this.state.imperia!.tick+seconds*60 }
   }

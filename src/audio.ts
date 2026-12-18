@@ -45,6 +45,10 @@ export class Sound {
   private sampled={x:Infinity,z:Infinity}
   private coast={x:0,z:0,d:Infinity}
   private motor!:OscillatorNode
+  private siren!:OscillatorNode
+  private sirenGain!:GainNode
+  private sirenPan!:StereoPannerNode
+  private nextSirenCaption=0
   private seconds=0
   private stride=0
   private lastTick=0
@@ -84,6 +88,10 @@ export class Sound {
       this.engine=channel();this.road=channel();this.wind=channel()
       this.motor=ctx.createOscillator()
       this.motor.type='triangle';this.motor.connect(this.engine);this.motor.start()
+      this.siren=ctx.createOscillator();this.sirenGain=ctx.createGain();this.sirenPan=ctx.createStereoPanner()
+      this.siren.type='triangle';this.sirenGain.gain.value=0
+      this.siren.connect(this.sirenGain).connect(this.sirenPan).connect(this.master)
+      this.siren.start()
       window.speechSynthesis?.getVoices()
       for(let i=0;i<2;i++){
         const osc=ctx.createOscillator(),gain=ctx.createGain(),pan=ctx.createStereoPanner()
@@ -134,6 +142,10 @@ export class Sound {
     if(name==='impact'){this.grit(.66,1840,.25);tone(51,.47,.42);tone(119,.2,.16,.07);this.grit(.26,560,.55)}
     if(name==='passenger')tone(140,.21,.18)
     if(name==='curb'||name==='entered'||name==='exited')tone(65,.32,.3)
+    if(name==='horn'){tone(415,.22,.11);tone(523,.22,.09);tone(415,.16,.1,.26);tone(523,.16,.08,.26)}
+  }
+  say(line:string,voiceLevel=0){
+    if(voiceLevel&&line)this.speak(line,voiceLevel)
   }
   update(s:State,volume:number,yaw:number,voices:boolean,caption:Caption,station=0,music=.5,showers=false){
     const c=this.ctx,t=c?.currentTime??0
@@ -183,21 +195,55 @@ export class Sound {
     if(!c)return
     const listening=driving||!visit&&s.shore.ride
     this.radio.tune(c,this.master,station,listening?music*((t<this.duck||this.talking) ? .12 : .42):0)
-    this.motor.frequency.setTargetAtTime(43+(v*7)%58+Math.min(v,11)*3,t,.08)
-    this.engine.gain.setTargetAtTime(driving&&!(visit&&selected(visit)?.pedal)?.071+Math.min(v,40)*.003:0,t,.08)
+    const ride=visit?selected(visit):undefined
+    const motorType:OscillatorType=ride?.category==='Motorbikes'?'sawtooth':ride?.category==='Planes'||ride?.category==='Helicopters'?'sine':'triangle'
+    if(this.motor.type!==motorType)this.motor.type=motorType
+    let motorHz=43+(v*7)%58+Math.min(v,11)*3
+    let motorLevel=driving?.071+Math.min(v,40)*.003:0
+    if(ride?.pedal){
+      motorLevel=0
+    }else if(ride?.boat){
+      motorHz=34+Math.min(v,30)*2.1
+      motorLevel=driving?.085+Math.min(v,30)*.0035:0
+    }else if(ride?.category==='Planes'){
+      motorHz=76+Math.min(v,95)*1.35
+      motorLevel=driving?.075+Math.min(v,95)*.0015:0
+    }else if(ride?.category==='Helicopters'){
+      const chop=.6+.4*Math.sin(t*56)
+      motorHz=31+Math.min(v,60)*.9
+      motorLevel=driving?(.09+Math.min(v,60)*.0015)*chop:0
+    }else if(ride?.category==='Motorbikes'){
+      motorHz=58+(v*9)%64+Math.min(v,16)*2.4
+      motorLevel=driving?.045+Math.min(v,44)*.002:0
+    }
+    this.motor.frequency.setTargetAtTime(motorHz,t,.08)
+    this.engine.gain.setTargetAtTime(motorLevel,t,.08)
+    const patrol=visit?.career?.patrol
+    if(patrol&&patrol.close>=0){
+      const sp=spatial(p,yaw,patrol.car,sheltered(p.x,p.z))
+      this.siren.frequency.setTargetAtTime(Math.floor(t*1.6)%2?840:630,t,.03)
+      this.sirenGain.gain.setTargetAtTime(sp.volume*.085,t,.06)
+      this.sirenPan.pan.setTargetAtTime(sp.pan,t,.06)
+      if(visit.tick>=this.nextSirenCaption&&sp.d<60){
+        this.nextSirenCaption=visit.tick+360
+        caption('[Police siren]')
+      }
+    }else{
+      this.sirenGain.gain.setTargetAtTime(0,t,.06)
+    }
     if(visit&&imperia&&Math.hypot(p.x-this.sampled.x,p.z-this.sampled.z)>2){
       this.sampled={x:p.x,z:p.z}
       this.coast=nearestCoast(imperia.sea,p)
     }
     const shore=spatial(p,yaw,this.coast)
-    const wash=visit?Math.max(0,1-this.coast.d/90)**2:0
+    const wash=visit?Math.max(0,1-this.coast.d/90)**2*(ride?.boat?1.35:1):0
     const swell=.64+.24*Math.cos(t*1.41)+.12*Math.sin(t*2.35)
     this.wash.gain.setTargetAtTime(wash*swell*(driving?.12:.23),t,.26)
     this.washPan.pan.setTargetAtTime(shore.pan*.78,t,.22)
     const rainfall=visit?showers?showerStrength(visit.tick/60)*(sheltered(p.x,p.z)?.22:1):0:rain(s)
     this.road.gain.setTargetAtTime(v*.011+rainfall*(inside?.032:.173),t,.075)
     const market=visit?false:nearest(p.x,p.z).road==='market'
-    this.wind.gain.setTargetAtTime((market?.036:.13+.033*Math.sin(t*1.35))*(t<this.duck?.63:1),t,.18)
+    this.wind.gain.setTargetAtTime((market?.036:(ride?.air?.18:.13)+.033*Math.sin(t*1.35))*(t<this.duck?.63:1),t,.18)
     const dt=Math.max(0,Math.min(.1,((visit?.tick??s.worldTick)-this.lastTick)/60))
     this.lastTick=visit?.tick??s.worldTick
     if(!driving&&p.speed>.1){
@@ -243,7 +289,7 @@ export class Sound {
   clear(){
     this.quiet()
     for(const o of this.tones)o.stop()
-    this.duck=this.stride=this.nextCall=this.nextScooter=0
+    this.duck=this.stride=this.nextCall=this.nextScooter=this.nextSirenCaption=0
   }
   dispose(){this.quiet();void this.ctx?.close()}
 }

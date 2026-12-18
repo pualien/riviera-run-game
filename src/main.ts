@@ -1,7 +1,7 @@
+import {selected} from './fleet'
 import {cancelTrial} from './sunday'
 import {conditions,jobStop} from './imperiaCareer'
-import {loadImperia,visit,move,visitAction,person,travel,imperia} from './imperia'
-import {freshState} from './sim'
+import {loadImperia,visit,freshImperiaState,move,visitAction,person,travel,imperia} from './imperia'
 import {makeView} from './view'
 import {Journal} from './save'
 import {UI} from './ui'
@@ -39,7 +39,7 @@ async function boot(){
   stage('Preparing vehicles and streets…',3)
   const view=await makeView(canvas)
   stage('Opening the marina…',4)
-  const state=restored??freshState()
+  const state=restored??freshImperiaState()
   const v=state.imperia??=visit()
   v.active=true
   let last=0,acc=0,pressed=false,failed=false,writes=0
@@ -75,6 +75,7 @@ async function boot(){
     pause(){stats.hidden=true;audio.pause();acc=last=0;save();refresh()},
     resume,save:()=>save(),retry:()=>save(true),discard:()=>location.reload(),
     recover(){if(v.career?.album?.trial)cancelTrial(v);travel(v,person(v));if(v.career?.job)v.goal=jobStop(v.career.job);ui.input.recenter();ui.post('Back on the road');save()},
+    horn(){if(v.driving&&!selected(v)?.pedal){audio.cue('horn');ui.caption('[Horn]',1.5,0)}},
     settings(settings){
       if(!settings.diagnostics)sample=undefined
       if(view.ultraAvailable&&view.ultra!==settings.ultra){
@@ -95,7 +96,12 @@ async function boot(){
     const climate=ui.settings.cycle?conditions(v.tick):ui.settings
     const msg=move(v,input,input.interact&&!pressed,climate.wet||climate.showers)
     pressed=input.interact
-    if(msg)ui.post(msg,4)
+    if(msg==='Open Service'){ui.openService();return}
+    if(msg){
+      ui.post(msg,4)
+      if(ui.settings.voices&&!ui.settings.muted&&/^(Police|Job complete|Teo ·|Emi ·|Lina ·|Premiere ·)/.test(msg))
+        audio.say(msg.replace(/·/g,','),ui.settings.volume)
+    }
     if(driving!==v.driving)audio.cue(v.driving?'entered':'exited',ui.settings.voices&&!ui.settings.muted?ui.settings.volume:0)
     if(msg||driving!==v.driving||v.tick%900===0)save()
   }
