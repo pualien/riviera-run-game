@@ -5,7 +5,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Vector3,SkinnedMesh} from 'three'
 import {crowdDetail,person} from '../src/models'
 import {conversation,locals,reach,promenadeStyle} from '../src/residents'
-import {fixtures,promenade,sortingBench,lap} from '../src/calata'
+import {tableService,fixtures,promenade,sortingBench,lap} from '../src/calata'
 import {trayPose} from '../src/quayCrew'
 
 const file=readFileSync('public/models/courier.glb')
@@ -104,4 +104,25 @@ test('Distant residents share topology and keep their own pose and wardrobe',asy
   assert.equal(mesh.geometry,near)
   assert.equal(mesh.skeleton,skin)
   assert.equal(other.geometry,far)
+})
+
+test('Serving hands follow the tray and crockery touches down once per cycle',async()=>{
+  const {root,update}=person(await rig,new Map(),'crew')
+  const left=reach(root,-1),right=reach(root,1)
+  let contacts=0,previous=0
+  for(let n=0;n<390;n++){
+    const {serve,y,z}=tableService(n/30,0)
+    if(serve>=.98&&previous<.98)contacts++
+    previous=serve
+    update(1/30,0)
+    root.getObjectByName('Spine')!.rotation.x=-.14-.35*serve
+    left(-.21,y,z);right(.21,y,z)
+    for(const side of [-1,1]){
+      const wrist=root.getObjectByName(side===1?'HandR':'HandL')!
+      const grip=wrist.localToWorld(new Vector3(.012*side,-.066,-.012))
+      const error=grip.distanceTo(new Vector3(side*.21,y,z))
+      assert.ok(error<.02,'tray error '+error)
+    }
+  }
+  assert.equal(contacts,1)
 })

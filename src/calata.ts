@@ -24,8 +24,33 @@ export const cafes=blocks.flatMap(([x,z,u,v],i)=>{
   if(i%3===0||u-x<8)return []
   return [.26,.74].map(t=>({block:i,x:x+(u-x)*t,z:z+(v-z)*t+4.1}))
 })
+// Keep the narrow eastern pavement and the garage entrance clear.
+const bays:[number,'sedan'|'coupe'|'scooter',number][]=[
+  [2513,'sedan',0x234057],[2559,'coupe',0xe8ddbf],
+  [2596,'scooter',0xf3cb67],[2597.35,'scooter',0x426588],
+  [2610,'sedan',0x782d32],[2615,'scooter',0x82cbb5],[2616.35,'scooter',0xd34236],
+  [2674,'coupe',0x38645b]
+]
+export const bayDepth=19.56
+export const parking=bays.map(([x,kind,color])=>{
+  const bike=kind==='scooter',heading=bike?.34:-Math.PI/2-Math.atan(.069)
+  return {x,z:lip(x)-bayDepth,kind,color,heading,s:Math.sin(heading),c:Math.cos(heading),
+    halfWidth:bike?.39:.93,halfLength:bike?1.01:2.16}
+})
+// Serve one occupied table per restaurant with space on the seaward side.
+export const serviceTables=cafes.filter((a,i)=>diningBlocks.has(a.block)&&i%3!==0&&lip(a.x)-a.z>21)
+  .filter((a,i,list)=>!i||a.block!==list[i-1].block)
+export function tableService(seconds:number,index:number){
+  const phase=(seconds+index*4.3)%13
+  const serve=.5+.5*Math.cos(Math.min(Math.abs(phase-5),1.8)*Math.PI/1.8)
+  return {serve,look:Math.sin(phase*Math.PI*2/13),y:1.115-.23*serve,z:-.39-.09*serve}
+}
 export function fixtures(x:number,z:number){
   if(x<2462||x>2772||z<1360||z>1405)return false
+  for(const a of parking){
+    const dx=x-a.x,dz=z-a.z
+    if(Math.abs(dx*a.s-dz*a.c)<a.halfLength&&Math.abs(dx*a.c+dz*a.s)<a.halfWidth)return true
+  }
   if(Math.abs(x-sortingBench.x)<1.07&&z>sortingBench.z-.29&&z<sortingBench.z+.88)return true
   if(cafes.some(a=>Math.abs(a.x-x)<1.55&&Math.abs(a.z-z)<.88))return true
   if(blocks.some(([a,b,c,d])=>x>=a&&x<=c&&z>=Math.min(b,d)-.5&&z<b+(d-b)*(x-a)/(c-a)+1.16))return true

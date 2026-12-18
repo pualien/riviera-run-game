@@ -1,6 +1,8 @@
 import type {Level} from './boatMotion'
 import {apronHeight} from './surfaceWeather'
-import {quayCrew} from './quayCrew'
+import {buildRide} from './fleetView'
+import {fleet} from './fleet'
+import {quayCrew,waiter} from './quayCrew'
 import {conversation,locals,promenadeStyle} from './residents'
 import {houses,frontage,fittings} from './quayHouses'
 import {furnish,portGlass} from './quayShops'
@@ -9,7 +11,7 @@ import {vehicleImages} from './vehicleImages'
 import {roadLighting,type Lighting} from './rivieraLight'
 import {fishingBerths} from './marina'
 import * as T from 'three'
-import {shopRoutes,shopper,blocks,cafes,diningBlocks,sortingBench,lip,local,promenade,servicePose} from './calata'
+import {bayDepth,parking,serviceTables,shopRoutes,shopper,blocks,cafes,diningBlocks,sortingBench,lip,local,promenade,servicePose} from './calata'
 import {imperia,person,type Visit} from './imperia'
 import {photograph} from './imperiaPhotos'
 import type {loadPeople} from './models'
@@ -306,6 +308,18 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
   driver.root.position.set(-.37,.29,0);driver.root.scale.setScalar(.85)
   pickup.root.add(driver.root)
   const crew=quayCrew(root,models,shade)
+  const servers=serviceTables.map((_,i)=>waiter(root,models,shade,i))
+  const scooter=fleet.find(f=>f.id==='scooter')!
+  const parked=parking.map(a=>{
+    const bike=a.kind==='scooter'
+    const vehicle=a.kind==='scooter'?buildRide({...scooter,color:a.color}).root:makeCar(a.kind,a.color).root
+    vehicle.position.set(a.x,1.227,a.z)
+    vehicle.rotation.y=-a.heading
+    const contact=new T.Mesh(new T.PlaneGeometry(bike?1.35:3.2,bike?2.45:5.4).rotateX(-Math.PI/2),shade)
+    vehicle.add(contact)
+    root.add(vehicle)
+    return vehicle
+  })
   const walkers=new Map<number,ReturnType<Models['person']>>()
   const guests:(ReturnType<Models['person']>&{pose:ReturnType<typeof conversation>})[]=[]
   const occupied=cafes.filter((_,i)=>i%3!==0)
@@ -325,6 +339,14 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
     const p=person(v)
     root.visible=p.x>2160&&p.x<3080&&p.z>1050&&p.z<1710
     if(!root.visible)return
+    for(const vehicle of parked){
+      const {x,z}=vehicle.position
+      vehicle.visible=Math.hypot(p.x-x,p.z-z)<(low?58:108)
+    }
+    servers.forEach((update,i)=>{
+      const {x,z}=serviceTables[i]
+      update(dt,v.tick/60,Math.hypot(p.x-x,p.z-z),reduced)
+    })
     bob(v.tick/60)
     details(p.x,low)
     const s=v.delivery??122,a=servicePose(s)
@@ -397,6 +419,11 @@ function pavement(parent:T.Group,tex:Textures,lights:Lighting){
   // Put vertices at both gutters and the crown instead of tessellating flat paving.
   const rows=[30.87,18.41,18.07,17.73,12.4,7.07,6.73,6.39,1.07]
   const segments=154
+  // The straight parking strips use the same metre coordinates as the colliders.
+  const bays=parking.map(a=>{
+    const half=a.kind==='scooter'?.675:2.68
+    return `bay=min(bay,abs(street.x-${(a.x-2465).toFixed(3)})-${half});`
+  }).join('\n')
   const g=new T.PlaneGeometry(308,29.8,segments,rows.length-1).rotateX(-Math.PI/2)
   const pos=g.attributes.position
   for(let i=0;i<pos.count;i++){
@@ -445,7 +472,14 @@ function pavement(parent:T.Group,tex:Textures,lights:Lighting){
         road=mix(road,vec3(.88,.61,.18),lines*paintWear*clamp(tar*3.4,.31,.89));
         road=mix(road,vec3(.85,.79,.64),dash*.76*paintWear);
         float edge=smoothstep(5.96,6.+aa,lane);
+        float bay=1000.;
+        ${bays}
+        float bayBorder=max(bay,abs(d-${bayDepth})-1.14);
+        float filterBay=clamp(fwidth(bayBorder),.005,.24);
+        float marking=1.-smoothstep(.032,.032+filterBay,abs(bayBorder+.065));
+        vec3 stand=mix(road,vec3(.84,.80,.67),marking*paintWear*.77);
         diffuseColor.rgb=mix(road,pavement,edge);
+        diffuseColor.rgb=mix(stand,diffuseColor.rgb,smoothstep(-filterBay,filterBay,bayBorder));
         diffuseColor.rgb*=1.-.35*smoothstep(20.,23.,d);
         diffuseColor.rgb*=1.-.45*exp(-abs(lane-6.)*6.);
         diffuseColor.rgb*=1.-.21*exp(-abs(lane-5.62)*35.);`)

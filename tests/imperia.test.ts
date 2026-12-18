@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto"
-import {advanceService,shopRoutes,shopper,blocks,cafes,lap,promenade,serviceDistance,servicePose} from '../src/calata'
+import {parking,serviceTables,lip,advanceService,shopRoutes,shopper,blocks,cafes,lap,promenade,serviceDistance,servicePose} from '../src/calata'
 import {walks,passage,portWalk} from '../src/landmarkStops'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -53,6 +53,22 @@ test('Calata Cuneo preserves a full loop and clear pedestrian paths',()=>{
   for(let i=0;i<14;i++)for(let t=0;t<600;t+=2){
     const {x,z}=promenade(i,t)
     assert.ok(inside(city.data.boundary,x,z)&&!city.blocked(x,z))
+  }
+})
+
+test('Parked vehicles have solid footprints off the road and leave the terrace aisle clear',()=>{
+  for(const a of parking){
+    assert.ok(city.blocked(a.x,a.z))
+    for(const side of [-1,1])for(const end of [-1,1]){
+      const x=a.x+side*a.c*a.halfWidth+end*a.s*a.halfLength
+      const z=a.z+side*a.s*a.halfWidth-end*a.c*a.halfLength
+      assert.ok(lip(x)-z>18.4)
+    }
+    for(let dx=-2.6;dx<2.6;dx+=.1){
+      const x=a.x+dx,z=lip(x)-21.12
+      assert.ok(!city.blocked(x,z))
+      for(const table of serviceTables)assert.ok(Math.hypot(table.x-x,table.z+1.04-z)>.55)
+    }
   }
 })
 

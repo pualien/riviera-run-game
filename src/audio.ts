@@ -1,3 +1,4 @@
+import {serviceTables,servicePose,local,tableService} from './calata'
 import {sheltered,showerStrength} from './coastalRain'
 import {selected} from './fleet'
 import {nearDante,trafficPose} from './piazzaTraffic'
@@ -165,6 +166,17 @@ export class Sound {
     const passing=visit?.motorists??[]
     const traffic=passing.map(a=>({x:a.x,z:a.z,heading:a.heading,speed:a.speed}))
     if(visit&&nearDante(p))for(const car of visit.traffic??[])traffic.push({...trafficPose(car.travel),speed:car.speed})
+    if(visit&&local(p)){
+      traffic.push({...servicePose(visit.delivery??122),speed:visit.deliverySpeed??0})
+      if(c&&volume&&visit.tick>this.lastTick&&visit.tick-this.lastTick<60){
+        serviceTables.forEach((table,i)=>{
+          const pos=spatial(p,yaw,table)
+          if(pos.d>17)return
+          const now=tableService(visit.tick/60,i),prev=tableService(this.lastTick/60,i)
+          if(now.serve>=.98&&prev.serve<.98)this.crockery(c,pos.pan,pos.volume*(driving?.34:1))
+        })
+      }
+    }
     const voicesNear=traffic.map(a=>({...a,...spatial(p,yaw,a,sheltered(p.x,p.z))})).sort((a,b)=>a.d-b.d)
     // Captions also work in browsers without Web Audio.
     for(let i=0;i<2;i++){
@@ -270,6 +282,28 @@ export class Sound {
       bell.start(t);bell.stop(t+.54)
       this.tones.add(bell)
       bell.onended=()=>{this.tones.delete(bell);bell.disconnect();gain.disconnect()}
+    }
+  }
+  private crockery(c:AudioContext,side:number,volume:number){
+    const pan=c.createStereoPanner()
+    pan.pan.value=side
+    pan.connect(this.master)
+    const t=c.currentTime
+    let active=0
+    for(const [hz,level,delay] of [[1750,.024,0],[3140,.009,0],[2110,.015,.083]]){
+      const tone=c.createOscillator(),gain=c.createGain()
+      tone.frequency.value=hz
+      tone.connect(gain).connect(pan)
+      gain.gain.setValueAtTime(.0001,t+delay)
+      gain.gain.linearRampToValueAtTime(volume*level,t+delay+.003)
+      gain.gain.exponentialRampToValueAtTime(.0001,t+delay+.19)
+      this.tones.add(tone)
+      active++
+      tone.onended=()=>{
+        this.tones.delete(tone);tone.disconnect();gain.disconnect()
+        if(!--active)pan.disconnect()
+      }
+      tone.start(t+delay);tone.stop(t+delay+.2)
     }
   }
   private grit(volume:number,hz:number,span:number,side=0){

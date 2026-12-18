@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {batch} from './bikes'
-import {sortingBench} from './calata'
+import {sortingBench,serviceTables,tableService} from './calata'
 import type {loadPeople} from './models'
 import {reach} from './residents'
 
@@ -57,5 +57,37 @@ export function quayCrew(parent:T.Group,models:Awaited<ReturnType<typeof loadPeo
     load.position.set(x,y,-.418)
     left(x-.21,y,-.418)
     right(x+.21,y,-.418)
+  }
+}
+
+export function waiter(parent:T.Group,models:Awaited<ReturnType<typeof loadPeople>>,shade:T.Material,index:number){
+  const table=serviceTables[index],station=new T.Group(),actor=models.person('crew')
+  station.position.set(table.x,1.226,table.z+1.04)
+  parent.add(station)
+  actor.jacket(index%2?'#f4e4cb':'#eeeeea')
+  const shadow=new T.Mesh(new T.PlaneGeometry(1.05,.82).rotateX(-Math.PI/2),shade)
+  shadow.position.y=.006
+  station.add(actor.root,shadow)
+  const tray=batch()
+  tray.box(0x66442d,.42,.028,.29,0,0,0)
+  for(const side of [-1,1]){
+    tray.append(new T.CylinderGeometry(.085,.074,.013,12),0xfff6df,side*.098,.021,0)
+    tray.append(new T.CylinderGeometry(.051,.038,.073,12),0xeedebe,side*.098,.063,0)
+    tray.append(new T.CircleGeometry(.042,12).rotateX(-Math.PI/2),0x362014,side*.098,.101,0)
+  }
+  const load=tray.add(station,.52)
+  const left=reach(actor.root,-1),right=reach(actor.root,1)
+  const head=actor.root.getObjectByName('Head')!,spine=actor.root.getObjectByName('Spine')!
+  return (dt:number,time:number,range:number,reduced:boolean)=>{
+    station.visible=range<28
+    if(!station.visible)return
+    const {serve,look,y,z}=tableService(reduced?0:time,index)
+    actor.detail(range)
+    actor.update(reduced?0:dt,0)
+    spine.rotation.x=-.14-.35*serve
+    head.rotation.set(-.19-.24*serve,look*.74*(1-serve),0)
+    load.position.set(0,y,z)
+    left(-.21,y,z)
+    right(.21,y,z)
   }
 }
