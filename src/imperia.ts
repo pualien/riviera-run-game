@@ -11,7 +11,7 @@ import {attachStreets,roadFinish,streetMap} from './streetSurvey'
 import {seawall} from './colomboRoad'
 import {prepareSurvey} from './imperiaSurvey'
 import {prepareDetails} from './imperiaDetail'
-import {advanceService,fixtures,lip,local,serviceDistance} from './calata'
+import {advanceQuay,quayGap,type QuayDriver,fixtures,lip,local,serviceDistance} from './calata'
 import {preparePhotos} from './imperiaPhotos'
 import {angle,approach,clamp,distance} from './motion'
 import type {Input,State} from './types'
@@ -22,7 +22,7 @@ type Body=XY&{speed:number,heading:number}
 export type Visit={
   career?:Career,braking?:boolean,brakeLock?:boolean,driveLock?:boolean,slip?:number,impact?:number,altitude?:number,vertical?:number,
   swimming?:boolean,jump?:number,heldJump?:boolean,climb?:{start:XY,end:XY,tick:number},
-  motorists?:Driver[],traffic?:Motorist[],vehicle?:string,delivery?:number,deliverySpeed?:number,active:boolean,tick:number,car:Body,foot:Body,driving:boolean,travel:number,steer:number,goal?:Stop}
+  horn?:XY&{tick:number},quayTraffic?:QuayDriver[],motorists?:Driver[],traffic?:Motorist[],vehicle?:string,delivery?:number,deliverySpeed?:number,active:boolean,tick:number,car:Body,foot:Body,driving:boolean,travel:number,steer:number,goal?:Stop}
 type Street=[number,number,string,number,number[]]
 type Building=[number,number,number[],string]
 type Land=[string,number[]]
@@ -358,7 +358,7 @@ export function travel(v:Visit,stop:XY & {name?:string}){
   // Face the cathedral on arrival at the west side of the piazza.
   const facing=distance(stop,sights[2])<1&&heading<0?heading+Math.PI:heading
   if(local({x,z})&&serviceDistance({x,z},v.delivery??122)<4){v.delivery=x>2620?60:205;v.deliverySpeed=0}
-  delete v.traffic;delete v.motorists
+  delete v.traffic;delete v.motorists;delete v.quayTraffic;delete v.horn
   v.car={x,z,heading:facing,speed:0};v.driving=true;v.steer=0;v.goal=undefined
   const walk=stop.name&&walks[stop.name]
   if(walk){
@@ -483,8 +483,8 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:boolean){
   if(roundabout)advanceTraffic(v)
   network?.advance(v,p)
   const atPort=local(p)
-  if(atPort)advanceService(v)
-  const truck=(x:number,z:number)=>atPort&&serviceDistance({x,z},v.delivery!)<.36
+  if(atPort)advanceQuay(v)
+  const truck=(x:number,z:number)=>atPort&&(serviceDistance({x,z},v.delivery!)<.36||v.quayTraffic!.some(a=>quayGap({x,z},a)<.36))
   const traffic=(x:number,z:number)=>v.motorists?.some(a=>carGap({x,z},a)<(drive?.28:.32))||roundabout&&v.traffic?.some(a=>carGap({x,z},trafficPose(a.travel))<.32)
   if(v.climb){
     const a=v.climb,t=++a.tick/48
@@ -561,7 +561,7 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:boolean){
   const front=drive?Math.sign(ds)*(f?.bike?.9:1.75):0
   const water=!drive&&!inside(imperia.data.boundary,x,z)&&inside(imperia.sea,x,z)&&Math.max(Math.abs(x),Math.abs(z))<5050
   const blocked=(xx:number,zz:number)=>truck(xx,zz)||traffic(xx,zz)||imperia.blocked(xx,zz)||!water&&!inside(imperia.data.boundary,xx,zz)
-  const carClear=(cx:number,cz:number)=>!blocked(cx,cz)&&(!atPort||serviceDistance({x:cx,z:cz},v.delivery!)>=1.08)&&
+  const carClear=(cx:number,cz:number)=>!blocked(cx,cz)&&(!atPort||serviceDistance({x:cx,z:cz},v.delivery!)>=1.08&&!v.quayTraffic!.some(a=>quayGap({x:cx,z:cz},a)<1.08))&&
     !(f?.bike?[-.32,.32]:[-.78,.78]).some(k=>blocked(cx+s*front+c*k,cz-c*front+s*k))
   if(drive&&!carClear(x,z)){
     const slideX=carClear(x,p.z)&&Math.abs(c)*Math.abs(p.speed)<7

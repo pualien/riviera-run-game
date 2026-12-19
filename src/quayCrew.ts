@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {batch} from './bikes'
-import {sortingBench,serviceTables,tableService} from './calata'
+import {lip,sortingBench,serviceTables,tableService} from './calata'
 import type {loadPeople} from './models'
 import {reach} from './residents'
 
@@ -82,12 +82,58 @@ export function waiter(parent:T.Group,models:Awaited<ReturnType<typeof loadPeopl
     station.visible=range<28
     if(!station.visible)return
     const {serve,look,y,z}=tableService(reduced?0:time,index)
+    const phase=reduced?5:(time+index*4.3)%13
+    const retreat=T.MathUtils.clamp((Math.abs(phase-5)-2)/1.6,0,1)
+    station.position.z=table.z+1.04+.72*retreat
+    const speed=retreat>0&&retreat<1?.45:0
     actor.detail(range)
-    actor.update(reduced?0:dt,0)
+    actor.update(reduced?0:dt,speed)
     spine.rotation.x=-.14-.35*serve
     head.rotation.set(-.19-.24*serve,look*.74*(1-serve),0)
     load.position.set(0,y,z)
     left(-.21,y,z)
     right(.21,y,z)
+  }
+}
+
+// Fish in the open gaps between moored hulls. The rod turns about the
+// angler's grip and the line stretches between its tip and a floating cork.
+export function angler(parent:T.Group,models:Awaited<ReturnType<typeof loadPeople>>,shade:T.Material,x:number){
+  const stand=new T.Group(),actor=models.person('crew')
+  stand.position.set(x,1.224,lip(x)-1.04)
+  stand.rotation.y=Math.PI
+  actor.jacket(x>2600?'#ab6033':'#35594c')
+  parent.add(stand)
+  const contact=new T.Mesh(new T.PlaneGeometry(1.35,1).rotateX(-Math.PI/2),shade)
+  contact.position.y=.008
+  stand.add(actor.root,contact)
+  const rod=batch(),pole=new T.Vector3(0,0,-3.3)
+  rod.rail(0x263336,.021,new T.Vector3(0,0,.25),pole)
+  rod.rail(0xb28950,.035,new T.Vector3(0,0,.24),new T.Vector3(0,0,-.18))
+  rod.append(new T.CylinderGeometry(.062,.062,.07,10).rotateZ(Math.PI/2),0x637780,0,-.065,0)
+  const tackle=rod.add(stand)
+  tackle.position.set(.1,1.04,-.42)
+  const cork=new T.Mesh(new T.SphereGeometry(.055,8,6),new T.MeshStandardMaterial({color:0xe75d28}))
+  const line=new T.Mesh(new T.CylinderGeometry(.005,.005,1,4),new T.MeshBasicMaterial({color:0xc2b79f}))
+  stand.add(cork,line)
+  const up=new T.Vector3(0,1,0),tip=new T.Vector3(),axis=new T.Vector3()
+  const left=reach(actor.root,-1),right=reach(actor.root,1)
+  return (time:number,range:number,reduced:boolean)=>{
+    stand.visible=range<62
+    if(!stand.visible)return
+    const t=reduced?0:time+x
+    actor.detail(range)
+    actor.update(0,0)
+    actor.root.getObjectByName('Spine')!.rotation.x=-.19
+    actor.root.getObjectByName('Head')!.rotation.x=-.28+.06*Math.sin(t)
+    tackle.rotation.x=.24+.055*Math.sin(t*1.1)
+    right(.1,1.04,-.42)
+    left(.033,.984+.018*Math.sin(t*3),-.425)
+    tip.copy(pole).applyQuaternion(tackle.quaternion).add(tackle.position)
+    cork.position.set(.2,-1.19+.04*Math.sin(t*1.8),-4.1)
+    axis.subVectors(cork.position,tip)
+    line.position.lerpVectors(tip,cork.position,.5)
+    line.scale.y=axis.length()
+    line.quaternion.setFromUnitVectors(up,axis.normalize())
   }
 }

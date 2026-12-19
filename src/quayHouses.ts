@@ -55,6 +55,21 @@ export function fittings(parent:T.Group,frame:T.Matrix4,house:House,width:number
     const a=utility(t)
     p.box(0x595449,.11,.14,.22,a.x,a.y,1.23)
   }
+  // Salt-stained condenser cabinets mounted between the upper bays.
+  if(id%2&&width>8){
+    const bays=Math.round(width/3.5),x=width/bays,y=9.95
+    p.box(0xdacfb7,.79,.53,.39,x,y,1.12)
+    p.box(0xa89876,.82,.055,.42,x,y+.27,1.12)
+    const drum=new T.CylinderGeometry(.206,.206,.035,16).rotateX(Math.PI/2)
+    p.append(drum,0x443f38,x-.09,y,1.322)
+    for(let n=-5;n<=5;n++)p.box(0xc9bea8,.42,.014,.026,x-.09,y+n*.036,1.35)
+    for(const side of [-1,1]){
+      const u=x+side*.3
+      p.box(house.iron,.045,.055,.53,u,y-.295,1.1)
+      p.rail(house.iron,.017,v(u,y-.31,1.27),v(u,y-.61,.84))
+    }
+    p.rail(0xb9a689,.026,v(x+.35,y,1.17),v(x+.45,y-.12,.78))
+  }
   if(house.line<0){
     // Sloping striped shades on façades without drying racks.
     const count=Math.max(1,Math.round(width/3.5)),span=width/count

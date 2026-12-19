@@ -42,6 +42,8 @@ The local stereo reconstruction uses 19 measured façade sections. Two combine o
 
 Travel to **Piazza Dante** for circulating cars that yield to the player. Walk along Via San Giovanni, the Santa Chiara gallery, Parasio or Spianata Borgo Peri to meet pedestrians. Try **Villa Grock** for wind in the cypresses or **Piazza San Giovanni** at dusk for the windows and street lighting. Select **Mogano** and accelerate to see the wake follow your turns.
 
+On Calata Cuneo two cars and two scooters share the delivery loop. The scooters pause in a marked bay before pulling back into traffic. Press **G** while driving to sound the horn. Nearby walkers turn towards it. Walk up to the terraces for short Italian exchanges. Spoken dialogue uses local Italian voices when available, with separate captions. With a preview running on port 5191, run `node tests/quay-life.mjs` to check the arrival, horn, parking and café scene.
+
 Piazza Dante and Calata Cuneo have dedicated routes. Elsewhere, up to nine nearby motorists follow eligible paved streets and mapped one-way directions. Cars stop at blocked or disconnected roads. Try Borgo Prino and Borgo Marina. Pedestrians follow predefined paths. Streetlamp pools are calculated from mapped positions and the offshore swell drives boat motion. Road repairs and covers are illustrative. With the production preview running, `node tests/realism.mjs` captures the scenes in `output/playwright/realism`.
 
 ## Local development

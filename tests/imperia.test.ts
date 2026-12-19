@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto"
-import {parking,serviceTables,lip,advanceService,shopRoutes,shopper,blocks,cafes,lap,promenade,serviceDistance,servicePose} from '../src/calata'
+import {stopX,bayDepth,terracePaths,customer,advanceQuay,attention,quayGap,parking,serviceTables,lip,advanceService,shopRoutes,shopper,blocks,cafes,lap,promenade,serviceDistance,servicePose} from '../src/calata'
 import {walks,passage,portWalk} from '../src/landmarkStops'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -234,4 +234,79 @@ test('Parasio replaces twelve distinct street edges, with all openings facing ou
       assert.ok(!city.blocked(a-dz*.4,b+dx*.4))
     }
   }
+})
+
+test('Quay cars and scooters circulate without overtaking the pickup or overlapping through bends',()=>{
+  const v=visit()
+  let wrapped=0
+  for(let n=0;n<15000;n++){
+    const before=v.quayTraffic?.[0].travel??0
+    advanceQuay(v)
+    const cars=v.quayTraffic!
+    if(cars[0].travel<before)wrapped++
+    if(n%12)continue
+    for(const a of cars){
+      assert.ok(serviceDistance(a,v.delivery!)>2)
+      assert.ok(city.clearRoad(a.x,a.z,a.heading))
+      for(const b of cars)if(a!==b)assert.ok(quayGap(b,a)>2)
+    }
+  }
+  assert.ok(wrapped)
+  assert.equal(v.quayTraffic!.filter(a=>a.bike).length,2)
+})
+
+test('Quay traffic brakes and resumes after a person or parked car clears the lane',()=>{
+  for(const foot of [false,true]){
+    const v=visit()
+    advanceQuay(v)
+    v.driving=!foot
+    const a=v.quayTraffic![0]
+    Object.assign(foot?v.foot:v.car,servicePose(a.travel+15))
+    for(let i=0;i<500;i++)advanceQuay(v)
+    assert.equal(a.speed,0)
+    assert.ok(a.braking&&quayGap(foot?v.foot:v.car,a)>.6)
+    Object.assign(foot?v.foot:v.car,start)
+    for(let i=0;i<90;i++)advanceQuay(v)
+    assert.ok(a.speed>1)
+  }
+})
+
+test('A nearby horn turns pedestrians briefly, with no reaction at a distance',()=>{
+  const v=visit(),p={x:2620,z:1380}
+  Object.assign(v.car,{x:2630,z:1380})
+  v.horn={...v.car,tick:0};v.tick=25
+  assert.ok(attention(v,p,0).turn>.4)
+  assert.equal(attention(v,{x:2580,z:1380},0).weight,0)
+  v.tick=140
+  assert.equal(attention(v,p,0).weight,0)
+})
+
+test('Customers reach the tables and return along the open terrace aisle',()=>{
+  for(let i=0;i<terracePaths.length;i++){
+    let greeted=false
+    for(let n=0;n<500;n++){
+      const p=customer(i,n/10)
+      if(p.greeting){greeted=true;assert.equal(p.speed,0)}
+      for(const dz of [-.25,.25])assert.ok(!city.blocked(p.x,p.z+dz),JSON.stringify(p))
+      for(const a of serviceTables)assert.ok(Math.abs(a.x-p.x)>.6||Math.abs(a.z+1.4-p.z)>1,JSON.stringify(p))
+    }
+    assert.ok(greeted)
+  }
+})
+
+test('Scooter waits in the free bay, yields before merging and returns to the lane',()=>{
+  const v=visit()
+  advanceQuay(v)
+  const bike=v.quayTraffic![3]
+  for(let n=0;n<600&&!bike.wait;n++)advanceQuay(v)
+  assert.equal(bike.wait,300)
+  assert.ok(Math.abs(bike.x-stopX)<.01)
+  assert.ok(Math.abs(lip(bike.x)-bike.z-bayDepth)<.01)
+  Object.assign(v.car,servicePose(bike.travel+6))
+  for(let n=0;n<600;n++)advanceQuay(v)
+  assert.equal(bike.speed,0)
+  assert.ok(quayGap(v.car,bike)>1)
+  Object.assign(v.car,start)
+  for(let n=0;n<300;n++)advanceQuay(v)
+  assert.ok(bike.x<stopX-8&&bike.speed>0)
 })

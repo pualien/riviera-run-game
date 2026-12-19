@@ -1,4 +1,4 @@
-import {serviceTables,servicePose,local,tableService} from './calata'
+import {lip,serviceTables,servicePose,local,tableService} from './calata'
 import {sheltered,showerStrength} from './coastalRain'
 import {selected} from './fleet'
 import {nearDante,trafficPose} from './piazzaTraffic'
@@ -29,6 +29,12 @@ export function nearestCoast(sea:number[],p:Point){
   return {x,z,d:Math.sqrt(d)}
 }
 
+const terraceLines=[
+  ['Due caffè, per favore.','Arrivano subito!'],
+  ['Oggi che pesce avete?','Acciughe e orata.'],
+  ['Ci vediamo al molo?','Sì, dopo pranzo.'],
+  ['Ancora un po’ di focaccia?','Grazie, volentieri.']
+]
 const bakery={x:-8.01,z:112.48}
 const call='Fresh bread, warm from the oven!'
 export const radioLine='The courtyard’s filling up.'
@@ -64,14 +70,14 @@ export class Sound {
     if(this.talking)window.speechSynthesis.cancel()
     this.talking=undefined
   }
-  private speak(line:string,level:number){
+  private speak(line:string,level:number,italian=false,reply=0){
     if(!level||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return
     // Keep dialogue on the device even if a browser offers cloud voices.
-    const voices=window.speechSynthesis.getVoices().filter(v=>v.localService&&/^en\b/i.test(v.lang))
+    const voices=window.speechSynthesis.getVoices().filter(v=>v.localService&&(italian?/^it\b/i:/^en\b/i).test(v.lang))
     if(!voices.length)return
     this.quiet()
     const speech=this.talking=new SpeechSynthesisUtterance(line)
-    speech.voice=voices[line===call?1:0]??voices[0]
+    speech.voice=voices[italian?reply:line===call?1:0]??voices[0]
     speech.lang=speech.voice.lang
     speech.volume=Math.min(1,level)
     speech.onend=speech.onerror=()=>{if(this.talking===speech)this.talking=undefined}
@@ -167,6 +173,26 @@ export class Sound {
     const traffic=passing.map(a=>({x:a.x,z:a.z,heading:a.heading,speed:a.speed}))
     if(visit&&nearDante(p))for(const car of visit.traffic??[])traffic.push({...trafficPose(car.travel),speed:car.speed})
     if(visit&&local(p)){
+      traffic.push(...visit.quayTraffic??[])
+      const elapsed=visit.tick-this.lastTick
+      if(elapsed>0&&elapsed<60){
+        if(!driving&&!this.talking&&t>=this.duck){
+          serviceTables.forEach((table,i)=>{
+            const pos=spatial(p,yaw,table)
+            if(pos.d>7)return
+            const phase=(visit.tick+281*i)%1860
+            const reply=phase>=320?1:0,offset=phase-(reply?320:108)
+            if(offset<0||offset>=elapsed)return
+            const line=terraceLines[i%terraceLines.length][reply]
+            if(caption(line)&&voices)this.speak(line,volume*pos.volume*.46,true,reply)
+          })
+        }
+        if(c&&volume&&visit.tick%731<elapsed){
+          const x=2624+13*Math.sin(visit.tick/178)
+          const pos=spatial(p,yaw,{x,z:lip(x)+3})
+          if(pos.d<31)this.gull(c,pos.pan,pos.volume*(driving?.4:1))
+        }
+      }
       traffic.push({...servicePose(visit.delivery??122),speed:visit.deliverySpeed??0})
       if(c&&volume&&visit.tick>this.lastTick&&visit.tick-this.lastTick<60){
         serviceTables.forEach((table,i)=>{
@@ -283,6 +309,23 @@ export class Sound {
       this.tones.add(bell)
       bell.onended=()=>{this.tones.delete(bell);bell.disconnect();gain.disconnect()}
     }
+  }
+  private gull(c:AudioContext,side:number,level:number){
+    const t=c.currentTime,voice=c.createOscillator(),gain=c.createGain(),pan=c.createStereoPanner()
+    voice.type='triangle'
+    pan.pan.value=side
+    voice.connect(gain).connect(pan).connect(this.master)
+    for(const start of [t,t+.54]){
+      voice.frequency.setValueAtTime(810,start)
+      voice.frequency.exponentialRampToValueAtTime(1370,start+.09)
+      voice.frequency.exponentialRampToValueAtTime(680,start+.43)
+      gain.gain.setValueAtTime(.00001,start)
+      gain.gain.linearRampToValueAtTime(.022*level,start+.08)
+      gain.gain.exponentialRampToValueAtTime(.00001,start+.46)
+    }
+    this.tones.add(voice)
+    voice.onended=()=>{this.tones.delete(voice);voice.disconnect();gain.disconnect();pan.disconnect()}
+    voice.start(t);voice.stop(t+1.02)
   }
   private crockery(c:AudioContext,side:number,volume:number){
     const pan=c.createStereoPanner()

@@ -58,25 +58,28 @@ export function fixtures(x:number,z:number){
 }
 
 // One port service vehicle runs at walking speed, away from the terraces.
-const length=266,radius=3.9,turn=Math.PI*radius
+const length=266,radius=3.05,turn=Math.PI*radius
 export const lap=2*(length+turn)
 export function servicePose(s:number){
   const u=s%lap,back=u>=length+turn,d=u%(length+turn)
   const angle=Math.max(0,(d-length)/radius),sign=back?-1:1
   const x=(back?2750:2484)+sign*(Math.min(length,d)+radius*Math.sin(angle))
-  const z=lip(x)-11.8+sign*radius*Math.cos(angle)
+  const z=lip(x)-12.4+sign*radius*Math.cos(angle)
   return {x,z,heading:Math.atan2(sign*Math.cos(angle),sign*(.069*Math.cos(angle)+Math.sin(angle)))}
 }
 export function local(p:XY){return p.x>2340&&p.x<2890&&p.z>1240&&p.z<1520}
 export function serviceDistance(p:XY,s:number){
-  const a=servicePose(s),dx=p.x-a.x,dz=p.z-a.z
+  return bodyGap(p,servicePose(s))
+}
+function bodyGap(p:XY,a:ReturnType<typeof servicePose>){
+  const dx=p.x-a.x,dz=p.z-a.z
   const t=Math.sin(a.heading),c=Math.cos(a.heading)
   return Math.hypot(Math.max(0,Math.abs(dx*t-dz*c)-2.08),Math.max(0,Math.abs(dx*c+dz*t)-.98))
 }
-export function advanceService(v:Visit){
+export function advanceService(v:Visit,following=false){
   const s=v.delivery??=122
   const near=(p:XY,r:number)=>serviceDistance(p,s)<r||serviceDistance(p,s+2.6)<r
-  const stop=near(v.car,3.3)||(!v.driving&&near(v.foot,1.3))
+  const stop=following||near(v.car,3.3)||(!v.driving&&near(v.foot,1.3))
   v.deliverySpeed=approach(v.deliverySpeed??0,stop?0:2.55,stop?.082:.028)
   v.delivery=(s+v.deliverySpeed/60)%lap
 }
@@ -104,4 +107,112 @@ export function shopper(i:number,time:number){
   const speed=pace*Math.min(1,u,remaining)
   const heading=(dir*Math.PI/2+Math.atan(slope))*speed/pace
   return {x,z,speed,heading}
+}
+
+export type QuayDriver=ReturnType<typeof servicePose>&{
+  travel:number,speed:number,braking:boolean,bike:boolean,wait?:number
+}
+
+// A scooter pulls into the empty parallel bay, pauses, then merges back.
+export const stopX=2570
+const pullIn=length+turn+2750-stopX
+export function quayPose(travel:number,bike:boolean){
+  const q=servicePose(travel)
+  const d=travel-pullIn
+  if(!bike||Math.abs(d)>=8)return q
+  const t=1-Math.abs(d)/8,offset=bayDepth-12.4-radius
+  q.z-=offset*t*t*(3-2*t)
+  q.heading=Math.atan2(-1,-.069-Math.sign(d)*offset*6*t*(1-t)/8)
+  return q
+}
+
+export function quayGap(p:XY,a:QuayDriver){
+  const dx=p.x-a.x,dz=p.z-a.z,s=Math.sin(a.heading),c=Math.cos(a.heading)
+  return Math.hypot(Math.max(0,Math.abs(dx*s-dz*c)-(a.bike?1.03:2.15)),
+    Math.max(0,Math.abs(dx*c+dz*s)-(a.bike?.41:.97)))
+}
+
+// The general road network excludes this apron. Use the same signed distance
+// along the loop for both directions and the two tight turning circles.
+function enterQuay(v:Visit){
+  const cars:QuayDriver[]=[]
+  for(const start of [44,139,356,433]){
+    for(let offset=0;offset<100;offset+=11){
+      const travel=start+offset,pose=quayPose(travel,cars.length%2===1)
+      if(bodyGap(v.car,pose)<8||!v.driving&&bodyGap(v.foot,pose)<5||
+        serviceDistance(pose,v.delivery??122)<10)continue
+      cars.push({...pose,travel,speed:2,braking:false,bike:cars.length%2===1})
+      break
+    }
+  }
+  return cars
+}
+
+export function advanceQuay(v:Visit){
+  const cars=v.quayTraffic??=enterQuay(v)
+  const truck=v.delivery??122
+  const forward=(from:number,to:number)=>(to-from+lap)%lap
+  const following=cars.some(a=>forward(truck,a.travel)<8)
+  advanceService(v,following)
+  for(const a of cars){
+    let gap=forward(a.travel,v.delivery!)-6.4
+    for(const b of cars)if(b!==a)gap=Math.min(gap,forward(a.travel,b.travel)-6.4)
+    if(a.bike){
+      if(a.travel<pullIn)gap=Math.min(gap,pullIn-a.travel)
+      if(a.wait){a.wait--;gap=0}
+    }
+    // Look through bends and brake before a stopped car or pedestrian.
+    const look=4+a.speed*a.speed/7
+    for(let d=0;d<=look;d+=1){
+      const q=quayPose(a.travel+d,a.bike)
+      if(bodyGap(v.car,q)<2.5||!v.driving&&bodyGap(v.foot,q)<1||
+        v.motorists?.some(b=>Math.hypot(q.x-b.x,q.z-b.z)<5)){
+        gap=Math.min(gap,d-1);break
+      }
+    }
+    const bend=(a.travel+4)%(length+turn)>length-2||a.bike&&Math.abs(a.travel-pullIn)<11
+    const target=Math.min(bend?3.1:a.bike?6.7:5.7,Math.sqrt(Math.max(0,gap)*7))
+    a.braking=target<a.speed-.02||gap<=0
+    a.speed=approach(a.speed,target,(a.braking?4.8:1.55)/60)
+    const next=a.travel+Math.min(a.speed/60,Math.max(0,gap))
+    if(a.bike&&a.travel<pullIn&&next>=pullIn)a.wait=300
+    a.travel=next%lap
+    Object.assign(a,quayPose(a.travel,a.bike))
+  }
+}
+
+export function attention(v:Visit,p:XY,heading:number){
+  const player=v.driving?v.car:v.foot
+  const dx=player.x-p.x,dz=player.z-p.z,range=Math.hypot(dx,dz)
+  const horn=v.horn
+  const age=horn?(v.tick-horn.tick)/60:Infinity
+  const sound=horn&&age>=0&&age<2.1?Math.max(0,1-Math.hypot(horn.x-p.x,horn.z-p.z)/22)*
+    Math.min(1,age*6,(2.1-age)*1.6):0
+  const close=clamp(1-range/(v.driving?6:2),0,1)
+  let weight=Math.max(sound,close),bearing=Math.atan2(dx,-dz)
+  for(const car of v.quayTraffic??[]){
+    const near=clamp(1-Math.hypot(car.x-p.x,car.z-p.z)/5,0,1)
+    if(near>weight){weight=near;bearing=Math.atan2(car.x-p.x,p.z-car.z)}
+  }
+  if(sound>close&&horn&&sound===weight)bearing=Math.atan2(horn.x-p.x,p.z-horn.z)
+  const delta=bearing-heading
+  return {turn:clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-1.1,1.1)*weight,weight}
+}
+
+// A customer follows the outer edge of the terrace, stops to greet the
+// diners and returns towards the alley. Ease both turns over one second.
+export const terracePaths=[
+  [2606,1372.55,2616,1372.46],
+  [2639,1372.13,2631,1372.19],
+  [2665,1368.04,2677,1367.86]
+]
+export function customer(index:number,time:number){
+  const [x,z,u,w]=terracePaths[index]
+  const walk=Math.abs(u-x)+1,half=walk+8
+  const phase=(time+7*index)%(2*half),t=phase%half,back=phase>=half
+  const speed=clamp(Math.min(t,walk-t),0,1)
+  const d=t<1?t*t/2:t<walk-1?t-.5:walk-1-speed*speed/2
+  const f=back?1-d/(walk-1):d/(walk-1)
+  return {x:x+(u-x)*f,z:z+(w-z)*f,speed,heading:Math.sign(u-x)*(back?-1:1)*speed*Math.PI/2,
+    greeting:!back&&t>walk+.3&&t<walk+1.6}
 }

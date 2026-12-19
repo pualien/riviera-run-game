@@ -1,8 +1,8 @@
 import type {Level} from './boatMotion'
 import {apronHeight} from './surfaceWeather'
-import {buildRide} from './fleetView'
+import {buildRide,streetScooter} from './fleetView'
 import {fleet} from './fleet'
-import {quayCrew,waiter} from './quayCrew'
+import {angler,quayCrew,waiter} from './quayCrew'
 import {conversation,locals,promenadeStyle} from './residents'
 import {houses,frontage,fittings} from './quayHouses'
 import {furnish,portGlass} from './quayShops'
@@ -11,7 +11,7 @@ import {vehicleImages} from './vehicleImages'
 import {roadLighting,type Lighting} from './rivieraLight'
 import {fishingBerths} from './marina'
 import * as T from 'three'
-import {bayDepth,parking,serviceTables,shopRoutes,shopper,blocks,cafes,diningBlocks,sortingBench,lip,local,promenade,servicePose} from './calata'
+import {quayPose,stopX,customer,terracePaths,attention,type QuayDriver,bayDepth,parking,serviceTables,shopRoutes,shopper,blocks,cafes,diningBlocks,sortingBench,lip,local,promenade,servicePose} from './calata'
 import {imperia,person,type Visit} from './imperia'
 import {photograph} from './imperiaPhotos'
 import type {loadPeople} from './models'
@@ -308,6 +308,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
   driver.root.position.set(-.37,.29,0);driver.root.scale.setScalar(.85)
   pickup.root.add(driver.root)
   const crew=quayCrew(root,models,shade)
+  const fishers=[2531,2633,2681].map(x=>({x,update:angler(root,models,shade,x)}))
   const servers=serviceTables.map((_,i)=>waiter(root,models,shade,i))
   const scooter=fleet.find(f=>f.id==='scooter')!
   const parked=parking.map(a=>{
@@ -320,6 +321,44 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
     root.add(vehicle)
     return vehicle
   })
+  function roadUser(index:number,bike:boolean){
+    const rider=models.person(locals[index+2])
+    const car=bike?undefined:makeCar(index?'coupe':'sedan',index?0x345268:0xe9daac)
+    const moto=bike?streetScooter({...scooter,color:index===1?0xb5382e:0xf9cb5b}):undefined
+    const vehicle=car?.root??moto!.root
+    const contact=new T.Mesh(new T.PlaneGeometry(bike?1.35:3.2,bike?2.45:5.4).rotateX(-Math.PI/2),shade)
+    contact.position.y=.008
+    vehicle.add(contact,rider.root)
+    root.add(vehicle)
+    rider.root.position.set(bike?0:-.37,bike?.31:.29,bike?.16:0)
+    rider.root.scale.setScalar(bike?.9:.85)
+    rider.update(0,0,'seated')
+    if(bike){
+      const helmet=new T.Mesh(new T.SphereGeometry(.165,16,10,0,Math.PI*2,0,2.01),
+        new T.MeshStandardMaterial({color:index===1?0xffead1:0x233349,roughness:.26}))
+      helmet.position.set(0,.146,.008)
+      rider.root.getObjectByName('Head')!.add(helmet)
+      rider.root.getObjectByName('Spine')!.rotation.x=-.22
+      for(const side of [-1,1]){
+        const n=side>0?'R':'L'
+        rider.root.getObjectByName('Thigh'+n)!.rotation.set(1.09,0,side*.19)
+        rider.root.getObjectByName('Shin'+n)!.rotation.x=-1.24
+        rider.root.getObjectByName('Arm'+n)!.rotation.set(.97,0,.1*side)
+        rider.root.getObjectByName('Forearm'+n)!.rotation.x=.64
+      }
+    }
+    return {vehicle,update(a:QuayDriver,range:number,dusk:boolean,tick:number){
+      vehicle.visible=true
+      vehicle.position.set(a.x,1.235,a.z)
+      const delta=quayPose(a.travel+1,a.bike).heading-a.heading
+      const steer=Math.atan(2.4*Math.sin(delta))
+      vehicle.rotation.set(0,-a.heading,bike?-steer*a.speed*.1:0,'YXZ')
+      rider.detail(range)
+      car?.update(a.travel,steer,a.braking,0,dusk,tick)
+      moto?.animate({travel:a.travel,steer})
+    }}
+  }
+  const moving:ReturnType<typeof roadUser>[]=[]
   const walkers=new Map<number,ReturnType<Models['person']>>()
   const guests:(ReturnType<Models['person']>&{pose:ReturnType<typeof conversation>})[]=[]
   const occupied=cafes.filter((_,i)=>i%3!==0)
@@ -339,6 +378,13 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
     const p=person(v)
     root.visible=p.x>2160&&p.x<3080&&p.z>1050&&p.z<1710
     if(!root.visible)return
+    for(const actor of moving)if(actor)actor.vehicle.visible=false
+    if(local(p))v.quayTraffic?.forEach((a,i)=>{
+      const range=Math.hypot(a.x-p.x,a.z-p.z)
+      if(range>(low?58:115))return
+      moving[i]??=roadUser(i,a.bike)
+      moving[i].update(a,range,dusk,v.tick)
+    })
     for(const vehicle of parked){
       const {x,z}=vehicle.position
       vehicle.visible=Math.hypot(p.x-x,p.z-z)<(low?58:108)
@@ -347,6 +393,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
       const {x,z}=serviceTables[i]
       update(dt,v.tick/60,Math.hypot(p.x-x,p.z-z),reduced)
     })
+    for(const {x,update} of fishers)update(v.tick/60,Math.hypot(p.x-x,p.z-lip(x)),reduced)
     bob(v.tick/60)
     details(p.x,low)
     const s=v.delivery??122,a=servicePose(s)
@@ -386,6 +433,24 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
         guest.pose(v.tick/60,i,side,reduced)
       }
     }
+    function react(m:ReturnType<typeof walker>){
+      const {turn,weight}=attention(v,m.root.position,-m.root.rotation.y)
+      const head=m.root.getObjectByName('Head')!
+      head.rotation.y=-turn*(reduced?.4:1)
+      m.root.rotation.y-=turn*.22
+      if(!reduced)m.root.getObjectByName('Spine')!.rotation.z=-.09*weight*Math.sign(turn)
+    }
+    for(let i=0;i<terracePaths.length;i++){
+      const b=customer(i,v.tick/60),range=Math.hypot(p.x-b.x,p.z-b.z)
+      if(range>(low?24:46))continue
+      const m=walker(14+shopRoutes.length+i,locals[i+5])
+      m.root.visible=true
+      m.root.position.set(b.x,1.235,b.z)
+      m.root.rotation.y=-b.heading
+      m.detail(range)
+      m.update(dt,b.speed,b.greeting&&!reduced?'signal':'idle')
+      react(m)
+    }
     for(let i=0;i<shopRoutes.length;i++){
       const b=shopper(i,v.tick/60),range=Math.hypot(p.x-b.x,p.z-b.z)
       if(range>(low?25:48))continue
@@ -396,18 +461,21 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
       m.root.rotation.y=-b.heading
       m.detail(range)
       m.update(dt,b.speed,'idle',0,(x,z)=>imperia.height(x,z)+.019)
+      react(m)
     }
     for(let i=0;i<14;i++){
       const b=promenade(i,v.tick/60)
       if(Math.hypot(p.x-b.x,p.z-b.z)>(low?48:78))continue
       const m=walker(i,promenadeStyle(i))
+      const near=attention(v,b,b.dir*Math.PI/2-.069)
       const avoid=Math.max(0,1-Math.hypot(b.x-v.car.x,b.z-v.car.z)/6)
       const clearance=Math.max(0,2.4-Math.max(0,Math.abs(b.x-sortingBench.x)-1.4))
-      const z=Math.min(lip(b.x)-1.4-clearance,b.z+(b.z>v.car.z?3:-3)*avoid)
+      const z=Math.min(lip(b.x)-1.4-clearance,b.z+Math.max(near.weight*.75,avoid*2.2))
       m.root.visible=true;m.root.position.set(b.x,imperia.height(b.x,z)+.035,z)
       m.root.rotation.y=-b.dir*Math.PI/2+.069
       m.detail(Math.hypot(p.x-b.x,p.z-z))
       m.update(dt,b.speed,'idle',0,(x,z)=>imperia.height(x,z)+.019)
+      react(m)
     }
   }
 }
@@ -420,7 +488,7 @@ function pavement(parent:T.Group,tex:Textures,lights:Lighting){
   const rows=[30.87,18.41,18.07,17.73,12.4,7.07,6.73,6.39,1.07]
   const segments=154
   // The straight parking strips use the same metre coordinates as the colliders.
-  const bays=parking.map(a=>{
+  const bays=[...parking,{x:stopX,kind:'parallel'}].map(a=>{
     const half=a.kind==='scooter'?.675:2.68
     return `bay=min(bay,abs(street.x-${(a.x-2465).toFixed(3)})-${half});`
   }).join('\n')

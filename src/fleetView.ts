@@ -62,7 +62,7 @@ function wheels(root:T.Group,p:Parts,f:Vehicle){
     if(id==='sport'||id==='rally')p.oval(glass,.216,.22,.13,0,1.02,-.52)
     if(id==='rally')for(const s of sides)p.box(white,.23,.35,.47,s*.29,.61,.49,.04)
   }
-  return (v:Visit)=>{
+  return (v:Pick<Visit,'steer'|'travel'>)=>{
     pair[0].rotation.y=-v.steer
     for(const w of pair)w.rotation.x=-v.travel/radius
   }
@@ -198,6 +198,13 @@ function flyer(root:T.Group,p:Parts,f:Vehicle){
     blades.add(rotor);rotor.position.z=-4.89
   }
   return (v:Visit)=>{rotor.rotation.z=v.tick*.68}
+}
+
+export function streetScooter(f:Vehicle){
+  const root=new T.Group(),parts=batch()
+  const animate=wheels(root,parts,f)
+  parts.add(root,.29)
+  return {root,animate}
 }
 
 export function buildRide(f:Vehicle){

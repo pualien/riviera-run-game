@@ -75,7 +75,7 @@ async function boot(){
     pause(){stats.hidden=true;audio.pause();acc=last=0;save();refresh()},
     resume,save:()=>save(),retry:()=>save(true),discard:()=>location.reload(),
     recover(){if(v.career?.album?.trial)cancelTrial(v);travel(v,person(v));if(v.career?.job)v.goal=jobStop(v.career.job);ui.input.recenter();ui.post('Back on the road');save()},
-    horn(){if(v.driving&&!selected(v)?.pedal){audio.cue('horn');ui.caption('[Horn]',1.5,0)}},
+    horn(){if(v.driving&&!selected(v)?.pedal){v.horn={x:v.car.x,z:v.car.z,tick:v.tick};audio.cue('horn');ui.caption('[Horn]',1.5,0)}},
     settings(settings){
       if(!settings.diagnostics)sample=undefined
       if(view.ultraAvailable&&view.ultra!==settings.ultra){
