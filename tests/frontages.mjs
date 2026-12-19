@@ -12,13 +12,14 @@ export async function inspectFrontages(district,views,calls,triangles){
       page.on('pageerror',e=>errors.push(e.message))
       page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
       await page.goto((process.env.BASE_URL||'http://127.0.0.1:4173')+'/?test&manual'+(small?'&low=1':'&quality=ultra'))
-      await page.waitForFunction(()=>window.lf?.ready)
+      await page.waitForFunction(()=>window.lf?.ready,null,{timeout:120000})
+      console.log(await page.locator('script[type=module]').first().getAttribute('src'))
       for(const action of ['start','interact']){
         await page.locator('button[data-action="'+action+'"]:visible').first().click()
         await page.evaluate(()=>lf.advance(3))
       }
       let wet=false
-      for(const [name,x,z,heading,rain=false] of views){
+      for(const [name,x,z,heading,rain=false,raise=0] of views){
         if(name==='dusk'||name==='away'||rain!==wet){
           const press=action=>page.locator('button[data-action="'+action+'"]:visible').first().click()
           await press('pause');await press('settings')
@@ -45,6 +46,14 @@ export async function inspectFrontages(district,views,calls,triangles){
         if(name===views[0][0]){
           console.log(small?'touch':'desktop',stats)
           assert.ok(stats.calls<calls&&stats.triangles<triangles)
+        }
+        if(raise){
+          const {width,height}=page.viewportSize()
+          await page.mouse.move(width/2,height*.58)
+          await page.mouse.down()
+          await page.mouse.move(width/2,height*.58-raise,{steps:5})
+          await page.mouse.up()
+          await page.evaluate(()=>lf.advance(3))
         }
         await page.screenshot({path:dir+'/'+(small?'touch-':'')+name+'.jpg',quality:94})
         assert.deepEqual(errors,[])

@@ -42,6 +42,46 @@ export function frontage(house:House,width:number,height:number,trim:Trim){
   }
 }
 
+// The red parapet and pale balusters west of the covered roof terrace,
+// and the steel frame above the pink house, follow the two harbour photos.
+export function roofline(id:number,w:number,y:number,trim:Trim){
+  if(id===9||id===14){
+    trim(0xc87861,w/2,y+.46,.9,w,.58,.21)
+    for(const dy of [.78,1.51])trim(0xf1dfc2,w/2,y+dy,.9,w,.12,.33)
+    const n=Math.floor(w/.29)
+    for(let i=0;i<n;i++){
+      const x=w*(i+.5)/n
+      trim(0xede2c9,x,y+1.14,.9,.103,.68,.13)
+      trim(0xdfceb3,x,y+1.09,.9,.17,.29,.17)
+    }
+  }else if(id===10||id===11){
+    const c=id===10?0x514539:0x46534c,left=w*.19,right=w*.83
+    trim(id===10?0xeac88e:0xd98b82,w/2,y+.64,.58,w,.94,.24)
+    trim(0xf2e5cf,w/2,y+1.14,.58,w,.106,.34)
+    for(const x of [left,(left+right)/2,right]){
+      trim(c,x,y+1.76,.17,.085,1.8,.085)
+      trim(c,x,y+1.49,-2.61,.085,2.52,.085)
+      trim(c,x,y+2.7,-1.23,.09,.11,3.18,.052)
+    }
+    trim(c,w/2,y+2.62,.24,right-left+.4,.12,.12)
+    if(id===10)trim(0x978369,w/2,y+2.8,-1.23,right-left+.49,.105,3.32,.052)
+  }
+}
+
+// A striped blind runs from a roller to a weighted hem on two stays.
+export function sunBlind(trim:Trim,x:number,top:number,drop:number,ink:number){
+  const reach=.26+drop*.27,angle=-Math.atan2(reach,drop)
+  const length=Math.hypot(reach,drop)
+  trim(0xe5ddc8,x,top+.035,1.16,1.66,.14,.18)
+  for(let i=-6;i<=6;i++){
+    const c=i%2?ink:0xf5ebd3
+    trim(c,x+i*.118,top-drop/2,1.16+reach/2,.118,length,.028,angle)
+    trim(c,x+i*.118,top-drop-.057,1.16+reach,.118,.123,.032)
+  }
+  trim(0x675e51,x,top-drop,1.16+reach,1.62,.046,.054)
+  for(const side of [-1,1])trim(0x514f46,x+side*.79,top-drop,1+reach/2,.035,.038,reach+.32)
+}
+
 // A wall socket at either end carries a shallow catenary. Fabric follows
 // the line across its top edge and ripples more freely towards the hem.
 export function fittings(parent:T.Group,frame:T.Matrix4,house:House,width:number,id:number){

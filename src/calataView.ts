@@ -5,7 +5,7 @@ import {buildRide,streetScooter} from './fleetView'
 import {fleet} from './fleet'
 import {angler,quayCrew,waiter} from './quayCrew'
 import {conversation,locals,promenadeStyle} from './residents'
-import {houses,frontage,fittings} from './quayHouses'
+import {houses,frontage,fittings,roofline,sunBlind} from './quayHouses'
 import {meetings,chatPose,chatting,rainGear,shopVisit} from './quayLife'
 import {furnish,portGlass,shopDoor} from './quayShops'
 import type {districtBounce} from './districtBounce'
@@ -47,6 +47,29 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
   const pipe=new T.CylinderGeometry(.5,.5,1,8),bloom=new T.IcosahedronGeometry(.55,0)
   const lantern=new T.MeshStandardMaterial({color:0xffe6bc,emissive:0xffb05c,emissiveIntensity:0})
   const finish=new T.MeshStandardMaterial({roughness:.79})
+  // The vault uses extruded shape UVs. Sample plaster in world metres
+  // instead, so successive arches don't share the same chipped edge.
+  const lime=new T.MeshStandardMaterial({roughness:.94})
+  lime.onBeforeCompile=s=>{
+    s.uniforms.plaster={value:tex.wall.map}
+    s.vertexShader='varying vec3 limePoint, archPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      limePoint=(instanceMatrix*vec4(position,1.)).xyz;
+      archPoint=position;`)
+    s.fragmentShader='varying vec3 limePoint, archPoint; uniform sampler2D plaster;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 st=vec2(limePoint.x+limePoint.z,limePoint.y);
+      float grain=texture2D(plaster,st*.54).r;
+      float mottling=texture2D(plaster,st*.19).r;
+      float rim=length(vec2(archPoint.x/.45,archPoint.y))-1.;
+      float under=1.-smoothstep(.88,1.,archPoint.z);
+      float wear=1.-smoothstep(.01,.17,rim);
+      float chip=smoothstep(.57,.63,.36*grain+.64*mottling+.19*wear);
+      diffuseColor.rgb*=clamp(.65+.54*grain+.36*mottling,.55,1.14);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.31,.259,.215),chip*.72);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.76,.52,.49),under);
+      diffuseColor.rgb*=1.-.25*smoothstep(.94,1.08,archPoint.y);`)
+  }
   const glass=new T.MeshStandardMaterial({roughness:.24,metalness:.15,emissive:0x14252a})
   glass.onBeforeCompile=s=>{
     s.uniforms.rvLate=lights.late
@@ -135,6 +158,7 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
       const house=houses.get(id),shade=house?.shutter??shutters[id%4]
       if(house){
         frontage(house,width,height,trim)
+        roofline(id,width,height,trim)
         fittings(near,frame,house,width,id)
       }
       put(tex.wall,box,house?.paint??color,width/2,(height+4.18)/2,house?-.64:-.26,width,height-4.18,2.1)
@@ -151,7 +175,7 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
       }
       for(let j=0;j<count;j++){
         const u=(j+.5)*span
-        put(finish,vault,house?.paint??color,u,2.52,.05,span,1.51,1.06)
+        put(lime,vault,house?.paint??color,u,2.52,.05,span,1.51,1.06)
         put(tex.stone,box,marble,u-span*.5,1.28,.6,.36,2.62,1.08)
         trim(marble,u-span*.5,2.5,.65,.52,.17,1.15)
         trim(0x716456,u-span*.5,.23,.65,.51,.5,1.1)
@@ -256,7 +280,10 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
           }
           const seed=(id*113+j*31+f*17+j*f*11)%47
           const closed=seed<9
-          if(!closed&&seed>34){
+          const blind=house&&house.line>=0&&house.line!==f&&!closed&&(seed%5<2||(id===10&&f===0&&j===1))
+          if(blind){
+            sunBlind(trim,u,base+h+.065,Math.min(h-.25,.71+.21*(seed%6)),id%2?0x748e84:0x637b86)
+          }else if(!closed&&seed>34){
             const drop=.18+(seed-35)*.076
             trim(canvas[(id+f)%4],u,base+h-drop/2,1.013,1.255,drop,.055)
             trim(marble,u,base+h-drop,1.047,1.28,.034,.064)
@@ -264,7 +291,20 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
           for(const s of [-1,1]){
             const a=u+s*(closed?.31:.99)
             trim(shade,a,base+h/2,1.01,.61,h,.092)
-            for(let k=1;k<13;k++)trim(0x192f2a,a,base+k*h/13,1.065,.51,.034,.036,.35)
+            // Hinged lower panel of a Ligurian persiana. Keep the top
+            // edge pinned to the crossbar when the slats tip outwards.
+            const pitch=closed&&seed%3!==0?-.53:0
+            const hinge=base+h*7/13
+            const panel=Math.min(1,h*7/13)
+            if(pitch){
+              trim(shade,a,hinge-panel*.5*Math.cos(pitch),1.08-panel*.5*Math.sin(pitch),.535,panel,.046,pitch)
+              trim(house?.iron??iron,a,hinge,1.1,.56,.052,.045)
+            }
+            for(let k=1;k<13;k++){
+              const d=base+k*h/13-hinge
+              const tilt=d<0&&d> -panel?pitch:0
+              trim(0x192f2a,a,hinge+d*Math.cos(tilt),tilt?1.12+d*Math.sin(tilt):1.065,.51,.034,.036,.35+tilt)
+            }
             for(const edge of [-.27,.27])trim(shade,a+edge,base+h/2,1.066,.062,h,.053)
           }
           if(!house)trim(marble,u,base-.09,1,1.63,.13,.49)
