@@ -1,3 +1,4 @@
+import {venues,atCounter,order} from './quayMenu'
 import {album,buyProperty,cancelTrial,chapter,courses,frames,properties,seconds,startChapter,startTrial,titles,trackedTin} from './sunday'
 import {storyPage} from './storyPage'
 import {sights} from './imperia'
@@ -294,6 +295,18 @@ export class UI {
     if(!v?.active)return
     const c=career(v),j=c.job,d=depot(v),f=selected(v)
     const notice=(message:string)=>{play();this.post(message,4)}
+    if(c.room?.shop){
+      const room=c.room,shop=venues[c.room.shop]
+      if(key.startsWith('order-')){
+        const item=order(v,key.slice(6))
+        return notice(item?shop.staff+' · Ecco a te! '+item.label+' · €'+c.cash:'Order unavailable')
+      }
+      if(key!=='work'&&key!=='counter')return notice('Walk back to the entrance to leave')
+      const ready=atCounter(room)&&!room.served
+      const hint=room.served?'Finish your order at the counter first.':ready?'Cosa ti preparo?':'Walk up to the counter to order.'
+      const list=shop.menu.map(item=>'<button data-action="im-order-'+item.id+'" '+(!ready||item.price>c.cash?'disabled':'')+'>'+item.label+' · '+(item.price?'€'+item.price:'Free')+'</button>').join('')
+      return this.activity({title:shop.name+' · €'+c.cash,body:'<p>'+shop.staff+' · '+hint+'</p>'+list+button('resume','Back')})
+    }
     if(c.room&&!['work','counter','repair','leave'].includes(key)&&!key.startsWith('buy-'))return notice('Leave the garage first')
     if(c.patrol)return notice('Police · Pull over or lose the patrol')
     const a=album(v)
@@ -577,17 +590,17 @@ export class UI {
     const f=selected(v)
     const c=career(v),j=c.job,room=c.room,weather=conditions(t)
     const trial=c.album?.trial
-    const context=trial?'Course':room?'Service':depot(v)&&!v.driving?'Garage':'Jobs'
+    const context=trial?'Course':room?.shop?'Menu':room?'Service':depot(v)&&!v.driving?'Garage':'Jobs'
     text(get('work'),(this.input.touch?'':'F · ')+context)
     visible(get('im-map'),!room)
     visible(get('motion'),!room)
-    visible(get('jump'),!v.driving)
+    visible(get('jump'),!v.driving&&!room)
     visible(get('rise'),!!f?.air);visible(get('lower'),!!f?.air)
     text(get('jump'),v.swimming?'Climb':'Jump')
-    text(get('objective'),trial?courses[trial.course].name:room?'Officina · €'+c.cash:j?(j.loaded?j.kind==='taxi'?'Drop off':'Deliver':'Collect')+' · €'+j.fee:f?.boat?'Ligurian Sea':f?.air?'Above Imperia':imperia.street(p,false,!v.driving).name||'Imperia')
+    text(get('objective'),trial?courses[trial.course].name:room?(room.shop?venues[room.shop].name:'Officina')+' · €'+c.cash:j?(j.loaded?j.kind==='taxi'?'Drop off':'Deliver':'Collect')+' · €'+j.fee:f?.boat?'Ligurian Sea':f?.air?'Above Imperia':imperia.street(p,false,!v.driving).name||'Imperia')
     const detail=goal?Math.round(distance(p,goal))+' m · '+goal.name:
       (v.driving?(f?.name??'Lampo'):v.swimming?(imperia.beachFloor(p)>-.5?'Wading':'Swimming'):'On foot · '+(f?.name??'Car')+' '+Math.round(distance(p,v.car))+' m')+' · © OpenStreetMap'
-    text(get('detail'),room?(room.z>0?'Walk to the service desk':'Open Service to buy or repair'):detail)
+    text(get('detail'),room?.shop?(room.served?venues[room.shop].menu.find(item=>item.id===room.served)?.label??'':atCounter(room)?'Order at the counter':'Counter ahead · Exit behind'):room?(room.z>0?'Walk to the service desk':'Open Service to buy or repair'):detail)
     const clue=goal&&trackedTin(v)&&distance(p,goal)<32?'Search on foot':''
     const turn=j&&j.loaded&&!c.done&&depot(v)&&Math.sin(p.heading)>.4?'Turn around toward the museum':''
     const info=[clue,turn,f?.boat&&berth(v)?'Stop to dock':'',this.settings.cycle?weather.time:'',damage(v)?damage(v)+'% damage':'',f?.air?Math.round(v.altitude??0)+' m'+(this.input.touch?'':' · Q ↑ Z ↓'):''].filter(Boolean).join(' · ')

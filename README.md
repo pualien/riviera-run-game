@@ -12,7 +12,7 @@ Imperia is the only playable map. Pause to save locally. Continue restores your 
 
 Press **F** or tap **Jobs** at Borgo Marina. Accept Lina’s delivery and press **E** while stopped to collect the charts. Turn around, follow the amber route to Museo Navale, then stop within 16 m and press **E** to earn €220. This unlocks rotating taxi and delivery work. Jobs, money, damage and purchases save with your local profile.
 
-On Calata Cuneo, listen to the groups beside the fishing boats and watch a customer go between the focacceria and the trattoria. The sliding doors are for the animated customer only. Switch on **Rain showers** to see umbrellas on the waterfront and Via Cascione.
+On Calata Cuneo, listen to the groups beside the fishing boats and walk up to the middle entrance of the Focacceria or Trattoria del Pescatore. Press **E** or tap **Enter**. Walk forward to the counter and interact to order. Water is free. Other orders use your in-game earnings. Finish at the counter, then walk back and interact to leave. Switch on **Rain showers** to see umbrellas on the waterfront and Via Cascione.
 
 At Borgo Marina or Calata Cuneo, step out, choose **Garage**, then enter. Walk toward the desk and open **Service**. Buy a car or repair the current vehicle. Choose an owned car in **Pause → Vehicles** for a €45 bonus per job. The original free fleet remains available.
 

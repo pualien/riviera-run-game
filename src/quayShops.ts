@@ -33,7 +33,7 @@ export function portGlass(lights:Lighting){
 const timber=0x613720,brass=0xc28b47,ivory=0xffefcf,black=0x232422
 // Local z points towards the water. Each room extends 3.2 m into the
 // existing footprint. Bake the rigid fittings into one draw per business.
-export function furnish(parent:T.Group,frame:T.Matrix4,width:number,count:number,bakery:boolean,lights:Lighting){
+export function furnish(parent:T.Object3D,frame:T.Matrix4,width:number,count:number,bakery:boolean,lights:Lighting){
   const p=batch(),span=width/count
   const jar=(x:number,y:number,z:number,i:number)=>{
     const tall=i%3!==0,h=tall?.22:.14,r=tall?.044:.064

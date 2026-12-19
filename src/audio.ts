@@ -185,14 +185,14 @@ export class Sound {
     const v=driving?Math.abs(p.speed):0
     if(c)this.master.gain.setTargetAtTime(volume,t,.04)
     if(!volume||!voices)this.quiet()
-    const inside=!visit&&insideShop(s)
+    const inside=visit?!!visit.career?.room:insideShop(s)
     const stall=spatial(p,yaw,bakery,inside)
     if(!visit&&s.phase!=='results'&&stall.d<11&&marketOpen(s)&&!rain(s)&&s.worldTick>=this.nextCall&&caption('Forno · '+call)){
       this.nextCall=s.worldTick+60*45
       if(voices)this.speak(call,volume*stall.volume)
       if(c)this.grit(.16*stall.volume,1420,.19,stall.pan)
     }
-    const passing=visit?.motorists??[]
+    const passing=inside?[]:visit?.motorists??[]
     const traffic=passing.map(a=>({x:a.x,z:a.z,heading:a.heading,speed:a.speed}))
     if(visit&&nearDante(p))for(const car of visit.traffic??[])traffic.push({...trafficPose(car.travel),speed:car.speed})
     if(visit){
@@ -211,7 +211,7 @@ export class Sound {
         }
       }
     }
-    if(visit&&local(p)){
+    if(visit&&!inside&&local(p)){
       traffic.push(...visit.quayTraffic??[])
       const elapsed=visit.tick-this.lastTick
       if(elapsed>0&&elapsed<60){
@@ -321,7 +321,7 @@ export class Sound {
     const shore=spatial(p,yaw,this.coast)
     const wash=visit?Math.max(0,1-this.coast.d/90)**2*(ride?.boat?1.35:1):0
     const swell=.64+.24*Math.cos(t*1.41)+.12*Math.sin(t*2.35)
-    this.wash.gain.setTargetAtTime(wash*swell*(driving?.12:.23),t,.26)
+    this.wash.gain.setTargetAtTime(wash*swell*(inside?.035:driving?.12:.23),t,.26)
     this.washPan.pan.setTargetAtTime(shore.pan*.78,t,.22)
     const spray=visit&&nearDante(p)?spatial(p,yaw,fountainSite):undefined
     this.spray.gain.setTargetAtTime((spray?.volume??0)*(driving?.13:.34)*(1+.075*Math.sin((visit?.tick??0)/60*3.1)),t,.15)
@@ -329,7 +329,7 @@ export class Sound {
     const rainfall=visit?precipitation*(sheltered(p.x,p.z)?.22:1):rain(s)
     this.road.gain.setTargetAtTime(v*.011+rainfall*(inside?.032:.173),t,.075)
     const market=visit?false:nearest(p.x,p.z).road==='market'
-    this.wind.gain.setTargetAtTime((market?.036:(ride?.air?.18:.13)+.033*Math.sin(t*1.35))*(t<this.duck?.63:1),t,.18)
+    this.wind.gain.setTargetAtTime((inside?.016:market?.036:(ride?.air?.18:.13)+.033*Math.sin(t*1.35))*(t<this.duck?.63:1),t,.18)
     const dt=Math.max(0,Math.min(.1,((visit?.tick??s.worldTick)-this.lastTick)/60))
     this.lastTick=visit?.tick??s.worldTick
     if(!driving&&p.speed>.1){

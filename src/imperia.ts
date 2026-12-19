@@ -1,3 +1,4 @@
+import {entrance,atCounter,venues} from './quayMenu'
 import {driveCar} from './carHandling'
 import {approachFixtures,gardenBoundary} from './streetApproaches'
 import {pavementHeight} from './streetPaving'
@@ -389,6 +390,7 @@ export function switchVehicle(v:Visit,f?:Vehicle){
 export function visitAction(v:Visit){
   const f=selected(v),name=f?.name??'Lampo'
   const room=career(v).room
+  if(room?.shop)return atCounter(room)?room.served?'Finish meal':'Order':room.z>1?'Leave':''
   if(room)return room.z<=0?'Service':'Leave garage'
   if(v.career?.album?.trial)return ''
   if(nearbyFrame(v)>=0)return 'Open film tin'
@@ -401,6 +403,8 @@ export function visitAction(v:Visit){
   if(prompt&&prompt!=='Bring a car'&&prompt!=='Stop here')return prompt
   if(v.swimming||v.jump||v.climb)return ''
   if(v.driving)return Math.abs(v.car.speed)<.35?'Exit '+name:''
+  const shop=entrance(v.foot)
+  if(shop&&!v.career?.patrol)return 'Enter '+venues[shop].name
   if(distance(v.foot,v.car)<3.4)return (f?.bike?'Ride ':'Drive ')+name
   return !v.career?.job&&!v.career?.patrol&&depot(v)?'Enter garage':''
 }
@@ -448,14 +452,27 @@ export function move(v:Visit,i:Input,press:boolean,wet:boolean|number=false){
   if(room){
     v.tick++
     if(press){
+      if(room.shop){
+        if(atCounter(room)){
+          if(!room.served)return 'Open Service'
+          delete room.served
+          return 'Grazie!'
+        }
+        if(room.z<=1)return 'Walk to the counter or back to the entrance'
+        delete career(v).room
+        v.foot.speed=0;v.foot.heading=Math.PI
+        return 'Calata Cuneo'
+      }
       if(room.z<=0)return 'Open Service'
       delete career(v).room;v.foot.speed=0;return 'Outside the garage'
     }
-    const x=i.steer,z=i.brake-i.forward
-    v.foot.speed=Math.hypot(x,z)*2.5
+    const scale=Math.max(1,Math.hypot(i.steer,i.brake-i.forward))
+    const x=i.steer/scale,z=(i.brake-i.forward)/scale
+    const width=room.shop?3:3.6
+    const u=clamp(room.x+x/24,-width,width),w=clamp(room.z+z/24,room.shop?-.94:-1.3,2.4)
+    v.foot.speed=60*Math.hypot(u-room.x,w-room.z)
     if(x||z)v.foot.heading=Math.atan2(x,-z)
-    room.x=clamp(room.x+x/24,-3.6,3.6)
-    room.z=clamp(room.z+z/24,-1.3,2.4)
+    room.x=u;room.z=w
     return ''
   }
   if(v.career?.album?.trial){
@@ -516,6 +533,12 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
   if(press&&visitAction(v)){
     const msg=handoff(v)
     if(msg)return msg
+    const shop=!drive&&entrance(v.foot)
+    if(shop&&visitAction(v)==='Enter '+venues[shop].name){
+      career(v).room={x:0,z:2,shop}
+      v.foot.speed=0;v.foot.heading=0
+      return 'Walk up to the counter to order'
+    }
     if(!drive&&visitAction(v)==='Enter garage'){
       career(v).room={x:0,z:2};v.foot.speed=0;v.foot.heading=0
       return 'Walk up to the desk · Open Service'

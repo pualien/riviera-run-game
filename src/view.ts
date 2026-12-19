@@ -1,3 +1,5 @@
+import {diningRoom} from './quayDining'
+import type {Venue} from './quayMenu'
 import type {CoastalWeather} from './coastalRain'
 import {cascadeChunk} from './daylight'
 import {officina} from './officina'
@@ -40,6 +42,7 @@ export async function makeView(canvas:HTMLCanvasElement){
   const riviera=imperiaView(camera,m,tex,contactMat,renderer,small)
   const post=finish(renderer,camera,riviera)
   riviera.scene.environment=map
+  const dining=new Map<Venue,ReturnType<typeof diningRoom>>()
   let garage:ReturnType<typeof officina>|undefined
   let scale=1,yaw=0,first=true
   function resize(level=scale){
@@ -64,6 +67,15 @@ export async function makeView(canvas:HTMLCanvasElement){
     },
     get yaw(){return yaw},get scale(){return scale},
     render(s:State,dt:number,look:{x:number,y:number,center:boolean},weather:CoastalWeather,reduced=false,night=0,cycle=false){
+      const shop=s.imperia?.career?.room?.shop
+      if(shop){
+        if(!dining.has(shop))dining.set(shop,diningRoom(shop,m,map,contactMat))
+        const room=dining.get(shop)!
+        room.update(s,dt,camera.aspect,reduced)
+        renderer.render(room.scene,room.camera)
+        yaw=0;first=true
+        return
+      }
       if(s.imperia?.career?.room){
         garage??=officina(m,riviera.footprint,map)
         garage.update(s.imperia,dt,camera.aspect)
@@ -76,6 +88,6 @@ export async function makeView(canvas:HTMLCanvasElement){
       first=false
       post.render(riviera.scene,tex.wet.value>0,scale>.76&&!lowTier,s.imperia!.tick/60,riviera.warmth,ultra,dt,Math.max(weather.cloud,night),reduced)
     },
-    dispose(){T.ShaderChunk.lights_fragment_begin=original;garage?.dispose();riviera.dispose();map.dispose();blob.dispose();contactMat.dispose();post.dispose();renderer.dispose()}
+    dispose(){T.ShaderChunk.lights_fragment_begin=original;garage?.dispose();dining.forEach(room=>room.dispose());riviera.dispose();map.dispose();blob.dispose();contactMat.dispose();post.dispose();renderer.dispose()}
   }
 }

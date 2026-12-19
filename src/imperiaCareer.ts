@@ -1,3 +1,4 @@
+import type {Room} from './quayMenu'
 import {album,finishJob,type Album,type Chapter} from './sunday'
 import {selected,type Vehicle} from './fleet'
 import {imperia,person,sights,trafficLights,type Stop,type Visit,type XY} from './imperia'
@@ -7,7 +8,7 @@ export type Job={chapter?:Chapter,kind:'delivery'|'taxi',client:string,pickup:St
 export type Career={
   cash:number,done:number,owned:string[],damage:Record<string,number>,job?:Job,
   speeding:number,patrol?:{trail:XY[],car:XY & {heading:number},close:number,away:number},
-  room?:XY,album?:Album
+  room?:Room,album?:Album
 }
 export function career(v:Visit):Career{
   return v.career??={cash:0,done:0,owned:[],damage:{},speeding:0}
@@ -19,7 +20,7 @@ export const damage=(v:Visit)=>career(v).damage[v.vehicle??'lampo']??0
 export const repairCost=(v:Visit)=>album(v).properties.includes(0)?0:Math.ceil(damage(v)*.65)
 export function service(v:Visit,f?:Vehicle){
   const c=career(v),cost=f?price(f):repairCost(v)
-  if(!c.room||c.cash<cost||f&&c.owned.includes(f.id))return false
+  if(!c.room||c.room.shop||c.cash<cost||f&&c.owned.includes(f.id))return false
   c.cash-=cost
   if(f)c.owned.push(f.id)
   else c.damage[v.vehicle??'lampo']=0
