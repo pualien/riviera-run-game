@@ -1,3 +1,17 @@
+// Metres east of the start of the apron, distance inland from the water.
+export const covers=[[14,14.4],[37,10.6],[69,13.8],[92,10.3],[121,15.2],[151,10.5],
+  [167,14.9],[198,9.7],[218,13.9],[249,15.4],[277,10.4],[299,14.1]]
+
+// Roll over the rounded rim rather than stepping up at the edge.
+export function coverContact(u:number,d:number){
+  if(u<0||u>308||d<9||d>16)return 0
+  for(const [x,y] of covers){
+    if(Math.abs(x-u)>.48)continue
+    return Math.max(0,Math.min(1,(.48-Math.hypot(x-u,y-d))/.21))
+  }
+  return 0
+}
+
 // One simulation clock across streamed chunks. Rewinding a visit clears its history.
 export function moistureClock(){
   let last=-1,soaked=-Infinity

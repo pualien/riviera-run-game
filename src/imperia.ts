@@ -1,3 +1,4 @@
+import {driveCar} from './carHandling'
 import {approachFixtures,gardenBoundary} from './streetApproaches'
 import {pavementHeight} from './streetPaving'
 import {pierAt} from './dante'
@@ -541,15 +542,16 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:boolean){
     const allowForward=i.forward&&!i.hard&&!v.driveLock&&p.speed>=-.05
     const want=allowReverse?-1:allowForward?1:0
     v.braking=brakingToStop||(i.brake>0&&p.speed<=0&&!!v.brakeLock)
-    const grip=(wet?.74:1)*(f?.grip??1),top=(f?.speed??30)*(1-damage(v)*.005)
-    const accel=f?.accel??8,brakeRate=f?.brake??15,coast=f?.pedal?1:3
-    const rate=i.hard?21:brakingToStop?brakeRate:want?accel:coast
+    const top=(f?.speed??30)*(1-damage(v)*.005)
     const targetSpeed=i.hard?0:want<0?(f?.bike?-2:-7):want>0?top:0
-    p.speed=approach(p.speed,targetSpeed,rate*grip/60)
-    const slide=f?.bike?0:i.steer*clamp((p.speed-6)/12,0,1)*(i.hard?.53:wet?.17:.055)/(f?.grip??1)
-    v.slip=approach(v.slip??0,slide,(i.hard?.042:.014)*grip)
-    v.steer=approach(v.steer,i.steer*Math.min(.55,Math.atan(25/Math.max(1,p.speed**2)))*(f?.turn??1),.044*(f?.turn??1))
-    p.heading+=p.speed*Math.tan(v.steer)/155+v.slip*.023
+    if(f?.bike){
+      const grip=(wet?.74:1)*f.grip
+      const rate=i.hard?21:brakingToStop?f.brake:want?f.accel:f.pedal?1:3
+      p.speed=approach(p.speed,targetSpeed,rate*grip/60)
+      v.slip=0
+      v.steer=approach(v.steer,i.steer*Math.min(.55,Math.atan(25/Math.max(1,p.speed**2)))*f.turn,.044*f.turn)
+      p.heading+=p.speed*Math.tan(v.steer)/155
+    }else driveCar(v,i,f,targetSpeed,wet,(x,z)=>imperia.height(x,z))
   }else{
     const len=Math.hypot(gas,i.steer)
     p.speed=approach(p.speed,Math.min(1,len)*(v.swimming?1.55:i.run?6:2.7),.36)

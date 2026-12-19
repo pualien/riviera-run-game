@@ -21,7 +21,7 @@ import {streetReflection} from './streetLight'
 import {sanctuary} from './imperiaSanctuary'
 import {crossingPaint,pavementLight} from './streetSurvey'
 import {colombo,colomboFront} from './colombo'
-import {moistureClock} from './surfaceWeather'
+import {coverContact,moistureClock} from './surfaceWeather'
 import {foreshore} from './imperiaSurf'
 import {survey,vegetation,vergeCover,colomboHeight,registered} from './imperiaSurvey'
 import {buildingUse,specialWall} from './imperiaBuildings'
@@ -30,7 +30,7 @@ import {vehicleImages} from './vehicleImages'
 import {beach} from './imperiaBeach'
 import {coachwork,lighting} from './rivieraLight'
 import {greenery,vergePlants,hipRoof,skyline,type Plant} from './rivieraLandscape'
-import {blocks} from './calata'
+import {blocks,lip} from './calata'
 import {calata} from './calataView'
 import {photograph,repeatScan,StreetFronts} from './imperiaPhotos'
 import {hinterland,landmarks,surface,waterfront} from './imperiaArt'
@@ -686,7 +686,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       let average=0
       for(let n=0;n<4;n++){
         const right=n%2?.788:-.788,front=n<2?1.31:-1.31
-        const ground=height(c.x+cos*right+sin*front,c.z+sin*right-cos*front)
+        const x=c.x+cos*right+sin*front,z=c.z+sin*right-cos*front
+        const ground=height(x,z)+.018*coverContact(x-2465,lip(x)-z)
         const plane=mount.position.y-.04+front*Math.tan(pitch)+right*Math.tan(roll)
         offsets[n]=clamp(ground-plane,-.052,.052)
         average+=offsets[n]*.25

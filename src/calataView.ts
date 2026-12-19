@@ -1,3 +1,4 @@
+import {quaySurface} from './quaySurface'
 import type {Level} from './boatMotion'
 import {apronHeight} from './surfaceWeather'
 import {buildRide,streetScooter} from './fleetView'
@@ -42,6 +43,7 @@ function arch(){
 function architecture(parent:T.Group,tex:Textures,lights:Lighting){
   const box=new T.BoxGeometry(),vault=arch(),plane=new T.PlaneGeometry()
   const pipe=new T.CylinderGeometry(.5,.5,1,8),bloom=new T.IcosahedronGeometry(.55,0)
+  const lantern=new T.MeshStandardMaterial({color:0xffe6bc,emissive:0xffb05c,emissiveIntensity:0})
   const finish=new T.MeshStandardMaterial({roughness:.79})
   const glass=new T.MeshStandardMaterial({roughness:.24,metalness:.15,emissive:0x14252a})
   glass.onBeforeCompile=s=>{
@@ -151,6 +153,12 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
         put(tex.stone,box,marble,u-span*.5,1.28,.6,.36,2.62,1.08)
         trim(marble,u-span*.5,2.5,.65,.52,.17,1.15)
         trim(0x716456,u-span*.5,.23,.65,.51,.5,1.1)
+        // Bracket and frosted glass on the street face of the arcade pier.
+        const pier=u-span*.5
+        trim(iron,pier,2.29,1.27,.063,.065,.37)
+        trim(iron,pier,2.25,1.42,.25,.056,.25)
+        put(lantern,pipe,0xffffff,pier,2.1,1.42,.163,.265,.163)
+        trim(iron,pier,1.95,1.42,.19,.04,.19)
         // Encode the window display in the instance colour, independent of street orientation.
         if(shop){
           put(clearPane,sheet,0xffffff,u,1.34,.197,span-.13,2.61,1)
@@ -286,7 +294,10 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
     letters.setAttribute('uv',new T.Float32BufferAttribute(coords,2))
     near.add(new T.Mesh(letters,signs))
   }
-  return (x:number,low:boolean)=>{for(const a of areas)a.near.visible=Math.abs(a.x-x)<(low?57:96)}
+  return (x:number,low:boolean)=>{
+    lantern.emissiveIntensity=lights.late.value*3.8
+    for(const a of areas)a.near.visible=Math.abs(a.x-x)<(low?57:96)
+  }
 }
 
 export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material,lights:Lighting,bounce:ReturnType<typeof districtBounce>,level:Level){
@@ -500,18 +511,21 @@ function pavement(parent:T.Group,tex:Textures,lights:Lighting){
     pos.setXYZ(i,x,apronHeight(x-2465,d),lip(x)-d)
   }
   g.computeVertexNormals()
+  const field=quaySurface(parent)
   const mat=new T.MeshStandardMaterial({map:tex.road.map,normalMap:tex.road.normalMap,roughness:.94})
   mat.onBeforeCompile=s=>{
+    s.uniforms.quayField={value:field}
     s.uniforms.stoneMap={value:tex.stone.map}
     s.uniforms.stoneNR={value:tex.stone.normalMap}
     s.vertexShader='varying vec2 street;\n'+s.vertexShader.replace('#include <uv_vertex>',`
       #include <uv_vertex>
       street=vec2(position.x-2465.,1403.9-(position.x-2465.)*.069-position.z);
       vMapUv=street*.21;vNormalMapUv=vMapUv;`)
-    s.fragmentShader='varying vec2 street;uniform sampler2D stoneMap,stoneNR;\n'+s.fragmentShader
+    s.fragmentShader='varying vec2 street;uniform sampler2D stoneMap,stoneNR,quayField;\n'+s.fragmentShader
       .replace('#include <map_fragment>',`
         #include <map_fragment>
         float d=street.y;
+        vec3 surfaceField=texture2D(quayField,vec2((street.x+1.)/308.,d/32.)).rgb;
         float aa=clamp(fwidth(d),.006,.26);
         float lane=abs(d-12.4);
         float seam=abs(fract(street.x*.17)*5.88-2.94);
@@ -519,7 +533,7 @@ function pavement(parent:T.Group,tex:Textures,lights:Lighting){
         // Two worn tracks per lane, patched trenches and grit along the gutters.
         float grit=texture2D(map,street*.83).g;
         float wear=rvNoise(street*vec2(.16,1.2));
-        float rut=abs(abs(lane-2.67)-.78+.12*(wear-.5));
+        float rut=abs(abs(lane-3.05)-.78+.12*(wear-.5));
         float tire=1.-smoothstep(.06,.41+aa,rut);
         float gutter=1.-smoothstep(.06,.72+wear*.34,abs(lane-5.86));
         float trench=abs(d-15.72+.08*(wear-.5));
@@ -528,6 +542,13 @@ function pavement(parent:T.Group,tex:Textures,lights:Lighting){
         road*=1.-.19*tire-.33*repair-.32*gutter;
         road+=vec3(.063,.05,.028)*gutter*smoothstep(.33,.56,grit);
         road*=1.-.095*exp(-pow(abs(lane-2.1)*1.8,2.));
+        // Broken tar seams, limited to short stretches and faded below pixel width.
+        float crackPath=abs(lane-3.62+.93*(wear-.5)+.13*(grit-.5)+.17*sin(street.x*2.7));
+        float widthAA=max(.003,fwidth(crackPath));
+        float crack=(1.-smoothstep(.007,.016+widthAA,crackPath))*
+          smoothstep(.43,.64,rvNoise(street*vec2(.31,.1)))*(1.-smoothstep(.025,.16,widthAA));
+        float tarPatch=surfaceField.b*(.9+.3*grit);
+        road*=1.-.39*tarPatch-.52*crack;
         float lines=1.-smoothstep(.049,.05+aa,min(abs(lane-4.45),abs(lane-4.75)));
         float dash=(1.-smoothstep(.055,.058+aa,lane))*smoothstep(1.34,1.49,seam);
         vec3 pavement=texture2D(stoneMap,street*.5).rgb*vec3(1.16,1.12,1.02);
@@ -536,7 +557,12 @@ function pavement(parent:T.Group,tex:Textures,lights:Lighting){
         vec2 joint=abs(fract(slab)-.5);
         pavement*=.73+.24*rvHash(floor(slab));
         pavement*=.78+.22*smoothstep(.0,.034,.5-max(joint.x,joint.y));
-        float paintWear=smoothstep(.055,.28,grit+.18*wear);
+        float paintWear=smoothstep(.053,.32,grit+.17*wear)*(1.-.69*tarPatch);
+        float kerb=1.-smoothstep(.14,.155+aa,abs(lane-6.19));
+        float kerbJoint=abs(fract(street.x*.84)-.5);
+        vec3 coping=vec3(.44,.408,.343)*(.65+.81*grit+.19*wear);
+        coping*=.55+.45*smoothstep(.0,.027+aa,kerbJoint);
+        pavement=mix(pavement,coping,kerb);
         road=mix(road,vec3(.88,.61,.18),lines*paintWear*clamp(tar*3.4,.31,.89));
         road=mix(road,vec3(.85,.79,.64),dash*.76*paintWear);
         float edge=smoothstep(5.96,6.+aa,lane);
@@ -548,15 +574,18 @@ function pavement(parent:T.Group,tex:Textures,lights:Lighting){
         vec3 stand=mix(road,vec3(.84,.80,.67),marking*paintWear*.77);
         diffuseColor.rgb=mix(road,pavement,edge);
         diffuseColor.rgb=mix(stand,diffuseColor.rgb,smoothstep(-filterBay,filterBay,bayBorder));
+        diffuseColor.rgb*=1.-surfaceField.g*(.68-.24*grit);
         diffuseColor.rgb*=1.-.35*smoothstep(20.,23.,d);
         diffuseColor.rgb*=1.-.45*exp(-abs(lane-6.)*6.);
         diffuseColor.rgb*=1.-.21*exp(-abs(lane-5.62)*35.);`)
       .replace('#include <roughnessmap_fragment>',`
-        vec3 surfaceNR=mix(texture2D(normalMap,vNormalMapUv).rgb,texture2D(stoneNR,street*.5).rgb,edge);
-        float roughnessFactor=clamp(surfaceNR.b-(.14*tire+.08*repair)*(1.-edge),.49,.99);`)
+        float stoneMask=edge*smoothstep(-filterBay,filterBay,bayBorder);
+        vec3 surfaceNR=mix(texture2D(normalMap,vNormalMapUv).rgb,texture2D(stoneNR,street*.5).rgb,stoneMask);
+        float roughnessFactor=clamp(surfaceNR.b-(.14*tire+.08*repair+.12*tarPatch+.14*surfaceField.g)*(1.-stoneMask),.49,.99);`)
       .replace('#include <normal_fragment_maps>',perturb)
     roadLighting(s,lights,true)
   }
+  mat.addEventListener('dispose',()=>field.dispose())
   const mesh=new T.Mesh(g,mat)
   mesh.receiveShadow=true;parent.add(mesh)
   return mat

@@ -28,6 +28,12 @@ Boats launch off Borgo Marina. Planes start in flight and keep moving, while hel
 
 With the production preview running, use `node tests/fleet.mjs` to check vehicle selection, movement, steering, save restoration and the touch menu in Chrome.
 
+## Road feel
+
+Cars accelerate more gradually near top speed. A steep descent increases braking distance, and braking while turning uses some of the grip available for steering. On Calata Cuneo, wet cast-iron covers briefly reduce tyre grip. Try the Lampo on the same stretch in dry and wet conditions. Use **S** to brake and release it before pressing it again to reverse.
+
+With the production preview on port 5194, run `node tests/quay-surface.mjs` to capture matching daytime and wet dusk views. Set `QUALITY='&quality=ultra'` on a supported desktop for Ultra.
+
 ## Ultra graphics
 
 On a high-end desktop, enable **Settings → Performance → Ultra graphics** or launch with `?quality=ultra`. The checkbox saves your preference locally. Adaptive rendering remains the default. Touch-only devices, `?low=1` and browsers without floating-point render targets or 4096-pixel texture support skip Ultra.

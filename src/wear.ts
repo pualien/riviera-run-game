@@ -4,7 +4,7 @@ import {ground,roads,side} from './roads'
 
 // Cast access covers following the street grade. The ribs have physical relief,
 // so the sun never flashes off an entire perfectly flat cap at once.
-export function ironwork(){
+export function coverGeometry(){
   const parts:T.BufferGeometry[]=[]
   function add(g:T.BufferGeometry,colour:number){
     const c=new T.Color(colour),rgb=[]
@@ -19,7 +19,11 @@ export function ironwork(){
     const length=2*Math.sqrt(.286**2-(i*.053)**2)
     add(new T.BoxGeometry(length,.009,.017).translate(0,.014,i*.053),0x625e55)
   }
-  const geo=mergeGeometries(parts)
+  return mergeGeometries(parts)
+}
+
+export function ironwork(){
+  const geo=coverGeometry()
   const capacity=Object.values(roads).reduce((sum,path)=>sum+Math.ceil(path[path.length-1].s/26),0)
   const covers=new T.InstancedMesh(geo,new T.MeshStandardMaterial({vertexColors:true,metalness:.5,roughness:.79}),capacity)
   const pose=new T.Object3D()

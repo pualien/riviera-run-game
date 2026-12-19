@@ -55,7 +55,7 @@ export function roadLighting(s:T.WebGLProgramParametersWithUniforms,lights:Light
         roughnessFactor=mix(roughnessFactor,.41+.37*gap,grate);
         outlet=1.-smoothstep(.0,.73,rim);
         retention=.19*gutter+.085*tire+.066*repair-.059*(1.-edge)*(1.-lane/6.);
-        retention=mix(retention,-.085,edge);
+        retention=mix(retention-.07*tarPatch,-.085,stoneMask)+.095*surfaceField.g;
       `:`
         dune(rvPoint,beach,rvWet,diffuseColor.rgb,roughnessFactor,normal);
         // Uneven saw cuts and bitumen seals in local resurfacing jobs.
@@ -103,13 +103,13 @@ export function roadLighting(s:T.WebGLProgramParametersWithUniforms,lights:Light
         vec2 delta=rvPoint-rvCar.xy;
         float side=abs(dot(delta,rvCar.zw))-.78;
         float rear=dot(delta,vec2(-rvCar.w,rvCar.z));
-        outgoingLight+=vec3(.23,.009,.002)*exp(-side*side*4.-abs(rear-2.46)*1.5)*(.5+waterFilm);
+        outgoingLight+=rvLate*vec3(.23,.009,.002)*exp(-side*side*4.-abs(rear-2.46)*1.5)*(.5+waterFilm);
         ${quay?`
           float along=mod(rvPoint.x-2495.+10.,20.)-10.;
           float across=rvPoint.y-1398.+(rvPoint.x-2495.)*.064;
           float lamp=exp(-.066*(along*along+across*across))*step(2487.,rvPoint.x)*step(rvPoint.x,2724.);
-          float cafe=smoothstep(15.,24.,street.y)*(.63+.37*sin(street.x*1.8));
-          outgoingLight+=(lamp*1.4+cafe*.83)*vec3(1.,.51,.19)*(diffuseColor.rgb+.06+waterFilm*.16);
+          float cafe=surfaceField.r*(1.-.42*surfaceField.g);
+          outgoingLight+=rvLate*(lamp*1.4+cafe*1.85)*vec3(1.,.52,.21)*(diffuseColor.rgb+.06+waterFilm*.16);
         `:''}
       }
       #include <opaque_fragment>

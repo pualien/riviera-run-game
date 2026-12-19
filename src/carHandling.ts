@@ -1,0 +1,51 @@
+import {lip} from './calata'
+import {coverContact} from './surfaceWeather'
+import {approach,clamp} from './motion'
+import type {Visit} from './imperia'
+import type {Vehicle} from './fleet'
+import type {Input} from './types'
+
+const wheelbase=2.58
+type Grade=(x:number,z:number)=>number
+
+// One 60 Hz simulation tick. The wheelbase and steering angle determine
+// curvature. Use the axle contacts rather than the camera's smoothed pitch.
+export function driveCar(v:Visit,i:Input,f:Vehicle|undefined,target:number,wet:boolean,height:Grade){
+  const p=v.car,speed=Math.abs(p.speed),turn=f?.turn??1
+  const forward=Math.sin(p.heading)*wheelbase/2,north=Math.cos(p.heading)*wheelbase/2
+  const rise=height(p.x+forward,p.z-north)-height(p.x-forward,p.z+north)
+  // Terrain samples near retaining walls can be several metres apart vertically.
+  const gravity=9.81*clamp(rise/Math.hypot(wheelbase,rise),-.22,.22)
+  let grip=(wet?.74:1)*(f?.grip??1)
+  if(wet&&p.x>2462&&p.x<2776&&p.z>1340&&p.z<1410){
+    // Each wet iron contact reduces the available force on that wheel only.
+    const sideX=Math.cos(p.heading)*.788,sideZ=Math.sin(p.heading)*.788
+    let iron=0
+    for(const axle of [-1,1])for(const side of [-1,1]){
+      const x=p.x+axle*forward+side*sideX,z=p.z-axle*north+side*sideZ
+      iron+=coverContact(x-2465,lip(x)-z)
+    }
+    grip*=1-.09*iron
+  }
+  const braking=!!v.braking
+  const steerLimit=Math.min(.55,Math.atan(25/Math.max(1,speed*speed)))
+  v.steer=approach(v.steer,i.steer*steerLimit*turn,.044*turn)
+  const curvature=Math.tan(v.steer)/wheelbase
+  const lateral=speed*speed*Math.abs(curvature)
+  // Share the contact patch between lateral force and acceleration/braking.
+  // Reserve some steering authority under braking for keyboard control.
+  const load=clamp(lateral/(10.5*grip),0,1)
+  const traction=grip*Math.sqrt(1-.48*load*load)
+  const power=(f?.accel??8)*(1-.72*clamp(speed/(f?.speed??30),0,1)**2)
+  const coast=2.35+.0035*speed*speed
+  const rate=i.hard?15.6*traction:braking?(f?.brake??15)*.71*traction:
+    target?power*traction:coast
+  // approach prevents gravity from crossing zero while braking or stationary.
+  const direction=Math.sign(target-p.speed)
+  p.speed=approach(p.speed,target,Math.max(.15,rate-gravity*direction)/60)
+  const cornerLimit=10.5*grip*(braking?.78:1)
+  const response=Math.min(1,cornerLimit/Math.max(.01,lateral))
+  const slide=i.steer*clamp((speed-6)/12,0,1)*(i.hard?.53:wet?.17:.055)/(f?.grip??1)
+  v.slip=approach(v.slip??0,slide,(i.hard?.042:.014)*grip)
+  p.heading+=p.speed*curvature*response/60+v.slip*.023
+}
