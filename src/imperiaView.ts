@@ -1,5 +1,6 @@
+import {courierMotion} from './courier'
 import {villaApproach,cascioneShops} from './streetApproachArt'
-import {foundation,terrainStep} from './streetPaving'
+import {foundation,terrainStep,pavementHeight} from './streetPaving'
 import {parasioHouse,parasioWall} from './parasio'
 import {danteWall} from './dante'
 import {districtWindow,groundPixels} from './streaming'
@@ -21,7 +22,7 @@ import {streetReflection} from './streetLight'
 import {sanctuary} from './imperiaSanctuary'
 import {crossingPaint,pavementLight} from './streetSurvey'
 import {colombo,colomboFront} from './colombo'
-import {coverContact,moistureClock} from './surfaceWeather'
+import {apronHeight,coverContact,moistureClock} from './surfaceWeather'
 import {foreshore} from './imperiaSurf'
 import {survey,vegetation,vergeCover,colomboHeight,registered} from './imperiaSurvey'
 import {buildingUse,specialWall} from './imperiaBuildings'
@@ -110,6 +111,12 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   hinterland(scene)
   const fountain=landmarks(scene),wind=beach(scene,tex)
   const car=makeLampo(),walker=models.person('courier'),driver=models.person('courier')
+  const motion=courierMotion(walker.root)
+  function soleHeight(x:number,z:number){
+    const d=lip(x)-z
+    if(x>=2464&&x<=2772&&d>=1.07&&d<=30.87)return apronHeight(x-2465,d)+.003
+    return pavementHeight(imperia,x,z)+.008
+  }
   const footShadow=new T.Mesh(new T.PlaneGeometry(1.03,.82).rotateX(-Math.PI/2),shade)
   footShadow.position.y=.018;walker.root.add(footShadow)
   // Separate tire contacts keep all four corners grounded in open shade.
@@ -669,7 +676,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     }
     const boat=afloat(v,f?.boat?f:undefined,s.dusk,reduced)
     const climb=v.climb?v.climb.tick/48:0
-    const jump=Math.sin(Math.PI*(v.jump??0)/42)*.88+Math.sin(climb*Math.PI)*.65
+    const flight=(v.jump??0)/42
+    const jump=4*.88*flight*(1-flight)+Math.sin(climb*Math.PI)*.65
     const waterY=v.swimming?level(p.x,p.z,v.tick/60):0
     const floor=v.swimming?imperia.beachFloor(p):-Infinity
     const swim=v.swimming?clamp((waterY-floor-.35)/.89,0,1)*(1-climb):0
@@ -731,18 +739,17 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     if(passenger.root.visible)passenger.update(dt,0,'seated')
     driver.root.visible=v.driving
     if(v.driving){driver.jacket(fabrics[s.life.outfit]);driver.update(dt,0,'seated')}
-    walker.root.position.set(p.x,y+.04,p.z);walker.root.rotation.y=-p.heading
+    const onLand=!v.swimming&&!v.climb&&!boat&&!lift
+    const groundY=onLand&&!v.driving?soleHeight(p.x,p.z):y+.04
+    walker.root.position.set(p.x,onLand?groundY+jump:y+.04,p.z);walker.root.rotation.y=-p.heading
+    footShadow.visible=onLand
+    footShadow.position.y=.008-jump
+    footShadow.scale.setScalar(1-.48*jump)
+    models.coatWet.value=v.swimming?1:weather.film*(sheltered(p.x,p.z)?.47:1)
     if(!v.driving){
       walker.jacket(fabrics[s.life.outfit])
-      walker.update(dt,p.speed,v.climb?'lift':'idle',climb,undefined,swim)
-      if(v.jump||v.climb){
-        for(const side of ['L','R']){
-          const leg=walker.root.getObjectByName('Thigh'+side)!
-          leg.rotation.x+=jump*(side==='L'?.9:.38)
-          walker.root.getObjectByName('Shin'+side)!.rotation.x-=jump*.84
-          walker.root.getObjectByName('Arm'+side)!.rotation.x+=jump*(v.climb?2.3:.66)
-        }
-      }
+      motion.reset()
+      walker.update(dt,p.speed,v.climb?'lift':'idle',climb,onLand&&!v.jump?soleHeight:undefined,swim)
     }
     marker.visible=!!v.goal
     if(v.goal)marker.position.set(v.goal.x,height(v.goal.x,v.goal.z)+4,v.goal.z)
@@ -769,6 +776,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     else if(v.driving&&Math.abs(c.speed)>.12){
       yaw+=angle(c.heading-yaw)*(1-Math.exp(-dt*7));tilt*=Math.exp(-dt*3)
     }
+    if(!v.driving)motion.update(v.tick/60,dt,p.speed,p.heading,yaw,walker.phase(),jump,!!v.swimming,!!v.climb,reduced,cut)
     const vertical=camera.aspect<.86,back=(v.driving?f?.back??7.3:4)*(vertical?(f?.air?1.95:1.26):1)
     const cameraPitch=boat?(reduced?0:pitch*.45):pitch
     aim.set(p.x,(boat&&reduced?0:y)+(v.swimming?1.64:f?.air?0:f?.bike&&v.driving?1.08:1.48),p.z)

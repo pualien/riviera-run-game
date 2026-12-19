@@ -1,3 +1,4 @@
+import {tailor,courierSurface} from './courier'
 import {residents,residentHair,gait,type Resident} from './residents'
 import {scan,perturb} from './surfaces'
 import {cast,headwear,type Name} from './cast'
@@ -370,6 +371,7 @@ export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:
     dye(mesh,style)
     if(style==='courier')mesh.geometry=mesh.geometry.clone()
     portrait(mesh.geometry,style)
+    if(style==='courier')tailor(mesh.geometry)
     if(style==='Teo')receivingHand(mesh)
     blinkTarget(mesh.geometry,residents[style as Resident]?.base??style)
     wardrobe.set(style,mesh.geometry)
@@ -618,7 +620,12 @@ export async function loadPeople(){
   })
   const wardrobe=new Map<Style,T.BufferGeometry>()
   const detail=crowdDetail(new Uint16Array(far as ArrayBuffer))
-  return {person:(style?:Style)=>person(courier,wardrobe,style,detail)}
+  const player=courierSurface(jacket.material)
+  return {coatWet:player.damp,person:(style?:Style)=>{
+    const actor=person(courier,wardrobe,style,detail)
+    if(!style||style==='courier')(part(actor.root,'Jacket') as T.SkinnedMesh).material=player.mat
+    return actor
+  }}
 }
 
 export async function loadModels(){

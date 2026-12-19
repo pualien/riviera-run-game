@@ -49,8 +49,8 @@
     "primitives": 10
   },
   "courier": {
-    "bytes": 1220672,
-    "gzip": 405056,
+    "bytes": 1220696,
+    "gzip": 403610,
     "triangles": 24140,
     "materials": 1,
     "primitives": 1
