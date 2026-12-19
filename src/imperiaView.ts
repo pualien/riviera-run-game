@@ -635,9 +635,9 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     breeze.value=reduced?0:v.tick/60
     foliage.update(p.x,p.z);verges.update(p.x,p.z)
     promenade?.(v,dt,low,s.dusk,reduced)
-    residents.update(v,dt,low,s.dusk)
+    residents.update(v,dt,low,s.dusk,reduced)
     story.update(v,reduced)
-    clock.value=v.tick/60;bob(clock.value,s.dusk);fountain(clock.value);wind(clock.value,p.x,p.z,breeze.value)
+    clock.value=v.tick/60;bob(clock.value,s.dusk);fountain(clock.value,p.x,p.z);wind(clock.value,p.x,p.z,breeze.value)
     const f=selected(v)
     if(ride?.root.name!==f?.name){
       // Detach shared parts before disposing a previous selection.

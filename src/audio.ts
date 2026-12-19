@@ -1,3 +1,4 @@
+import {fountainSite,marinaBell,theatreCafe} from './neighbourhoods'
 import {lip,serviceTables,servicePose,local,tableService} from './calata'
 import {sheltered,showerStrength} from './coastalRain'
 import {selected} from './fleet'
@@ -15,6 +16,22 @@ export function spatial(listener:Point,yaw:number,source:Point,indoors=false){
   const side=(x*Math.cos(yaw)+z*Math.sin(yaw))/Math.max(1,d)
   const volume=(indoors?.16:1)*Math.max(0,1-d/34)**2
   return {d,pan:Math.max(-1,Math.min(1,side)),volume}
+}
+
+export function streetCue(p:Point,tick:number,last:number){
+  const elapsed=tick-last
+  if(elapsed<=0||elapsed>=60)return
+  const crossed=(period:number,at:number)=>(tick+period-at)%period<elapsed
+  if(Math.hypot(p.x-marinaBell.x,p.z-marinaBell.z)<31){
+    if(crossed(1379,208))return 'bell'
+    if(crossed(879,531))return 'gull'
+  }
+  const d=Math.hypot(p.x-theatreCafe.x,p.z-theatreCafe.z)
+  if(d<15&&crossed(677,98))return 'coffee'
+  if(d<7){
+    if(crossed(1860,153))return 'question'
+    if(crossed(1860,385))return 'reply'
+  }
 }
 
 // Skip the artificial closing edges of Imperia.sea.
@@ -47,6 +64,8 @@ export class Sound {
   private engine!:GainNode
   private road!:GainNode
   private wind!:GainNode
+  private spray!:GainNode
+  private sprayPan!:StereoPannerNode
   private wash!:GainNode
   private washPan!:StereoPannerNode
   private sampled={x:Infinity,z:Infinity}
@@ -114,11 +133,14 @@ export class Sound {
       this.wash=ctx.createGain();this.wash.gain.value=0
       this.washPan=ctx.createStereoPanner()
       this.wash.connect(this.washPan).connect(this.master)
-      for(const hz of [460,1900]){
+      this.spray=ctx.createGain();this.spray.gain.value=0
+      this.sprayPan=ctx.createStereoPanner()
+      this.spray.connect(this.sprayPan).connect(this.master)
+      for(const hz of [460,1900,3450]){
         const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter()
         source.buffer=buffer;source.loop=true
         filter.type='bandpass';filter.frequency.value=hz;filter.Q.value=.68
-        source.connect(filter).connect(this.wash);source.start(0,hz/1000)
+        source.connect(filter).connect(hz===3450?this.spray:this.wash);source.start(0,hz/1000)
       }
       for(const [gain,frequency] of [[this.road,860],[this.wind,365]] as const){
         const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter()
@@ -172,6 +194,22 @@ export class Sound {
     const passing=visit?.motorists??[]
     const traffic=passing.map(a=>({x:a.x,z:a.z,heading:a.heading,speed:a.speed}))
     if(visit&&nearDante(p))for(const car of visit.traffic??[])traffic.push({...trafficPose(car.travel),speed:car.speed})
+    if(visit){
+      const cue=streetCue(p,visit.tick,this.lastTick)
+      if(cue){
+        const pos=spatial(p,yaw,cue==='bell'||cue==='gull'?marinaBell:theatreCafe)
+        const level=pos.volume*(driving?.4:1)
+        if(cue==='question'||cue==='reply'){
+          const line=cue==='question'?'A che ora comincia lo spettacolo?':'Alle nove, al Cavour.'
+          if(!driving&&!this.talking&&t>=this.duck&&caption(line)&&voices)
+            this.speak(line,volume*level*.46,true,Number(cue==='reply'))
+        }else if(c&&volume){
+          if(cue==='coffee')this.crockery(c,pos.pan,level)
+          if(cue==='gull')this.gull(c,pos.pan,level)
+          if(cue==='bell')this.chime(c,pos.pan,level,[[635,.04,0],[1292,.019,0],[1938,.013,.008],[635,.018,.42]],.85)
+        }
+      }
+    }
     if(visit&&local(p)){
       traffic.push(...visit.quayTraffic??[])
       const elapsed=visit.tick-this.lastTick
@@ -230,7 +268,7 @@ export class Sound {
         caption(Math.abs(pos.pan)<.3?'[Scooter approaching]':pos.pan<0?'[Scooter on the left]':'[Scooter on the right]')
       }
     }
-    if(!c)return
+    if(!c){this.lastTick=visit?.tick??s.worldTick;return}
     const listening=driving||!visit&&s.shore.ride
     this.radio.tune(c,this.master,station,listening?music*((t<this.duck||this.talking) ? .12 : .42):0)
     const ride=visit?selected(visit):undefined
@@ -278,6 +316,9 @@ export class Sound {
     const swell=.64+.24*Math.cos(t*1.41)+.12*Math.sin(t*2.35)
     this.wash.gain.setTargetAtTime(wash*swell*(driving?.12:.23),t,.26)
     this.washPan.pan.setTargetAtTime(shore.pan*.78,t,.22)
+    const spray=visit&&nearDante(p)?spatial(p,yaw,fountainSite):undefined
+    this.spray.gain.setTargetAtTime((spray?.volume??0)*(driving?.13:.34)*(1+.075*Math.sin((visit?.tick??0)/60*3.1)),t,.15)
+    this.sprayPan.pan.setTargetAtTime(spray?.pan??0,t,.09)
     const rainfall=visit?showers?showerStrength(visit.tick/60)*(sheltered(p.x,p.z)?.22:1):0:rain(s)
     this.road.gain.setTargetAtTime(v*.011+rainfall*(inside?.032:.173),t,.075)
     const market=visit?false:nearest(p.x,p.z).road==='market'
@@ -328,25 +369,28 @@ export class Sound {
     voice.start(t);voice.stop(t+1.02)
   }
   private crockery(c:AudioContext,side:number,volume:number){
+    this.chime(c,side,volume,[[1750,.024,0],[3140,.009,0],[2110,.015,.083]],.19)
+  }
+  private chime(c:AudioContext,side:number,volume:number,partials:number[][],span:number){
     const pan=c.createStereoPanner()
     pan.pan.value=side
     pan.connect(this.master)
     const t=c.currentTime
     let active=0
-    for(const [hz,level,delay] of [[1750,.024,0],[3140,.009,0],[2110,.015,.083]]){
+    for(const [hz,level,delay] of partials){
       const tone=c.createOscillator(),gain=c.createGain()
       tone.frequency.value=hz
       tone.connect(gain).connect(pan)
       gain.gain.setValueAtTime(.0001,t+delay)
       gain.gain.linearRampToValueAtTime(volume*level,t+delay+.003)
-      gain.gain.exponentialRampToValueAtTime(.0001,t+delay+.19)
+      gain.gain.exponentialRampToValueAtTime(.0001,t+delay+span)
       this.tones.add(tone)
       active++
       tone.onended=()=>{
         this.tones.delete(tone);tone.disconnect();gain.disconnect()
         if(!--active)pan.disconnect()
       }
-      tone.start(t+delay);tone.stop(t+delay+.2)
+      tone.start(t+delay);tone.stop(t+delay+span+.01)
     }
   }
   private grit(volume:number,hz:number,span:number,side=0){

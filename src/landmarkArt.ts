@@ -26,13 +26,15 @@ export function frontage(group:T.Group,x:number,z:number,yaw:number,grade=imperi
       // metres, keeping stone grain consistent across openings and returns.
       const geo=mesh.geometry,{position,normal,color}=geo.attributes
       const uv=new Float32Array(position.count*2),mask=new Float32Array(position.count)
-      const pane=new T.Color(glass)
+      const pane=new T.Color(glass),lamp=new T.Color(0xffe6ae)
       for(let i=0;i<position.count;i+=3){
         const nx=Math.abs(normal.getX(i)),ny=Math.abs(normal.getY(i)),nz=Math.abs(normal.getZ(i))
         for(let j=i;j<i+3;j++){
           uv[2*j]=(nx>nz?position.getZ(j):position.getX(j))/2.23
           uv[2*j+1]=(ny>Math.max(nx,nz)?position.getZ(j):position.getY(j))/2.23
-          mask[j]=Math.abs(color.getX(j)-pane.r)<.00001&&Math.abs(color.getZ(j)-pane.b)<.00001?1:0
+          // Encode lanterns separately from reflective glazing.
+          if(color.getX(j)===1&&Math.abs(color.getY(j)-lamp.g)<.00001&&Math.abs(color.getZ(j)-lamp.b)<.00001)mask[j]=2
+          else mask[j]=Math.abs(color.getX(j)-pane.r)<.00001&&Math.abs(color.getZ(j)-pane.b)<.00001?1:0
         }
       }
       geo.setAttribute('uv',new T.BufferAttribute(uv,2))
@@ -107,10 +109,11 @@ export function frontage(group:T.Group,x:number,z:number,yaw:number,grade=imperi
       }
       if(plaster){
         s.uniforms.evening=evening!
-        s.vertexShader='attribute float pane; varying float windowMask;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+        s.vertexShader='attribute float pane; varying float windowMask,lanternMask;\n'+s.vertexShader.replace('#include <begin_vertex>',`
           #include <begin_vertex>
-          windowMask=pane;`)
-        s.fragmentShader='varying float windowMask; uniform float evening;\n'+s.fragmentShader
+          windowMask=step(.5,pane)-step(1.5,pane);
+          lanternMask=step(1.5,pane);`)
+        s.fragmentShader='varying float windowMask,lanternMask; uniform float evening;\n'+s.fragmentShader
           .replace('#include <map_fragment>',`
             vec3 lime=texture2D(map,vMapUv).rgb*vec3(1.43,1.53,1.66);
             diffuseColor.rgb*=mix(vec3(1.),lime,.66*(1.-windowMask));`)
@@ -121,6 +124,7 @@ export function frontage(group:T.Group,x:number,z:number,yaw:number,grade=imperi
             surfaceNR.rg=mix(surfaceNR.rg,vec2(128./255.),windowMask);`)
           .replace('#include <normal_fragment_maps>',perturb)
           .replace('#include <emissivemap_fragment>',`
+            totalEmissiveRadiance+=vec3(2.,1.16,.43)*lanternMask*evening;
             totalEmissiveRadiance+=vec3(.92,.44,.14)*windowMask*evening*
               (.33+.44*smoothstep(0.,6.,facadePoint.y));`)
       }
@@ -140,6 +144,27 @@ export function frontage(group:T.Group,x:number,z:number,yaw:number,grade=imperi
     sign.position.copy(world(u,y,d));sign.rotation.y=yaw
     sign.userData.ownMaterial=sign.receiveShadow=true
     group.add(sign)
+  }
+  function playbill(u:number,title:string,colour:string){
+    const map=paint(256,448,g=>{
+      g.fillStyle=colour;g.fillRect(0,0,256,448)
+      g.strokeStyle='#e1bb79';g.lineWidth=3;g.strokeRect(9,9,238,430)
+      g.textAlign='center';g.fillStyle='#ffedcd';g.font='bold 19px Georgia'
+      g.fillText('TEATRO CAVOUR',128,46)
+      g.fillStyle='#edaf54';g.beginPath();g.arc(128,160,79,0,Math.PI*2);g.fill()
+      g.fillStyle='#f9edce';g.beginPath();g.moveTo(122,98);g.lineTo(122,234);g.lineTo(53,234);g.fill()
+      g.beginPath();g.moveTo(130,131);g.lineTo(130,234);g.lineTo(189,234);g.fill()
+      g.fillStyle='#19333c';g.fillRect(23,243,210,29)
+      g.fillStyle='#ffedcd';g.font='italic bold 40px Georgia';g.fillText(title,128,331,216)
+      g.font='18px Georgia';g.fillText('STAGIONE SERALE',128,379)
+      g.fillText('ORE 21.00',128,410)
+    })
+    b.box(iron,1.53,2.52,.12,u,1.86,.42)
+    const board=new T.Mesh(new T.PlaneGeometry(1.37,2.36),new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0x56514a}))
+    board.position.copy(world(u,1.86,.49));board.rotation.y=yaw
+    board.userData.ownMaterial=true
+    board.material.addEventListener('dispose',()=>map.dispose())
+    group.add(board)
   }
   function drum(u:number,y:number,d:number,r:number,h:number,c:number,top=r,n=16){
     b.append(new T.CylinderGeometry(top,r,h,n),c,u,y,d)
@@ -207,7 +232,7 @@ export function frontage(group:T.Group,x:number,z:number,yaw:number,grade=imperi
     for(const s of sides)b.rail(ivory,.19,vec(0,y+h,d+.39),vec(s*w/2,y,d+.39))
     cornice(y,d+.22,w)
   }
-  return {...b,finish,lettering,drum,dome,column,arch,opening,galleryRail,cornice,cross,pediment,world}
+  return {...b,finish,lettering,playbill,drum,dome,column,arch,opening,galleryRail,cornice,cross,pediment,world}
 }
 type Front=ReturnType<typeof frontage>
 
@@ -269,6 +294,8 @@ function theatre(f:Front){
     f.lettering(s>0?'C A V O U R':'T E A T R O',s*7.9,12,.24,7.8,1.33)
     for(let i=0;i<5;i++)f.box(ivory,.92,.72,.92,s*15.8,.4+i*.88,.31)
   }
+  f.playbill(-10.68,'La riviera','#8c342d')
+  f.playbill(10.68,'Vento di mare','#1c5260')
   f.cornice(5,.37,32.8);f.cornice(13,.32,33)
   f.box(stone,11.6,.38,1.8,0,5.08,1.12)
   f.galleryRail(0,5.26,1.89,11.5)
@@ -510,6 +537,20 @@ export function danteArcade(group:T.Group,a:Arcade,roof:number,plaster:T.MeshSta
     f.append(new T.ExtrudeGeometry(arch,{depth:.65,curveSegments:10,bevelEnabled:false}),lime,c,spring,1.77)
     f.arch(c,spring,2.43,r+.065,.105)
     f.box(ivory,span,.085,2.35,c,deck-.34,1.18)
+    // Pendant lanterns hang inside the soffits, clear of the pedestrian path.
+    f.drum(c,5.08,1.19,.022,1.42,iron,.022,6)
+    f.drum(c,4.35,1.19,.28,.18,iron,.095,6)
+    f.drum(c,4.03,1.19,.14,.47,0xffe6ae,.22,6)
+    f.drum(c,3.77,1.19,.18,.082,iron,.18,6)
+    if(i%2===0){
+      const at=c-span*.5
+      f.box(iron,.66,.23,.27,at,2.66,2.57)
+      for(let j=0;j<7;j++){
+        const px=at+(j-3)*.092
+        f.append(new T.IcosahedronGeometry(.15),j%2?0x325730:0x577239,px,2.78+.07*Math.sin(j),2.65)
+        if(j%3!==0)f.append(new T.IcosahedronGeometry(.081),i%4?0xdb4440:0xffe3c2,px,2.81,2.76)
+      }
+    }
     // Each bay steps with its own threshold. Extend the plinth below grade.
     f.box(stone,span-.02,.72,.24,c,b-.25,.12)
     if(i===4){

@@ -4,6 +4,8 @@
 
 Drive the Lampo from Borgo Marina or stop and press **E** to walk. Press **M** or tap **Map** to search for a street, village or venue. Try **Museo Navale** for the warehouse frontage on Via Scarincio. Choose **Route here** for a driving route or **Travel here** to jump to the destination. Stops marked **On foot** leave the Lampo on a nearby road. Try **Piazza San Giovanni**, **Logge di Santa Chiara**, or **Villa Grock**.
 
+On foot, follow the harbour bell along Banchina Medaglie d’Oro, listen for the fountain at Piazza Dante, or stop by the café near Teatro Cavour on Via Cascione. The playbills and conversations are fictional. Spoken dialogue uses an Italian browser voice when available.
+
 Imperia is the only playable map. Pause to save locally. Continue restores your position in the same browser and profile. Older profiles with no Imperia visit start at the marina.
 
 ## First shift

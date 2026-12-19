@@ -5,11 +5,61 @@ import {cafes,diningBlocks} from './calata'
 import {portico,repeatScan} from './imperiaPhotos'
 import * as T from 'three'
 import {batch} from './bikes'
+import {harbourPoint,marinaBell,fountainSite} from './neighbourhoods'
+import {paint} from './surfaces'
 import {imperia,inside} from './imperia'
 import {berthFleet} from './marina'
 
 const cream=0xf6e6c6,ochre=0xdba671,copper=0x5c786f,stone=0xb6aea1,slate=0x565e65
+// Safety stations attach to the retaining wall and leave the footway clear.
+function marinaFittings(scene:T.Scene){
+  const fittings=batch(),brass=0xc28b47,orange=0xe45125,iron=0x28484f
+  const p=(x:number,y:number,d:number)=>{
+    const {z}=harbourPoint(x,d)
+    return new T.Vector3(x,imperia.height(x,z)+y,z)
+  }
+  for(const x of [791,803,815,829,847,862]){
+    const {yaw}=harbourPoint(x,0),center=p(x,1.31,.055)
+    fittings.rail(iron,.046,p(x,.72,-.06),p(x,1.86,-.06))
+    for(let i=0;i<8;i++){
+      const sweep=i%2?.37:Math.PI/2-.37
+      const start=Math.floor(i/2)*Math.PI/2+(i%2?Math.PI/2-.37:0)
+      fittings.append(new T.TorusGeometry(.343,.087,7,9,sweep).rotateZ(start).rotateY(yaw),
+        i%2?cream:orange,center.x,center.y,center.z)
+    }
+    fittings.append(new T.TorusGeometry(.46,.013,4,32).rotateY(yaw),cream,center.x,center.y,center.z)
+    const base=p(x+1.24,.961,0)
+    for(let k=0;k<4;k++)fittings.append(new T.TorusGeometry(.204-k*.029,.017,5,20)
+      .rotateX(Math.PI/2).scale(1.45,1,.77),0xb08a5a,base.x,base.y,base.z)
+    fittings.rail(iron,.042,p(x+1.23,.91,0),p(x+1.23,1.06,0))
+    fittings.rail(iron,.035,p(x+1.06,1.06,0),p(x+1.40,1.06,0))
+  }
+  const x=marinaBell.x
+  fittings.rail(iron,.04,p(x,1.65,-.06),p(x,2.52,-.06))
+  fittings.rail(iron,.032,p(x,2.48,-.06),p(x+.48,2.48,-.06))
+  const bell=p(x+.37,2.28,-.06)
+  fittings.append(new T.CylinderGeometry(.065,.156,.29,12),brass,bell.x,bell.y,bell.z)
+  fittings.rail(brass,.021,p(x+.37,2.05,-.06),p(x+.37,2.49,-.06))
+  // Enamel harbour signs on the inside face of the stone coping.
+  const map=paint(768,160,g=>{
+    g.fillStyle='#153e54';g.fillRect(0,0,768,160)
+    g.lineWidth=5;g.strokeStyle='#e2c893';g.strokeRect(10,10,748,140)
+    g.fillStyle='#fff4dc';g.font='bold 80px Georgia';g.textAlign='center'
+    g.fillText('BORGO MARINA',384,107,702)
+  })
+  const signs=new T.InstancedMesh(new T.PlaneGeometry(2.12,.44),new T.MeshStandardMaterial({map,roughness:.43}),3)
+  for(const [i,x] of [799,812,841].entries()){
+    const at=p(x,.53,.19),{yaw}=harbourPoint(x,0)
+    signs.setMatrixAt(i,new T.Matrix4().makeRotationY(yaw).setPosition(at))
+  }
+  signs.receiveShadow=true
+  signs.material.addEventListener('dispose',()=>map.dispose())
+  scene.add(signs)
+  fittings.add(scene,.67,.17)
+}
+
 export function waterfront(scene:T.Scene,level:Level){
+  marinaFittings(scene)
   const berths:number[][]=[]
   // Hand-placed runs along the inner edges of the two ports.
   for(const [x,z,u,v,count] of [
@@ -159,22 +209,51 @@ export function landmarks(scene:T.Scene){
   portico(mesh,front,wall,lintel,eave)
   mesh.rotation.y=.19;mesh.position.set(433,imperia.height(433,2729),2729)
   const fountain=batch()
-  const x=2371,z=1148,y=imperia.height(x,z)
+  const {x,z}=fountainSite,y=imperia.height(x,z)
   for(const [r,h,offset,tint] of [[10,1.1,-.38,0x8b6250],[9.8,.14,.18,0x3e5727],[5.3,.96,.58,stone],[5,.1,1.08,0x38848e],[.42,.55,1.3,stone]]){
     fountain.append(new T.CylinderGeometry(r,r,h,32),tint,x,y+offset,z)
   }
+  // Coping blocks and inset bronze nozzles, with a low border of flowers.
+  for(let i=0;i<48;i++){
+    const a=i*Math.PI/24,c=Math.cos(a),s=Math.sin(a)
+    fountain.append(new T.BoxGeometry(.49,.16,.662).rotateY(-a),i%4?0xdbcaac:0xc9bca1,
+      x+c*5.17,y+1.074,z+s*5.17)
+    if(i%3===0)fountain.append(new T.CylinderGeometry(.049,.084,.32,7),copper,x+c*.28,y+1.59,z+s*.28)
+    if(i%12===0)continue
+    for(let j=0;j<4;j++){
+      const b=a+j*.031,r=9.14+.09*Math.sin(i*15+j)
+      const u=x+r*Math.cos(b),v=z+r*Math.sin(b)
+      fountain.append(new T.IcosahedronGeometry(.245).scale(1,.83,1),j%2?0x36592c:0x567136,u,y+.37,v)
+      fountain.append(new T.IcosahedronGeometry(.126),i%12<6?0xde504b:0xffe6bd,u,y+.535,v)
+    }
+  }
   const water=new T.MeshStandardMaterial({color:0xb6e5ea,roughness:.2,transparent:true,opacity:.66})
-  const curve=new T.QuadraticBezierCurve3(new T.Vector3(.2,0,0),
-    new T.Vector3(1,6,0),new T.Vector3(3.9,0,0))
+  const curve=new T.QuadraticBezierCurve3(new T.Vector3(.28,.62,0),
+    new T.Vector3(1.75,5.6,0),new T.Vector3(3.9,0,0))
   const jets=new T.InstancedMesh(new T.TubeGeometry(curve,16,.049,5,false),water,16)
   jets.position.set(x,y+1.12,z)
   for(let i=0;i<16;i++){
     const a=i*Math.PI/8
     jets.setMatrixAt(i,new T.Matrix4().makeRotationY(-a))
   }
-  scene.add(jets)
+  const ripples=new T.InstancedMesh(new T.RingGeometry(.86,1,18).rotateX(-Math.PI/2),water,32)
+  ripples.position.set(x,y+1.142,z)
+  const pose=new T.Object3D()
+  scene.add(jets,ripples)
   fountain.add(scene,.74,.12)
-  return (time:number)=>{jets.scale.y=1+.03*Math.sin(time*3.1)}
+  return (time:number,px:number,pz:number)=>{
+    if(Math.abs(x-px)>180||Math.abs(z-pz)>180)return
+    jets.scale.y=1+.03*Math.sin(time*3.1)
+    for(let i=0;i<32;i++){
+      const angle=Math.floor(i/2)*Math.PI/8
+      const phase=(time*.9+i%2*.5+Math.floor(i/2)*.173)%1
+      pose.position.set(Math.cos(angle)*3.9,.005*(i%2),Math.sin(angle)*3.9)
+      pose.scale.setScalar(.06+.55*phase)
+      pose.updateMatrix()
+      ripples.setMatrixAt(i,pose.matrix)
+    }
+    ripples.instanceMatrix.needsUpdate=true
+  }
 }
 
 // Grain and wavelets use world coordinates, so changing streaming cells cannot

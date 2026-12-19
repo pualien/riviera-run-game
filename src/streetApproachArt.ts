@@ -70,7 +70,7 @@ export function villaApproach(group:T.Group,key:number,plants:Plant[],wall:T.Mes
 }
 
 const fascias=[0x39584e,0x854537,0x3c474e,0x593e32,0x63594b]
-const signs=['LIBRERIA','CAFFÈ','OTTICA','PANETTERIA','FIORI','GELATERIA']
+const signs=['LIBRERIA','FORNO','OTTICA','PANETTERIA','CAFFÈ CAVOUR','GELATERIA','BOTTEGA','FOTO','FIORI','TESSUTI','CARTOLERIA']
 export function cascioneShops(group:T.Group,key:number,plants:Plant[],wall:T.MeshStandardMaterial,evening:{value:number},light:T.Texture){
   for(const [i,[a,b,c,d]] of shops.entries()){
     if(tileKey(a,b)!==key)continue
@@ -97,10 +97,33 @@ export function cascioneShops(group:T.Group,key:number,plants:Plant[],wall:T.Mes
       if(id%5===3&&!signed){
         for(let j=0;j<23;j++)f.box(0x827b70,w,.108,.076,u,h+.16+j*.111,.46)
       }else{
-        // Shallow displays within the outer jambs. Keep the centre door clear.
+        // Alternate hanging garments, still-life displays and books.
+
         for(const side of [-1,1]){
           const center=u+side*w*.334
           f.box(tint,w*.31,.42,.085,center,h+.31,.39)
+          const kind=signed?([1,3,4,5,6].includes(i)?1:i===9?2:0):id%3
+          if(kind===2){
+            f.box(0xb89658,w*.29,.034,.044,center,h+1.91,.436)
+            for(let j=-1;j<=1;j++){
+              const at=center+j*w*.085
+              f.box(0xc9a566,.021,.18,.032,at,h+1.83,.44)
+              f.box([0xe5b652,0xbc4e35,0x478383,0xf5dfb2][(j+id+1)%4],w*.082,.85+.09*j,.09,at,h+1.34,.455)
+            }
+            continue
+          }
+          if(kind===1){
+            for(const shelf of [.65,1.06]){
+              f.box(0x926038,w*.30,.054,.23,center,h+shelf,.45)
+              for(let j=-2;j<=2;j++){
+                const at=center+w*.055*j
+                f.drum(at,h+shelf+.135,.46,.069,.212,j%2?0x47604b:0x8e482d,.056,7)
+                f.drum(at,h+shelf+.146,.46,.07,.092,0xecc78f,.07,7)
+                f.drum(at,h+shelf+.27,.46,.03,.072,0xb08245,.03,7)
+              }
+            }
+            continue
+          }
           const items=[0xbf8d56,0x9e5143,0xcdba92,0x658583,0x75463b]
           for(let row=0;row<(id%3===0?3:1);row++){
             const shelf=h+.57+row*.43
@@ -113,7 +136,7 @@ export function cascioneShops(group:T.Group,key:number,plants:Plant[],wall:T.Mes
           }
         }
       }
-      if(id%3===1&&!signed&&id%5!==3){
+      if((id%3===1&&!signed&&id%5!==3)||((i===4||i===5)&&!signed)){
         f.box(tint,w+.2,.095,1.37,u,h+2.92,.94,0,.25)
         f.box(tint,w+.2,.2,.08,u,h+2.68,1.59)
         for(let j=-4;j<=4;j++)f.box(0xe4d5b9,w/19,.032,1.37,u+j*w/9,h+2.98,.94,0,.25)
@@ -127,12 +150,18 @@ export function cascioneShops(group:T.Group,key:number,plants:Plant[],wall:T.Mes
       }
     }
     // Two small café terraces on the broad pavement opposite the theatre.
-    for(const u of cafeTables(i)){
+    for(const [j,u] of cafeTables(i).entries()){
       const at=f.world(u,0,2.12),h=ground(at.x,at.z)-y
       f.drum(u,h+.73,2.12,.42,.055,limestone)
       f.drum(u,h+.37,2.12,.045,.7,iron)
       f.drum(u,h+.04,2.12,.24,.055,iron)
+      f.drum(u,h+.856,2.12,.051,.192,0x28514f,.036,8)
       for(const side of [-1,1]){
+        if((i+j)%3!==0){
+          f.drum(u+.25*side,h+.77,2.12-.12*side,.091,.022,0xf3e7cf,.091,10)
+          f.drum(u+.25*side,h+.823,2.12-.12*side,.041,.086,0xfff1d3,.053,10)
+          f.drum(u+.25*side,h+.868,2.12-.12*side,.043,.005,0x4d3025,.043,10)
+        }
         const seat=u+.72*side
         for(const d of [1.94,2.3])for(const offset of [-.18,.18])
           f.box(iron,.035,.61,.035,seat+offset,h+.15,d)

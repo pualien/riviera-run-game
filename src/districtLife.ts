@@ -1,4 +1,7 @@
-import {locals} from './residents'
+import {locals,reach} from './residents'
+import {districtWalker,districtWalks,terraces} from './neighbourhoods'
+import {attention} from './calata'
+import {pavementHeight} from './streetPaving'
 import {depots,jobStop} from './imperiaCareer'
 import * as T from 'three'
 import {imperia,person,trafficLights,type Visit} from './imperia'
@@ -52,7 +55,30 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
   const patrol=makeCar('sedan',0x1d4373)
   const beacon=new T.Mesh(new T.BoxGeometry(1.05,.15,.25),new T.MeshBasicMaterial({color:0x3388ff}))
   beacon.position.y=1.53;patrol.root.add(beacon);scene.add(patrol.root)
-  function update(v:Visit,dt:number,low:boolean,dusk:boolean){
+  const streetActors=new Map<number,ReturnType<Models['person']>>()
+  const contact=new T.PlaneGeometry(.92,.72).rotateX(-Math.PI/2)
+  function resident(id:number){
+    const actor=models.person(locals[id%locals.length])
+    const feet=new T.Mesh(contact,shade)
+    feet.position.y=.006
+    actor.root.add(feet)
+    scene.add(actor.root)
+    return actor
+  }
+  function patron(id:number){
+    const m=resident(id+3)
+    const right=reach(m.root,1),left=reach(m.root,-1)
+    const head=m.root.getObjectByName('Head')!
+    return {m,pose(t:number){
+      m.update(0,0,'seated')
+      const phase=t*1.7+id*3.4
+      head.rotation.set(-.12+.05*Math.sin(phase),.22*Math.sin(phase*.42),0)
+      right(.12,.845,-.47)
+      left(-.18,.85+.09*Math.max(0,Math.sin(phase)),-.41)
+    }}
+  }
+  const patrons=new Map<number,ReturnType<typeof patron>>()
+  function update(v:Visit,dt:number,low:boolean,dusk:boolean,reduced=false){
     const p=person(v)
     const chase=v.career?.patrol
     patrol.root.visible=!!chase&&chase.close>=0
@@ -113,6 +139,48 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
     }
     if(nearDante(p))v.traffic?.forEach(({travel,speed},i)=>drive(i,travel,speed,trafficPose(travel),-.143))
     for(const c of v.motorists??[])drive(4+c.slot,c.travel,c.speed,c,0)
+    for(const m of streetActors.values())m.root.visible=false
+    for(const {m} of patrons.values())m.root.visible=false
+    for(const [path,{legs,length}] of districtWalks.entries()){
+      if(distanceTo(legs[0])>length+54)continue
+      const count=path<3?2:path===3?4:6
+      for(let i=0;i<count;i++){
+        const a=districtWalker(path,i,v.tick/60),range=distanceTo(a)
+        if(range>(low?25:48))continue
+        const id=path*7+i
+        let m=streetActors.get(id)
+        if(!m){
+          m=resident(path*3+i)
+          streetActors.set(id,m)
+        }
+        const {turn,weight}=attention(v,a,a.heading)
+        const nx=Math.cos(a.heading),nz=Math.sin(a.heading)
+        const side=(a.x-p.x)*nx+(a.z-p.z)*nz>0?1:-1
+        const step=side*weight*(path<3?.16:path===3?.39:1.04)
+        const x=a.x+nx*step,z=a.z+nz*step
+        if(step&&!imperia.blocked(x,z)){a.x=x;a.z=z}
+        m.root.visible=true
+        m.root.position.set(a.x,pavementHeight(imperia,a.x,a.z)+.035,a.z)
+        m.root.rotation.y=-a.heading-.19*turn
+        m.detail(range)
+        m.update(dt,a.speed,'idle',0,(x,z)=>pavementHeight(imperia,x,z)+.019)
+        m.root.getObjectByName('Head')!.rotation.y=-turn*(reduced?.35:1)
+      }
+    }
+    for(const [i,table] of terraces.entries()){
+      if(!table.occupied||distanceTo(table)>(low?15:27))continue
+      for(const side of [-1,1]){
+        const id=i*2+Number(side>0)
+        let guest=patrons.get(id)
+        if(!guest){guest=patron(id);patrons.set(id,guest)}
+        const {x,z,yaw}=table,m=guest.m
+        m.root.visible=true
+        m.root.position.set(x+side*.72*Math.cos(yaw),pavementHeight(imperia,x,z)+.012,z-side*.72*Math.sin(yaw))
+        m.root.rotation.y=yaw+side*Math.PI/2
+        m.detail(distanceTo(table))
+        guest.pose(reduced?0:v.tick/60)
+      }
+    }
     for(const walker of walkers)if(walker)walker.root.visible=false
     paths.forEach((path,pathIndex)=>{
       for(let i=0;i<(low?3:5);i++){
