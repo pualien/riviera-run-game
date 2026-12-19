@@ -90,6 +90,45 @@ export function courierSurface(source:T.MeshStandardMaterial){
   return {mat,damp}
 }
 
+// The original mesh holds a case. Unroll the right fingertips in bind
+// space for free walking only, leaving the grip socket and palm intact.
+export function courierTargets(mesh:T.SkinnedMesh){
+  const g=mesh.geometry,{position:p,skinIndex,uv}=g.attributes
+  const hand=mesh.skeleton.bones.findIndex(b=>b.name==='HandR')
+  const open=new T.BufferAttribute(new Float32Array(p.count*3),3)
+  const effort=new T.BufferAttribute(new Float32Array(p.count*3),3)
+  const rings=[
+    // curled height, centre, relaxed height, centre, length adjustment
+    [.805,.274,.746,.273,1],[.794,.274,.748,.278,1],
+    [.786,.281,.754,.288,.93],[.782,.294,.765,.298,.76],
+    [.787,.307,.779,.303,.55],[.805,.311,.801,.303,.22]
+  ]
+  const stagger=[.009,0,.005,.017],smooth=T.MathUtils.smoothstep
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+    if(skinIndex.getX(i)===hand){
+      const ring=rings.find(([h,c])=>Math.abs(h-y)<.00001&&Math.abs(x-c)<.012)
+      if(ring){
+        // The widest knuckles overlap in Z. All seven vertices of a ring
+        // belong to the same digit, identified by its first (zero-angle) point.
+        const finger=Math.round((z+.033)/.02)
+        const [,,height,c,weight]=ring
+        for(let k=0;k<7;k++)open.setXYZ(i+k,c-ring[1],height+stagger[finger]*weight-y,(finger-1.5)*.002*weight)
+        i+=6
+      }
+    }else if(uv.getY(i)===-1&&y>1.53&&z<-.065){
+      const a=Math.abs(x)
+      const brow=smooth(y,1.656,1.664)*(1-smooth(y,1.669,1.682))*(1-smooth(a,.024,.054))
+      const jaw=(1-smooth(y,1.588,1.603))*(1-smooth(a,.028,.068))
+      const lip=(1-smooth(Math.abs(y-1.595),.002,.01))*(1-smooth(a,.01,.024))
+      effort.setXYZ(i,-Math.sign(x)*.002*brow,-.004*brow-.006*jaw-.002*lip,.002*jaw)
+    }
+  }
+  open.name='Relax fingers'
+  effort.name='Exertion'
+  g.morphAttributes.position!.push(open,effort)
+}
+
 // A single draw attached to the existing shoulder strap at the left hip.
 function dispatchBag(hips:T.Object3D){
   const b=batch(),hide=0x533523,edge=0x33231c,brass=0xb08a50,canvas=0x526154
@@ -119,17 +158,22 @@ function dispatchBag(hips:T.Object3D){
 export function courierMotion(root:T.Group){
   const hips=root.getObjectByName('Hips')!,bag=dispatchBag(hips)
   const spine=root.getObjectByName('Spine')!,head=root.getObjectByName('Head')!
+  const mesh=root.getObjectByName('Jacket') as T.SkinnedMesh
+  const targets=mesh.morphTargetDictionary!,values=mesh.morphTargetInfluences!
   const legs=['L','R'].map(side=>({
     thigh:root.getObjectByName('Thigh'+side)!,shin:root.getObjectByName('Shin'+side)!,
-    boot:root.getObjectByName('Boot'+side)!,arm:root.getObjectByName('Arm'+side)!
+    boot:root.getObjectByName('Boot'+side)!,arm:root.getObjectByName('Arm'+side)!,
+    elbow:root.getObjectByName('Forearm'+side)!,wrist:root.getObjectByName('Hand'+side)!
   }))
-  const joints=[spine,head,...legs.flatMap(l=>[l.thigh,l.shin,l.boot,l.arm])]
+  const joints=[spine,head,...legs.flatMap(l=>[l.thigh,l.shin,l.boot,l.arm,l.elbow,l.wrist])]
   const base=joints.map(b=>b.quaternion.clone()),pelvis=hips.position.clone()
   const target=new T.Vector3(),bent=new T.Vector3()
   const swing=new T.Quaternion(),footRotation=new T.Quaternion()
+  let exertion=0,respiration=0
   let previous=0,turn=0,look=0,impact=1,airborne=false,active=false
   // Mixer tracks can skip writes on a pause. Restore the unmodified pose first.
   function reset(){
+    values[targets['Relax fingers']]=values[targets['Close grip']]=values[targets.Exertion]=0
     if(active){
       joints.forEach((b,i)=>b.quaternion.copy(base[i]))
       hips.position.copy(pelvis)
@@ -140,6 +184,7 @@ export function courierMotion(root:T.Group){
     jump:number,swimming:boolean,climbing:boolean,reduced:boolean,cut:boolean){
     bag.visible=!swimming
     if(cut||swimming||climbing){previous=heading;impact=1;turn=look=0;airborne=false}
+    if(swimming||climbing||reduced||cut)exertion=0
     if(swimming&&!climbing)return
     pelvis.copy(hips.position)
     joints.forEach((b,i)=>base[i].copy(b.quaternion))
@@ -162,7 +207,31 @@ export function courierMotion(root:T.Group){
       airborne=jump>0
     }
     const weight=reduced?0:1,step=phase*2*Math.PI
-    const breath=Math.sin(time*1.78+.17*Math.sin(time*.85))
+    // Recovery lags behind the legs. Integrate the extra breath phase so
+    // changing pace never jumps to a different part of the inhale.
+    if(!reduced){
+      exertion+=(run-exertion)*(1-Math.exp(-dt*(run>exertion?2.8:.61)))
+      respiration=(respiration+dt*2.35*exertion)%(2*Math.PI)
+    }
+    const breath=Math.sin(time*1.78+respiration+.17*Math.sin(time*.85))
+    const stride=moving*(1-jump)*weight
+    const tension=weight*(.11+.42*run+.08*moving)
+    values[targets['Relax fingers']]=1-tension
+    values[targets['Close grip']]=tension
+    values[targets.Exertion]=exertion*(.86+.14*breath)
+    // Let the shoulders drive the swing, then the elbows and wrists follow.
+    const twist=.046*stride*Math.cos(step-.36)
+    spine.rotation.y-=twist
+    head.rotation.y+=twist*.84
+    spine.rotation.x-=.036*exertion*(1-moving)*(1-.55*breath)
+    legs.forEach(({arm,elbow,wrist},i)=>{
+      const side=i===0?-1:1
+      const forward=-side*Math.cos(step-.43)
+      arm.rotation.y+=side*stride*(.07+.19*run)*forward
+      elbow.rotation.x+=stride*(.045+.14*run)*(1+forward)
+      wrist.rotation.x-=stride*side*.108*Math.cos(step-1.04)
+      wrist.rotation.z+=side*weight*(.065+.023*breath)*(1-moving)
+    })
     const landing=weight*Math.min(1,impact/.075)*(1-T.MathUtils.smoothstep(impact,.075,.32))
     const drop=.058*landing
     hips.position.y-=drop

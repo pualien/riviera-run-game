@@ -69,3 +69,51 @@ test('Landing bends the legs, preserves ankle contact and recovers without accum
   sample(0)
   assert.equal(bag.visible,true)
 })
+
+test('Free fingers relax at rest, tense on a sprint and release the overlay for a handoff',async()=>{
+  const actor=person(await rig,new Map()),motion=courierMotion(actor.root)
+  const mesh=actor.root.getObjectByName('Jacket') as SkinnedMesh
+  const indices=mesh.morphTargetDictionary!,values=mesh.morphTargetInfluences!
+  const open=indices['Relax fingers'],close=indices['Close grip']
+  const delta=mesh.geometry.morphAttributes.position![open]
+  const fingers=[0,0,0,0]
+  for(let i=0;i<delta.count;i++){
+    if(!delta.getY(i))continue
+    const {position,skinIndex}=mesh.geometry.attributes
+    assert.equal(mesh.skeleton.bones[skinIndex.getX(i)].name,'HandR')
+    fingers[Math.round((position.getZ(i)+.033)/.02)] += 7
+    for(let k=1;k<7;k++)assert.equal(delta.getY(i+k),delta.getY(i))
+    i+=6
+  }
+  assert.deepEqual(fingers,[42,42,42,42])
+  motion.update(0,1/60,0,0,0,0,0,false,false,false,false)
+  assert.ok(values[open]>.8&&values[close]<.2)
+  motion.reset()
+  motion.update(1,1/60,6,0,0,.2,0,false,false,false,false)
+  assert.ok(values[open]<.5&&values[close]>.5)
+  motion.reset()
+  actor.update(1/60,0,'handoff',.5)
+  assert.equal(values[open]+values[close],0)
+})
+
+test('Sprint effort recovers gradually, holds on pause and respects reduced motion',async()=>{
+  const actor=person(await rig,new Map()),motion=courierMotion(actor.root)
+  const mesh=actor.root.getObjectByName('Jacket') as SkinnedMesh
+  let t=0
+  function frame(speed:number,dt=1/60,reduced=false){
+    motion.reset()
+    actor.update(dt,speed)
+    motion.update(t+=dt,dt,speed,0,0,actor.phase(),0,false,false,reduced,false)
+    return mesh.morphTargetInfluences![mesh.morphTargetDictionary!.Exertion]
+  }
+  assert.equal(frame(0),0)
+  for(let i=0;i<90;i++)frame(6)
+  const peak=frame(6)
+  assert.ok(peak>.65)
+  assert.equal(frame(6,0),peak)
+  const recovery=frame(0)
+  assert.ok(recovery>.6)
+  for(let i=0;i<300;i++)frame(0)
+  assert.ok(frame(0)<.05)
+  assert.equal(frame(6,1/60,true),0)
+})

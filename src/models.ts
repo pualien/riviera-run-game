@@ -1,4 +1,4 @@
-import {tailor,courierSurface} from './courier'
+import {tailor,courierSurface,courierTargets} from './courier'
 import {residents,residentHair,gait,type Resident} from './residents'
 import {scan,perturb} from './surfaces'
 import {cast,headwear,type Name} from './cast'
@@ -372,8 +372,9 @@ export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:
     if(style==='courier')mesh.geometry=mesh.geometry.clone()
     portrait(mesh.geometry,style)
     if(style==='courier')tailor(mesh.geometry)
-    if(style==='Teo')receivingHand(mesh)
+    if(style==='Teo'||style==='courier')receivingHand(mesh)
     blinkTarget(mesh.geometry,residents[style as Resident]?.base??style)
+    if(style==='courier')courierTargets(mesh)
     wardrobe.set(style,mesh.geometry)
   }
   mesh.updateMorphTargets()
