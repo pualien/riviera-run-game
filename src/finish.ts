@@ -176,13 +176,15 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,sea:{
         // during a turn. Fade to the water shader outside the camera frustum.
         vec2 st=world.xz*vec2(2.4,6.);
         vec2 wave=vec2(cos(st.x+sin(st.y*2.+time)+time),sin(st.y+st.x*.15+time*.91));
-        vec2 slope=swellNormal(world.xz,time)+wave*vec2(.041,.038)/(1.+footprint*5.);
+        float basin=onegliaBasin(world.xz);
+        vec2 chop=wave*vec2(.041,.038)/(1.+footprint*5.);
+        vec2 slope=swellNormal(world.xz,time)+chop*(1.-basin*.51*(1.-windForce));
         vec2 coast=texture2D(shore,seaUV(world.xz)).rg;
         slope+=fetchGain(coast,windForce)*offshoreSlope(world.xz,time);
         n=normalize(mat3(worldView)*vec3(slope.x,1.,slope.y));
         vec3 reflectionColor=reflection(p,n,col);
         float glancing=pow(1.-clamp(dot(n,-ray),0.,1.),2.);
-        col=mix(col,reflectionColor,(.21+.49*glancing)*(1.-smoothstep(68.,124.,-p.z)));
+        col=mix(col,reflectionColor,(.21+.49*glancing+.16*basin*(1.-glancing))*(1.-smoothstep(68.,124.,-p.z)));
       }else if(p.z > -60. && wetness>.5 && raw.a<.98){
         vec3 reflected=reflection(p,n,col*1.24);
         float fresnel=pow(1.-clamp(abs(dot(n,ray)),0.,1.),2.);

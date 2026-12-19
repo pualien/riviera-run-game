@@ -9,6 +9,12 @@ export const swell=(x:number,z:number,t:number)=>
 // k is in radians per metre. The downward gradient is the horizontal normal.
 export const wavesGLSL=`
   const vec2 k0=vec2(.16,.32),k1=vec2(.025,-.18);
+  // Sheltered strip along Oneglia's working quay, fading into the basin.
+  float onegliaBasin(vec2 p){
+    float offshore=p.y-1403.9+.069*(p.x-2465.);
+    return smoothstep(2458.,2494.,p.x)*(1.-smoothstep(2724.,2775.,p.x))
+      *smoothstep(-3.,0.,offshore)*(1.-smoothstep(12.,38.,offshore));
+  }
   vec2 phaseAt(vec2 x,float t){
     return vec2(dot(x,k0)+t*1.52,dot(x,k1)+t*1.08);
   }
@@ -114,6 +120,8 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
           float front=breakerPhase(p,shoreDist,t);
           slope*=.51+.51*exposed+windForce*(.14+.26*exposed);
           slope+=seaState*offshoreSlope(p,t);
+          float harbour=onegliaBasin(p);
+          slope*=1.-harbour*.38*(1.-windForce);
           float steep=sand*exposed*exp(-.108*shoreDist);
           vec2 shoreGradient=vec2(dFdx(shoreDist),dFdy(shoreDist));
           vec2 dx=dFdx(p),dy=dFdy(p);
@@ -137,7 +145,9 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
           // Focus sunlight on the shallow bed. Suppress the pattern under
           // grazing reflections and beyond the first few metres of visibility.
           float caustic=pow(max(0.,1.-abs(a.r+b.g*.76+c.b*.38)*7.),3.);
-          blue+=vec3(.034,.12,.083)*caustic*shallow*max(0.,-ray.y)*(1.-dusk)
+          // The deep berths hide the bright sandy bottom seen at the beaches.
+          blue=mix(blue,vec3(.006,.078,.099)+vec3(.001,.036,.022)*shallow,harbour);
+          blue+=vec3(.034,.12,.083)*caustic*(1.-.91*harbour)*shallow*max(0.,-ray.y)*(1.-dusk)
             *(1.-smoothstep(12.,45.,d));
         #endif
         blue*=1.+.39*wind.b+.69*a.b+.31*b.b;

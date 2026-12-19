@@ -659,32 +659,93 @@ export function berthFleet(scene:T.Scene,berths:number[][],level:Level){
 }
 
 // Broad-sterned working boats moored parallel to the Calata Cuneo quay.
+// Local bow points along -Z. The yard bakes this rotation into the vertices.
+const fishingYaw=-Math.PI/2+.069
+type Line={boat:T.LOD,post:T.Vector3,cleat:T.Vector3,length:number}
+function moorings(parent:T.Group,lines:Line[]){
+  const steps=10
+  const mesh=new T.InstancedMesh(pipe,new T.MeshStandardMaterial({color:0xb39a76,roughness:.93}),lines.length*steps)
+  mesh.name='Fishing hawsers'
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  parent.add(mesh)
+  const segment=new T.Object3D(),tip=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3(),dir=new T.Vector3()
+  function update(){
+    let i=0
+    for(const {boat,post,cleat,length} of lines){
+      tip.copy(cleat).applyQuaternion(boat.quaternion).add(boat.position)
+      // Shallow parabolic sag from spare line length. Tension flattens
+      // the line as the deck drops away from the bollard.
+      const slack=Math.max(0,length-tip.distanceTo(post))
+      // Limit sag at the coping. The first 0.30 m runs above stone.
+      const edge=.30/(tip.z-post.z+.069*(tip.x-post.x))
+      const clearance=post.y+(tip.y-post.y)*edge-1.255
+      const sag=Math.min(Math.sqrt(.375*length*slack),Math.max(0,clearance/(4*edge*(1-edge))))
+      a.copy(post)
+      for(let j=1;j<=steps;j++){
+        const t=j/steps
+        b.lerpVectors(post,tip,t)
+        b.y-=4*t*(1-t)*sag
+        dir.subVectors(b,a)
+        segment.position.lerpVectors(a,b,.5)
+        segment.scale.set(.047,dir.length()+.002,.047)
+        segment.quaternion.setFromUnitVectors(up,dir.normalize())
+        segment.updateMatrix()
+        mesh.setMatrixAt(i++,segment.matrix)
+        a.copy(b)
+      }
+    }
+    mesh.instanceMatrix.needsUpdate=true
+  }
+  update()
+  mesh.computeBoundingSphere()
+  mesh.boundingSphere!.radius+=1
+  return update
+}
+
 export function fishingBerths(parent:T.Group,lip:(x:number)=>number,level:Level){
-  const yard=new Yard(parent)
+  const yard=new Yard(parent),lines:Line[]=[],boats:T.LOD[]=[]
   for(const [i,x] of [2495,2513,2551,2571,2607,2623,2643,2663,2699,2718].entries()){
     const color=[0x287d86,0x944333,0x1d4b68,0x33765c][i%4]
     const z=lip(x)+3.6
-    yard.pivot(x,z,-Math.PI/2+.069,1,0)
+    yard.pivot(x,z,fishingYaw,1,0)
     const stations=[[-5.7,.04,1.51],[-4.7,1,1.38],[-3.4,1.55,1.21],[-1,1.76,1.05],[2.5,1.72,.97],[4.9,1.41,.94]]
     const edge=(i:number,side:number,k:number):Point=>{
       const [a,b,c]=stations[i]
       return [side*b*(k===0?.73:1),[-.52,.18,c-.3,c-.11,c][k],a]
     }
+    const cleats:Point[]=[[-1.28,1.05,4.14],[-1.02,1.42,-4.23]]
+    for(const [a,h,b] of cleats){
+      yard.part(a,h-.09,b,.13,.24,.13,steel,pipe)
+      yard.part(a,h+.035,b,.1,.07,.39,steel)
+    }
     for(const side of both){
       for(let j=1;j<stations.length;j++){
         for(let k=0;k<4;k++)yard.panel(edge(j-1,side,k),edge(j,side,k),edge(j,side,k+1),edge(j-1,side,k+1),[0x823b29,color,enamel,rubber][k])
-        yard.panel(edge(j-1,-1,4),edge(j-1,1,4),edge(j,1,4),edge(j,-1,4),0xaf997a)
+        if(side===1)yard.panel(edge(j-1,-1,4),edge(j-1,1,4),edge(j,1,4),edge(j,-1,4),0xaf997a)
       }
-      yard.part(side*1.12,2.4,-1.47,.05,.69,1.93,ink)
+      // Follow the rising sheer with a stainless pulpit and a painted rubbing strip.
+      for(let j=1;j<stations.length;j++){
+        const [z0,w0,h0]=stations[j-1],[z1,w1,h1]=stations[j]
+        yard.tube([side*w0,h0-.26,z0],[side*w1,h1-.26,z1],.058,i%2?0xd49b46:0x398694)
+        if(j>2)continue
+        yard.tube([side*w1,h1,z1],[side*w1,h1+.63,z1],.046,steel,true)
+        for(const dh of [.28,.63])yard.tube([side*w0,h0+dh,z0],[side*w1,h1+dh,z1],.042,enamel,true)
+      }
+      yard.tube([side*1.55,1.84,-3.4],[side*1.49,1.14,-2.8],.044,steel,true)
+      yard.part(side*1.12,2.4,-1.47,.05,.69,1.93,0x263e48)
+      yard.part(side*1.147,2.59,-1.47,.012,.27,1.91,0x526771)
       for(const d of [-2.4,-1.45,-.5])yard.part(side*1.17,2.4,d,.09,.75,.08,enamel)
+      for(const d of [.85,2.86])yard.part(side*1.14,1.1,d,.05,.29,.05,steel)
+      yard.tube([side*1.14,1.21,.85],[side*1.14,1.21,2.86],.045,rope,true)
       for(const d of [-2.5,0,2.5]){
-        yard.tube([side*1.58,1.21,d],[side*1.86,.51,d],.045,rope)
+        yard.tube([side*1.63,d<0?1.13:1,d],[side*1.86,.86,d],.045,rope)
         yard.part(side*1.83,.56,d,.77,.77,.32,rubber,ring,0,Math.PI/2)
       }
       yard.tube([side*1.51,1.06,2.6],[side*1.28,4.2,3.8],.105,color)
       yard.tube([0,5.7,-1.3],[side*1.28,4.2,3.8],.034,steel)
       yard.tube([0,5.7,-1.3],[side*.64,6.1,-1.3],.038,steel)
-      yard.part(side*.53,2.44,-2.61,.91,.7,.07,ink)
+      yard.part(side*.53,2.44,-2.61,.91,.7,.07,0x263e48)
+      yard.part(side*.53,2.62,-2.65,.88,.26,.009,0x526771)
       for(let k=0;k<6;k++)yard.part(side*1.14,1.22,1+k*.34,.29,.34,.29,k%2?orange:white,egg)
     }
     yard.panel(edge(5,-1,0),edge(5,-1,4),edge(5,1,4),edge(5,1,0),color)
@@ -706,20 +767,57 @@ export function fishingBerths(parent:T.Group,lip:(x:number)=>number,level:Level)
     }
     for(let n=0;n<9;n++)yard.part(0,3.19+.3*n,-1.25,.38,.034,.041,steel)
     yard.part(0,4.2,3.8,2.87,.14,.15,color)
-    for(let k=0;k<3;k++)yard.part(.16*k,1.12+.2*k,2.4,1.74-.21*k,.24,2.4,0x335744,egg)
-    yard.finish('Oneglia fishing boat',true,68)
-    yard.pivot(x,z,-Math.PI/2+.069,1,0)
+    // Bound rolls of netting with staggered cork floats along the upper edge.
+    for(let k=0;k<3;k++){
+      const x=.16*k,y=1.12+.2*k,w=1.74-.21*k
+      yard.part(x,y,2.4,w,.24,2.4,k%2?0x28594d:0x426e57,egg)
+      for(const dz of [-.61,0,.61]){
+        const r=Math.sqrt(1-(dz/1.2)**2)
+        yard.part(x,y,2.4+dz,w*r,.25*r,.24,0xbeaa7e,ring)
+      }
+    }
+    for(let n=0;n<8;n++)yard.part(.24+.08*Math.sin(n),1.64,1.58+.22*n,.13,.12,.16,n%3?0xd4a365:orange,egg)
+    // Cabin window gaskets, visor, paired wipers and a life ring.
+    yard.part(0,2.88,-2.77,2.39,.062,.36,enamel)
+    for(const side of both){
+      yard.tube([side*.87,2.09,-2.66],[side*.46,2.61,-2.66],.028,rubber)
+      yard.tube([side*.32,2.63,-2.66],[side*.72,2.53,-2.66],.033,rubber)
+      yard.part(side*1.14,1.97,-1.47,.07,.07,2.22,color)
+      yard.part(side*1.15,1.56,-.92,.76,.76,.63,orange,ring,0,Math.PI/2)
+      for(const dh of [-.32,.32])yard.part(side*1.15,1.56+dh,-.92,.101,.12,.12,enamel)
+    }
+    yard.part(0,1.79,-5.7,.08,.72,.08,steel,pipe)
+    yard.part(0,1.44,-4.05,.46,.31,.52,steel)
+    yard.part(0,1.66,-4.05,.36,.19,.36,rubber,pipe)
+    yard.part(0,1.78,-4.05,.47,.06,.47,steel,pipe)
+    const boat=yard.finish('Oneglia fishing boat',true,68)
+    boats.push(boat)
+    yard.pivot(x,z,fishingYaw,1,0)
     yard.contact(0,0,2.9,6.7)
     for(const d of [-1,1]){
       const u=x+d*6.8
-      yard.pivot(u,lip(u)-.52,0,1,0)
+      const post=new T.Vector3(u,1.42,lip(u)-1.37)
+      const cleat=new T.Vector3(...cleats[d<0?0:1]).applyAxisAngle(up,fishingYaw)
+      lines.push({boat,post,cleat,length:post.distanceTo(boat.position.clone().add(cleat))+.086})
+      yard.pivot(u,post.z,0,1,0)
+      yard.part(0,1.238,0,.53,.056,.53,steel)
       yard.part(0,1.32,0,.32,.32,.32,rubber,pipe)
       yard.part(0,1.51,0,.5,.1,.5,rubber,pipe)
-      yard.tube([0,1.4,0],[-d*1.65,.83,1.5],.048,rope,true)
-      yard.tube([-d*1.65,.83,1.5],[-d*3,1.03,2.64+d*.21],.048,rope,true)
+      yard.part(0,1.39,0,.455,.153,.455,rope,ring,Math.PI/2)
     }
-    yard.finish('Mooring lines')
+    yard.finish('Quay bollards')
   }
   yard.waterline()
-  return (time:number)=>yard.animate(time,level)
+  const updateLines=moorings(parent,lines)
+  const heading=-fishingYaw,s=Math.sin(heading),c=Math.cos(heading)
+  return (time:number)=>{
+    for(const boat of boats){
+      const {x,z}=boat.position
+      const pose=hullPose(level,x,z,heading,time,4.65,1.54)
+      const fore=Math.tan(pose.pitch),across=Math.tan(pose.roll)
+      boat.position.y=pose.y
+      boat.rotation.set(Math.atan(c*fore-s*across),0,Math.atan(s*fore+c*across))
+    }
+    updateLines()
+  }
 }
