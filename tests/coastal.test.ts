@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {coastalRain,showerStrength,sheltered} from '../src/coastalRain'
+import {coastalWeather,coastalRain,showerStrength,sheltered} from '../src/coastalRain'
 import {nearestCoast,spatial} from '../src/audio'
 
 test('Rain follows the visit clock and recognises the arcade roofs',()=>{
@@ -32,4 +32,30 @@ test('Surf pans towards the nearest shore segment and ignores ocean closure edge
   assert.equal(spatial(p,Math.PI/2,shore).pan,1)
   assert.equal(spatial(p,-Math.PI/2,shore).pan,-1)
   assert.equal(nearestCoast(sea,{x:120,z:3}).d,110)
+})
+
+test('Automatic cloud cover precedes rainfall, roads drain after the shower and resume on reload',()=>{
+  const at=(seconds:number)=>coastalWeather(seconds*60,true,false,false)
+  assert.ok(at(175).cloud>.3&&at(175).rain===0)
+  assert.ok(at(185).rain>0&&at(185).film<.15)
+  assert.ok(at(220).film===1&&at(220).rain>.4)
+  assert.equal(at(270).rain,0)
+  assert.equal(at(315).film,.5)
+  assert.deepEqual(at(360),at(0))
+  assert.deepEqual(at(315+450),at(315))
+  for(let tick=1;tick<=27000;tick++){
+    const a=coastalWeather(tick,true,false,false),b=coastalWeather(tick-1,true,false,false)
+    for(const k of ['rain','film','cloud'] as const){
+      assert.ok(a[k]>=0&&a[k]<=1)
+      assert.ok(Math.abs(a[k]-b[k])<.005)
+    }
+  }
+})
+
+test('Manual showers, wet streets and dry weather remain independent of the clock',()=>{
+  const manual=(rain:boolean,wet:boolean)=>coastalWeather(13200,false,rain,wet)
+  assert.deepEqual(manual(false,false),{rain:0,film:0,cloud:0})
+  assert.deepEqual(manual(false,true),{rain:0,film:1,cloud:.28})
+  assert.equal(manual(true,false).rain,showerStrength(220))
+  assert.equal(manual(true,false).film,1)
 })

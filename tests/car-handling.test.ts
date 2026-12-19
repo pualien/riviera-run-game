@@ -8,7 +8,7 @@ import {covers,coverContact} from '../src/surfaceWeather'
 const idle={forward:0,brake:0,steer:0,hard:false,yaw:0,interact:false,skip:false,run:false}
 const flat=()=>1.2
 
-function stop(wet:boolean,grade=0,steer=0){
+function stop(wet:boolean|number,grade=0,steer=0){
   const v=visit()
   Object.assign(v.car,{x:2640,z:1378,heading:0,speed:50/3.6})
   v.braking=true
@@ -25,6 +25,7 @@ function stop(wet:boolean,grade=0,steer=0){
 test('Lampo stops from 50 km/h on level asphalt, with longer stops in rain, downhill or turning',t=>{
   const dry=stop(false),wet=stop(true)
   t.diagnostic('Flat braking distance in metres, dry '+dry.toFixed(2)+', wet '+wet.toFixed(2))
+  assert.ok(dry<stop(.25)&&stop(.25)<stop(.75)&&stop(.75)<wet)
   assert.ok(dry>8.5&&dry<9.5)
   assert.ok(wet>dry*1.3&&wet<dry*1.4)
   assert.ok(stop(false,-.1)>dry&&stop(false,.1)<dry)

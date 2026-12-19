@@ -10,13 +10,14 @@ type Grade=(x:number,z:number)=>number
 
 // One 60 Hz simulation tick. The wheelbase and steering angle determine
 // curvature. Use the axle contacts rather than the camera's smoothed pitch.
-export function driveCar(v:Visit,i:Input,f:Vehicle|undefined,target:number,wet:boolean,height:Grade){
+export function driveCar(v:Visit,i:Input,f:Vehicle|undefined,target:number,wet:boolean|number,height:Grade){
   const p=v.car,speed=Math.abs(p.speed),turn=f?.turn??1
   const forward=Math.sin(p.heading)*wheelbase/2,north=Math.cos(p.heading)*wheelbase/2
   const rise=height(p.x+forward,p.z-north)-height(p.x-forward,p.z+north)
   // Terrain samples near retaining walls can be several metres apart vertically.
   const gravity=9.81*clamp(rise/Math.hypot(wheelbase,rise),-.22,.22)
-  let grip=(wet?.74:1)*(f?.grip??1)
+  const film=clamp(Number(wet),0,1)
+  let grip=(1-.26*film)*(f?.grip??1)
   if(wet&&p.x>2462&&p.x<2776&&p.z>1340&&p.z<1410){
     // Each wet iron contact reduces the available force on that wheel only.
     const sideX=Math.cos(p.heading)*.788,sideZ=Math.sin(p.heading)*.788
@@ -25,7 +26,7 @@ export function driveCar(v:Visit,i:Input,f:Vehicle|undefined,target:number,wet:b
       const x=p.x+axle*forward+side*sideX,z=p.z-axle*north+side*sideZ
       iron+=coverContact(x-2465,lip(x)-z)
     }
-    grip*=1-.09*iron
+    grip*=1-.09*iron*film
   }
   const braking=!!v.braking
   const steerLimit=Math.min(.55,Math.atan(25/Math.max(1,speed*speed)))
@@ -45,7 +46,7 @@ export function driveCar(v:Visit,i:Input,f:Vehicle|undefined,target:number,wet:b
   p.speed=approach(p.speed,target,Math.max(.15,rate-gravity*direction)/60)
   const cornerLimit=10.5*grip*(braking?.78:1)
   const response=Math.min(1,cornerLimit/Math.max(.01,lateral))
-  const slide=i.steer*clamp((speed-6)/12,0,1)*(i.hard?.53:wet?.17:.055)/(f?.grip??1)
+  const slide=i.steer*clamp((speed-6)/12,0,1)*(i.hard?.53:.055+.115*film)/(f?.grip??1)
   v.slip=approach(v.slip??0,slide,(i.hard?.042:.014)*grip)
   p.heading+=p.speed*curvature*response/60+v.slip*.023
 }

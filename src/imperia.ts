@@ -443,7 +443,7 @@ function cruise(v:Visit,f:Vehicle,i:Input){
   if(!v.career?.album?.trial&&v.goal&&distance(p,v.goal)<35){const msg='Arrived · '+v.goal.name;delete v.goal;return msg}
   return ''
 }
-export function move(v:Visit,i:Input,press:boolean,wet=false){
+export function move(v:Visit,i:Input,press:boolean,wet:boolean|number=false){
   const room=career(v).room
   if(room){
     v.tick++
@@ -459,16 +459,16 @@ export function move(v:Visit,i:Input,press:boolean,wet=false){
     return ''
   }
   if(v.career?.album?.trial){
-    const status=advanceVisit(v,i,false,wet)
+    const status=advanceVisit(v,i,false,Number(wet))
     return advanceTrial(v)||status
   }
   if(press&&nearbyFrame(v)>=0){v.tick++;return collect(v)}
-  const msg=advanceVisit(v,i,press,wet)
+  const msg=advanceVisit(v,i,press,Number(wet))
   const f=selected(v)
   const alert=f?.boat||f?.air?'':pursuit(v)
   return alert||msg
 }
-function advanceVisit(v:Visit,i:Input,press:boolean,wet:boolean){
+function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
   v.tick++
   const p=person(v),drive=v.driving
   const f=selected(v)
@@ -545,7 +545,7 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:boolean){
     const top=(f?.speed??30)*(1-damage(v)*.005)
     const targetSpeed=i.hard?0:want<0?(f?.bike?-2:-7):want>0?top:0
     if(f?.bike){
-      const grip=(wet?.74:1)*f.grip
+      const grip=(1-.26*wet)*f.grip
       const rate=i.hard?21:brakingToStop?f.brake:want?f.accel:f.pedal?1:3
       p.speed=approach(p.speed,targetSpeed,rate*grip/60)
       v.slip=0

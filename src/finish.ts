@@ -234,10 +234,10 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,sea:{
   const ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
   quad.frustumCulled=false
   renderer.info.autoReset=false
-  function render(scene:T.Scene,wet:boolean,high:boolean,time:number,warmth:number,ultra=false,dt=0,showers=false,reduced=false){
+  function render(scene:T.Scene,wet:boolean,high:boolean,time:number,warmth:number,ultra=false,dt=0,obscuration=0,reduced=false){
     renderer.info.reset()
     uniforms.automatic.value=high&&capable&&ultra&&!reduced
-    uniforms.rainCloud.value=+showers
+    uniforms.rainCloud.value=obscuration
     if(!uniforms.automatic.value){meter.reset();history.reset()}
     if(!high||!capable){renderer.render(scene,camera);return}
     const size=renderer.getDrawingBufferSize(uniforms.size.value)

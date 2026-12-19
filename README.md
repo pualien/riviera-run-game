@@ -14,7 +14,7 @@ Press **F** or tap **Jobs** at Borgo Marina. Accept Lina’s delivery and press 
 
 At Borgo Marina or Calata Cuneo, step out, choose **Garage**, then enter. Walk toward the desk and open **Service**. Buy a car or repair the current vehicle. Choose an owned car in **Pause → Vehicles** for a €45 bonus per job. The original free fleet remains available.
 
-Use **Space** on foot to jump or climb a low obstacle. Walk into the sea to swim. On the road, wet pavement increases braking distance and sustained speeding can start a police pursuit. Turn on **Settings → Imperia → Automatic time and weather** for a 24-minute day.
+Use **Space** on foot to jump or climb a low obstacle. Walk into the sea to swim. On the road, wet pavement increases braking distance and sustained speeding can start a police pursuit. Turn on **Settings → Imperia → Automatic time and weather** for a 24-minute day. Watch the clouds gather before a shower. As puddles form, braking distances increase, then shorten again while the road dries. At sunset, look west from Calata Cuneo to see the quay lamps come on.
 
 ## The Sunday Reel
 

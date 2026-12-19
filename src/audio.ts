@@ -1,6 +1,6 @@
 import {fountainSite,marinaBell,theatreCafe} from './neighbourhoods'
 import {lip,serviceTables,servicePose,local,tableService} from './calata'
-import {sheltered,showerStrength} from './coastalRain'
+import {sheltered} from './coastalRain'
 import {selected} from './fleet'
 import {nearDante,trafficPose} from './piazzaTraffic'
 import {imperia,person} from './imperia'
@@ -176,7 +176,7 @@ export class Sound {
   say(line:string,voiceLevel=0){
     if(voiceLevel&&line)this.speak(line,voiceLevel)
   }
-  update(s:State,volume:number,yaw:number,voices:boolean,caption:Caption,station=0,music=.5,showers=false){
+  update(s:State,volume:number,yaw:number,voices:boolean,caption:Caption,station=0,music=.5,precipitation=0){
     const c=this.ctx,t=c?.currentTime??0
     const visit=s.imperia?.active?s.imperia:undefined
     const driving=visit?visit.driving:s.seated
@@ -319,7 +319,7 @@ export class Sound {
     const spray=visit&&nearDante(p)?spatial(p,yaw,fountainSite):undefined
     this.spray.gain.setTargetAtTime((spray?.volume??0)*(driving?.13:.34)*(1+.075*Math.sin((visit?.tick??0)/60*3.1)),t,.15)
     this.sprayPan.pan.setTargetAtTime(spray?.pan??0,t,.09)
-    const rainfall=visit?showers?showerStrength(visit.tick/60)*(sheltered(p.x,p.z)?.22:1):0:rain(s)
+    const rainfall=visit?precipitation*(sheltered(p.x,p.z)?.22:1):rain(s)
     this.road.gain.setTargetAtTime(v*.011+rainfall*(inside?.032:.173),t,.075)
     const market=visit?false:nearest(p.x,p.z).road==='market'
     this.wind.gain.setTargetAtTime((market?.036:(ride?.air?.18:.13)+.033*Math.sin(t*1.35))*(t<this.duck?.63:1),t,.18)

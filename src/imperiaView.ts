@@ -7,7 +7,7 @@ import {windClock} from './seaState'
 import {daylight} from './daylight'
 import {shopEdge} from './quayShops'
 import {sundayView} from './sundayView'
-import {coastalRain,sheltered,showerStrength} from './coastalRain'
+import {coastalRain,sheltered,type CoastalWeather} from './coastalRain'
 import {districtBounce} from './districtBounce'
 import {districtLife} from './districtLife'
 import {boatMotion,seaLevel} from './boatMotion'
@@ -610,14 +610,15 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   }
   function build(key:number,i:number,j:number){chunks.set(key,chunk(i,j))}
   const aim=new T.Vector3(),arm=new T.Vector3()
-  function view(s:State,dt:number,look:{x:number,y:number,center:boolean},low:boolean,reset:boolean,ultra:boolean,showers=false,reduced=false,night=0,cycle=false){
+  function view(s:State,dt:number,look:{x:number,y:number,center:boolean},low:boolean,reset:boolean,ultra:boolean,weather:CoastalWeather,reduced=false,night=0,cycle=false){
     const v=s.imperia!,p=person(v),c=v.car
-    const intensity=showers?showerStrength(v.tick/60):0
+    const intensity=weather.rain
     windForce.value=seaWind(v.tick,intensity)
     if(stream.update(p.x,p.z,evict,build))district(p.x,p.z,stream.resident)
     for(const cell of chunks.values())cell.detail(p.x,p.z)
     const light=daylight(v.tick/60,s.dusk,cycle)
     warmth=light.amber
+    lights.late.value=cycle?T.MathUtils.smoothstep(warmth,.78,1):+s.dusk
     bounce.update(ultra,height(p.x,p.z),light.east)
     survey.light.move(p.x,p.z)
     closeUp.update(p,chunks.values(),s.dusk)
@@ -637,7 +638,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     promenade?.(v,dt,low,s.dusk,reduced)
     residents.update(v,dt,low,s.dusk,reduced)
     story.update(v,reduced)
-    clock.value=v.tick/60;bob(clock.value,s.dusk);fountain(clock.value,p.x,p.z);wind(clock.value,p.x,p.z,breeze.value)
+    clock.value=v.tick/60;bob(clock.value,lights.late.value);fountain(clock.value,p.x,p.z);wind(clock.value,p.x,p.z,breeze.value)
     const f=selected(v)
     if(ride?.root.name!==f?.name){
       // Detach shared parts before disposing a previous selection.
@@ -696,7 +697,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       const wear=damage(v)/100
       car.update(v.travel,v.steer,v.driving&&!!v.braking,wear,s.dusk,v.tick,offsets)
       car.body.position.y=heave-.038*wear
-      car.wipe?.(dt,showers&&v.driving&&!sheltered(c.x,c.z),reduced,wear>=.63)
+      car.wipe?.(dt,intensity>.06&&v.driving&&!sheltered(c.x,c.z),reduced,wear>=.63)
     }
     rider.root.visible=!!f?.bike&&v.driving
     if(rider.root.visible){
@@ -787,15 +788,14 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     aim.y+=tilt*2-.18
     if(v.driving)aim.addScaledVector(new T.Vector3(Math.sin(yaw),cameraPitch,-Math.cos(yaw)),3)
     camera.lookAt(aim);camera.far=4900;camera.fov=vertical?68+wide*.7:58+wide;camera.updateProjectionMatrix()
-    const wet=showers||s.wet,time=v.tick/60
+    const wet=weather.film>0,time=v.tick/60
     const shelteredView=sheltered(p.x,p.z)||sheltered(camera.position.x,camera.position.z)
-    lights.late.value=cycle?T.MathUtils.smoothstep(warmth,.78,1):+s.dusk
-    lights.wet.value=tex.wet.value=moisture(v.tick,wet)
+    lights.wet.value=tex.wet.value=cycle?weather.film:moisture(v.tick,wet)
     lights.ripple.value.set(time,ultra&&!reduced&&!shelteredView?intensity:0)
     lights.car.value.set(c.x,c.z,cos,sin)
-    sky(time,s.dusk,camera.position,low,showers?.45+.43*intensity:wet?.28:0,ultra,night,light,reduced)
+    sky(time,s.dusk,camera.position,low,weather.cloud,ultra,night,light,reduced)
     rain.update(time,0,s.dusk,low,ultra)
-    reflections.update(v,s.dusk,wet,ultra,warmth+night+light.east*.45)
+    reflections.update(v,s.dusk,wet,ultra,warmth+night+light.east*.45+weather.cloud*.53)
     mirrors?.update(camera,v.tick,!f&&ultra&&!low)
     rain.update(time,reduced||shelteredView?0:intensity,s.dusk,low,ultra)
     // On touch, turning toward the first signal can otherwise compile two

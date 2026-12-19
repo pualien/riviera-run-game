@@ -148,8 +148,8 @@ export function waterfront(scene:T.Scene,level:Level){
   quay.add(scene,.76,.14)
   const bulbs=lamps.add(scene,.35,.08)
   bulbs.material.emissive.set(0xffb354)
-  return (time:number,dusk:boolean)=>{
-    bulbs.material.emissiveIntensity=dusk?4.7:0
+  return (time:number,late:number)=>{
+    bulbs.material.emissiveIntensity=late*4.7
     bob(time)
   }
 }

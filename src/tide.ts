@@ -182,7 +182,7 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
         float rough=smoothstep(18.,125.,d);
         vec3 glare=mix(vec3(1.,.79,.49),vec3(.38,.14,.054),dusk);
         #ifdef LIGURIA
-          glare*=1.-overcast*.94;
+          glare*=(1.-overcast*.94)*(1.-smoothstep(.0,.56,night));
         #endif
         // Broaden the hot spot as a pixel spans more than one wavelet.
         float spread=1.+min(7.,length(fwidth(slope))*28.);

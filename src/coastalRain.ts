@@ -18,6 +18,19 @@ export function showerStrength(seconds:number){
   return .72+.17*Math.sin(seconds*.23)+.09*Math.sin(seconds*.61)
 }
 
+// Match the five 90-second periods in conditions(). Derive the whole
+// front from simulation time so a restored game has the same puddles.
+export function coastalWeather(tick:number,cycle:boolean,showers:boolean,wet:boolean){
+  const seconds=tick/60,phase=seconds%450
+  const ramp=(a:number,b:number)=>T.MathUtils.smoothstep(phase,a,b)
+  const rain=showerStrength(seconds)*(cycle?ramp(180,192)*(1-ramp(255,270)):+showers)
+  const cloud=cycle?.5*ramp(149,184)*(1-ramp(265,340))+.43*rain:
+    showers?.45+.43*rain:wet?.28:0
+  const film=cycle?ramp(181,205)*(1-ramp(270,360)):Number(wet||showers)
+  return {rain,cloud,film}
+}
+export type CoastalWeather=ReturnType<typeof coastalWeather>
+
 // Wrap a fixed distribution around the observer. Translation causes parallax,
 // while the simulation clock alone advances the fall and wind.
 export function coastalRain(scene:T.Scene){

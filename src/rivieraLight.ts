@@ -108,6 +108,22 @@ export function roadLighting(s:T.WebGLProgramParametersWithUniforms,lights:Light
           float along=mod(rvPoint.x-2495.+10.,20.)-10.;
           float across=rvPoint.y-1398.+(rvPoint.x-2495.)*.064;
           float lamp=exp(-.066*(along*along+across*across))*step(2487.,rvPoint.x)*step(rvPoint.x,2724.);
+          // Intersect the reflected view ray with the height of the twin lamps.
+          // Rough water stretches the highlight along the viewing direction.
+          if(waterFilm>.025){
+            vec2 sight=rvPoint-cameraPosition.xz;
+            float eyeHeight=max(.6,cameraPosition.y-1.23);
+            vec2 hit=rvPoint+sight*(4.83/eyeHeight);
+            float station=2495.+20.*clamp(floor((hit.x-2495.)/20.+.5),0.,11.);
+            vec2 miss=hit-vec2(station,1398.-(station-2495.)*.064);
+            miss.x-=sign(miss.x)*.6;
+            float range=length(sight);
+            vec2 axis=sight/max(.01,range);
+            float streak=dot(miss,axis)/(.86+.54*range);
+            float lateral=dot(miss,vec2(-axis.y,axis.x))/(.27+.055*range);
+            float glint=exp(-streak*streak-lateral*lateral)*(1.-smoothstep(15.,52.,range));
+            outgoingLight+=vec3(1.,.48,.13)*glint*waterFilm*rvLate*1.65;
+          }
           float cafe=surfaceField.r*(1.-.42*surfaceField.g);
           outgoingLight+=rvLate*(lamp*1.4+cafe*1.85)*vec3(1.,.52,.21)*(diffuseColor.rgb+.06+waterFilm*.16);
         `:''}

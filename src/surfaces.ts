@@ -227,20 +227,19 @@ export const sunDir=afternoon.clone()
 export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Texture,satellite:T.Texture,windForce?:{value:number},beaches?:T.Texture}){
   const clock={value:0}, evening={value:0}
   const overcast={value:0}
-  const uniforms={cloudTime:{value:0},volume:{value:false},east:{value:0},night:{value:0},overcast,t:clock,dusk:evening,sun:{value:sunDir},clouds:{value:clouds}}
+  const uniforms={marine:{value:0},cloudTime:{value:0},volume:{value:false},east:{value:0},night:{value:0},overcast,t:clock,dusk:evening,sun:{value:sunDir},clouds:{value:clouds}}
   const shader=(geo:T.BufferGeometry,fragment:string)=>{
     const mat=new T.ShaderMaterial({uniforms,side:T.DoubleSide,depthWrite:false,
       vertexShader:`varying vec3 pt;
         void main(){pt=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(pt,1.);}`,
       fragmentShader:`varying vec3 pt; uniform float t; uniform float dusk; uniform vec3 sun;
-        uniform sampler2D clouds; uniform float overcast,night,east,cloudTime; uniform bool volume;
+        uniform sampler2D clouds; uniform float marine,overcast,night,east,cloudTime; uniform bool volume;
         ${noise}
         void main(){
           vec3 ray=normalize(pt-cameraPosition);
           vec3 haze=mix(vec3(.756,.694,.64),vec3(.55,.302,.29),dusk);
           vec3 sky=mix(vec3(.124,.295,.58),vec3(.03,.045,.147),dusk);
           ${fragment}
-          col=mix(col,col*vec3(.035,.07,.19)+vec3(.002,.005,.015),night);
           gl_FragColor=vec4(col,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -284,9 +283,25 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
     }
     col=mix(col,col*vec3(.91,.99,1.21),east*dusk);
     vec3 solar=mix(vec3(1.,.777,.503),vec3(1.,.39,.127),dusk);
-    col+=solar*(pow(mu,8.)*.188+pow(mu,44.)*(.41+dusk*.51)+pow(mu,480.)*2.15);
-    col+=vec3(1.,.82,.55)*(pow(mu,2900.)*2.+smoothstep(.999950,.999971,mu)*15.);
+    float visibleSun=1.-smoothstep(.0,.56,night);
+    // Warm low cloud edges facing the setting sun, cooler on the opposite side.
+    float rim=exp(-abs(h-.09)*8.)*dusk*visibleSun*(1.-overcast);
+    col+=vec3(.54,.117,.025)*rim*pow(mu,4.)*(.25+.75*cotton);
+    col+=visibleSun*solar*(pow(mu,8.)*.188+pow(mu,44.)*(.41+dusk*.51)+pow(mu,480.)*2.15);
+    col+=visibleSun*vec3(1.,.82,.55)*(pow(mu,2900.)*2.+smoothstep(.999950,.999971,mu)*15.);
     col=mix(col,vec3(.27,.336,.41)*(.56+.87*sheet.g)*(1.-dusk*.59),overcast*.92);
+    float veil=marine*exp(-h*17.)*(.68+.32*noise(ray.xz*9.+cloudTime*.006));
+    col=mix(col,mix(vec3(.64,.73,.81),vec3(.53,.295,.25),dusk),veil);
+    // A cool sky after civil twilight. Stars stay fixed in world space.
+    col=mix(col,col*vec3(.024,.052,.149)+vec3(.003,.008,.024),night);
+    if(night>.35&&ray.y>.035){
+      vec2 grid=ray.xz/(1.+ray.y)*247.;
+      float seed=hash(floor(grid));
+      float disc=length(fract(grid)-.5);
+      float star=(1.-smoothstep(.028,.155,disc))*step(.984,seed);
+      col+=vec3(.64,.77,1.)*star*smoothstep(.35,1.,night)
+        *smoothstep(.035,.29,ray.y)*(1.-overcast)*(1.-cotton*.88);
+    }
   `)
   dome.material.addEventListener('dispose',()=>clouds.dispose())
   dome.renderOrder=-10
@@ -347,15 +362,17 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
     dome.position.copy(p)
     if(coast){
       ocean.position.set(Math.round(p.x/4)*4,0,Math.round(p.z/4)*4)
-      fog.density=.00104+.00028*warmth+cloud*cloud*.0025
+      const marine=uniforms.marine.value=(1-T.MathUtils.smoothstep(p.y,6,115))*
+        (.12+.26*warmth+.27*cloud+.11*light.east*warmth)
+      fog.density=.00104+.00028*warmth+cloud*cloud*.0025+marine*.00091
       fog.color.set(0xb7cade).lerp(overcastTint.set(0xb38381),warmth).lerp(overcastTint.set(0x9caec0),cloud)
       sun.intensity=(4.65-2.2*warmth)*(1-cloud*.78)
       sun.color.set(0xffe6c6).lerp(overcastTint.set(0xff9962),warmth)
       fill.intensity=.84-.2*warmth+cloud*.31
       scene.environmentIntensity=(.5-.12*warmth)*(1-night*.62)
       if(night){
-        sun.intensity*=1-night*.91
-        fill.intensity*=1-night*.48
+        sun.intensity*=1-T.MathUtils.smoothstep(night,0,.74)*.94
+        fill.intensity*=1-night*.36
         fog.color.lerp(overcastTint.set(0x162647),night)
         sun.color.lerp(overcastTint.set(0x97baff),night)
       }

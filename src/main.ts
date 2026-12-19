@@ -1,3 +1,4 @@
+import {coastalWeather} from './coastalRain'
 import {selected} from './fleet'
 import {cancelTrial} from './sunday'
 import {conditions,jobStop} from './imperiaCareer'
@@ -93,8 +94,8 @@ async function boot(){
   else{state.wet=ui.settings.wet;state.dusk=ui.settings.dusk}
   function step(){
     const input=ui.input.sample(view.yaw),driving=v.driving
-    const climate=ui.settings.cycle?conditions(v.tick):ui.settings
-    const msg=move(v,input,input.interact&&!pressed,climate.wet||climate.showers)
+    const {cycle,showers,wet}=ui.settings
+    const msg=move(v,input,input.interact&&!pressed,coastalWeather(v.tick,cycle,showers,wet).film)
     pressed=input.interact
     if(msg==='Open Service'){ui.openService();return}
     if(msg){
@@ -106,11 +107,13 @@ async function boot(){
     if(msg||driving!==v.driving||v.tick%900===0)save()
   }
   function draw(dt:number){
-    const options=ui.settings.cycle?{...ui.settings,...conditions(v.tick)}:ui.settings
+    const climate=ui.settings.cycle?conditions(v.tick):undefined
+    const options=climate?{...ui.settings,...climate}:ui.settings
+    const weather=coastalWeather(v.tick,ui.settings.cycle,options.showers,options.wet)
     state.wet=options.wet;state.dusk=options.dusk
     refresh()
-    view.render(state,dt,ui.input.look(dt),options.showers,options.reduced,ui.settings.cycle?conditions(v.tick).night:0,ui.settings.cycle)
-    if(ui.playing)audio.update(state,options.muted?0:options.volume,view.yaw,options.voices,line=>ui.caption(line,2,0),options.station,options.music,options.showers)
+    view.render(state,dt,ui.input.look(dt),weather,options.reduced,climate?.night??0,ui.settings.cycle)
+    if(ui.playing)audio.update(state,options.muted?0:options.volume,view.yaw,options.voices,line=>ui.caption(line,2,0),options.station,options.music,weather.rain)
     stats.hidden=!options.diagnostics||!ui.playing
     if(!stats.hidden){
       const info=view.renderer.info.render
