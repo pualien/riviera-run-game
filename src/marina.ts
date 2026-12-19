@@ -791,6 +791,12 @@ export function fishingBerths(parent:T.Group,lip:(x:number)=>number,level:Level)
     yard.part(0,1.66,-4.05,.36,.19,.36,rubber,pipe)
     yard.part(0,1.78,-4.05,.47,.06,.47,steel,pipe)
     const boat=yard.finish('Oneglia fishing boat',true,68)
+    if(x===2623){
+      const pickup=new T.Object3D()
+      pickup.name='Catch pickup'
+      pickup.position.set(-.84,1.14,.42).applyAxisAngle(up,fishingYaw)
+      boat.add(pickup)
+    }
     boats.push(boat)
     yard.pivot(x,z,fishingYaw,1,0)
     yard.contact(0,0,2.9,6.7)

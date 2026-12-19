@@ -4,6 +4,10 @@ import * as T from 'three'
 import {fishingBerths} from '../src/marina'
 import {lip} from '../src/calata'
 import {swell} from '../src/tide'
+import {readFileSync} from 'node:fs'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {person} from '../src/models'
+import {landingCycle,quayCrew} from '../src/quayCrew'
 
 test('Oneglia hawsers stay on the apron and follow each moving deck',()=>{
   const group=new T.Group(),update=fishingBerths(group,lip,swell)
@@ -39,4 +43,46 @@ test('Oneglia hawsers stay on the apron and follow each moving deck',()=>{
   }
   update(0)
   assert.deepEqual(ropes.instanceMatrix.array,initial)
+})
+
+test('Catch follows the rolling deck, clears the quay and stays in the hands at the bench',async()=>{
+  const rig=await new GLTFLoader().parseAsync(Uint8Array.from(readFileSync('public/models/courier.glb')).buffer,'')
+  const group=new T.Group(),update=fishingBerths(group,lip,swell)
+  const wardrobe=new Map(),worker=person(rig,wardrobe,'crew')
+  const models={coatWet:{value:0},person:(style?:Parameters<typeof person>[2])=>
+    style==='crew'?worker:person(rig,wardrobe,style)}
+  const unload=quayCrew(group,models,new T.MeshBasicMaterial())
+  const tray=group.getObjectByName('Catch tray')!,pickup=group.getObjectByName('Catch pickup')!
+  const fish=tray.parent!.children.filter(o=>o.name==='Fresh fish')
+  assert.equal(fish.length,3)
+  const previous=new T.Vector3()
+  let worst=0
+  for(let n=0;n<=32*30;n++){
+    const t=n/30
+    update(t)
+    unload(1/30,t,true,false)
+    const p=tray.getWorldPosition(new T.Vector3())
+    if(n)assert.ok(p.distanceTo(previous)<.075)
+    previous.copy(p)
+    if(t<=1||t>=31)assert.ok(p.distanceTo(pickup.getWorldPosition(new T.Vector3()))<.001)
+    if(t>=4&&t<=8||t>=24&&t<=28)assert.ok(p.y>3.4)
+    if(t>=11&&t<=21){
+      for(const s of [-1,1]){
+        const wrist=worker.root.getObjectByName(s<0?'HandL':'HandR')!
+        const grip=worker.root.worldToLocal(wrist.localToWorld(new T.Vector3(.012*s,-.066,-.012)))
+        const target=tray.position.clone().add(new T.Vector3(s*.21,0,0))
+        if(s<0&&t>=13&&t<19){
+          const u=(t-13)/2,index=Math.floor(u),phase=u-index
+          if(phase<.24||phase>.8)continue
+          target.copy(fish[index].position)
+          target.x+=.065*T.MathUtils.smoothstep(phase,.24,.8)
+          target.y+=.026
+        }
+        worst=Math.max(worst,target.distanceTo(grip))
+      }
+    }
+  }
+  assert.ok(worst<.015,'hand error '+worst)
+  assert.deepEqual(landingCycle(0),landingCycle(32))
+  assert.deepEqual(landingCycle(2,true),landingCycle(22,true))
 })

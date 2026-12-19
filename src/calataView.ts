@@ -3,7 +3,7 @@ import type {Level} from './boatMotion'
 import {apronHeight} from './surfaceWeather'
 import {buildRide,streetScooter} from './fleetView'
 import {fleet} from './fleet'
-import {angler,quayCrew,waiter} from './quayCrew'
+import {angler,landingCycle,quayCrew,waiter} from './quayCrew'
 import {conversation,locals,promenadeStyle} from './residents'
 import {houses,frontage,fittings,roofline,sunBlind} from './quayHouses'
 import {meetings,chatPose,chatting,rainGear,shopVisit} from './quayLife'
@@ -547,6 +547,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
       m.update(dt,b.speed,'idle',0,inside?undefined:(x,z)=>imperia.height(x,z)+.019)
       if(!inside||visit.depth>1.3)react(m)
     }
+    const landing=reduced?0:landingCycle(time).interest
     for(let i=0;i<14;i++){
       const b=promenade(i,v.tick/60)
       if(Math.hypot(p.x-b.x,p.z-b.z)>(low?48:78))continue
@@ -561,6 +562,11 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
       m.detail(Math.hypot(p.x-b.x,p.z-z))
       m.update(dt,b.speed,'idle',0,(x,z)=>imperia.height(x,z)+.019)
       react(m)
+      // Glance ahead at the working bench. Traffic and the player take priority.
+      const ahead=(sortingBench.x-b.x)*b.dir
+      const watching=landing*(1-near.weight)*T.MathUtils.smoothstep(ahead,-.45,1.4)*
+        (1-T.MathUtils.smoothstep(ahead,3,6))
+      if(watching)m.root.getObjectByName('Head')!.rotation.y-=b.dir*.78*watching
       cover(m.root,i,time,rain,reduced)
     }
   }

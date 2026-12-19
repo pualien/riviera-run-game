@@ -36,6 +36,11 @@ try{
       for(let i=0;i<5;i++)await step(1)
       await shot(name)
     }
+    for(const [name,time] of [['deck',1],['lift',5.5],['land',10],['sort',14],['return',26]]){
+      await pose(name,time,2621,1387.5,2.38)
+    }
+    await pose('winch',6.5,2628,1387.3,-2.36)
+    await pose('counter',14,2626.7,1391.45,.03)
     await pose('chat',.65,2637.2,1386.35,2.7)
     assert.ok(await page.getByText('Sono appena rientrate.',{exact:false}).first().isVisible())
     await pose('exit',5.65,2615.8,1372.6,-.38)

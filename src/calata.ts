@@ -51,6 +51,7 @@ export function fixtures(x:number,z:number){
     const dx=x-a.x,dz=z-a.z
     if(Math.abs(dx*a.s-dz*a.c)<a.halfLength&&Math.abs(dx*a.c+dz*a.s)<a.halfWidth)return true
   }
+  if(Math.hypot(x-sortingBench.x+1.33,z-sortingBench.z-.69)<.4)return true
   if(Math.abs(x-sortingBench.x)<1.07&&z>sortingBench.z-.29&&z<sortingBench.z+.88)return true
   if(cafes.some(a=>Math.abs(a.x-x)<1.55&&Math.abs(a.z-z)<.88))return true
   if(blocks.some(([a,b,c,d])=>x>=a&&x<=c&&z>=Math.min(b,d)-.5&&z<b+(d-b)*(x-a)/(c-a)+1.16))return true

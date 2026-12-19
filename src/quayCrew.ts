@@ -4,12 +4,67 @@ import {lip,sortingBench,serviceTables,tableService} from './calata'
 import type {loadPeople} from './models'
 import {reach} from './residents'
 
-// The tray rests on one end of the bench before sliding to the other.
-// Position and hand contact use one clock even after leaving the harbour.
+const {lerp,smoothstep:ease}=T.MathUtils
+// Lift clear of the gunwale before crossing, release the gripper at the
+// bench and return the empty tray to the same point on the moving deck.
+export function landingCycle(seconds:number,reduced=false){
+  const t=reduced?11:seconds%32
+  const window=(a:number,b:number,c:number,d:number)=>ease(t,a,b)-ease(t,c,d)
+  const across=window(4,8,24,28)
+  const lifted=window(1,4,8,10)+window(22,24,28,31)
+  const release=window(10,11,21,22)
+  const sort=window(11,13,19,21)
+  const x=.225-.45*sort,y=1.034+.147*Math.sin(sort*Math.PI)
+  return {t,across,lifted,release,x,y,grip:window(10.5,11,21,21.5),interest:window(3,6,19,23)}
+}
+
 export function trayPose(seconds:number,reduced=false){
-  const u=reduced?0:(seconds%12)/6
-  const t=T.MathUtils.smoothstep(u%1,.21,.78)
-  return {x:(u<1?1:-1)*(.5-t)*.45,y:1.034+.147*Math.sin(t*Math.PI)}
+  const {x,y}=landingCycle(seconds,reduced)
+  return {x,y}
+}
+
+// A fixed runway carries the travelling hoist. Only the trolley, cable and
+// lifting frame move. The load remains horizontal as the boat rolls.
+function hoist(station:T.Group,pickup:T.Object3D){
+  const beam=batch(),cart=batch(),grab=batch(),steel=0x33575b,paint=0xc58a38
+  const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
+  const start=v(.225,3.54,-.418)
+  const end=station.worldToLocal(pickup.getWorldPosition(new T.Vector3()))
+  end.y=start.y
+  beam.box(steel,.42,.12,.42,1.33,.06,-.6)
+  beam.box(steel,.17,3.61,.17,1.33,1.805,-.6)
+  beam.box(steel,1.46,.16,.17,.81,3.61,-.6)
+  beam.rail(steel,.048,v(1.33,2.52,-.6),v(.41,3.56,-.6))
+  beam.rail(steel,.065,start,end)
+  const crown=v(1.33,4.23,-.6)
+  beam.rail(steel,.071,crown,v(1.33,3.5,-.6))
+  beam.rail(steel,.029,crown,end)
+  beam.rail(steel,.024,crown,v(.32,3.58,-.6))
+  beam.box(paint,.23,.36,.25,1.33,1.14,-.6)
+  beam.add(station,.62)
+  cart.box(paint,.32,.23,.29,0,-.045,0)
+  cart.box(steel,.26,.09,.19,0,-.168,0)
+  const trolley=cart.add(station,.45)
+  const cable=new T.Mesh(new T.CylinderGeometry(.016,.016,1,6),new T.MeshStandardMaterial({color:0x313331}))
+  station.add(cable)
+  grab.box(paint,.45,.05,.058,0,.2,0)
+  for(const s of [-1,1]){
+    grab.box(steel,.029,.21,.045,.211*s,.106,0)
+    grab.rail(steel,.013,v(.19*s,.21,0),v(0,.41,0))
+  }
+  const hook=grab.add(station,.58)
+  const deck=new T.Vector3()
+  return (cycle:ReturnType<typeof landingCycle>,load:T.Mesh)=>{
+    station.worldToLocal(pickup.getWorldPosition(deck))
+    const {across,lifted,x,y,release}=cycle
+    trolley.position.lerpVectors(end,start,across)
+    const height=lerp(lerp(deck.y,1.034,across),2.37,lifted)
+    hook.position.set(lerp(deck.x,start.x,across),height+release*1.27,lerp(deck.z,start.z,across))
+    load.position.set(hook.position.x+x-start.x,height+y-1.034,hook.position.z)
+    const top=trolley.position.y-.19,bottom=hook.position.y+.41
+    cable.position.set(hook.position.x,(top+bottom)/2,hook.position.z)
+    cable.scale.y=top-bottom
+  }
 }
 
 export function quayCrew(parent:T.Group,models:Awaited<ReturnType<typeof loadPeople>>,shade:T.Material){
@@ -18,12 +73,21 @@ export function quayCrew(parent:T.Group,models:Awaited<ReturnType<typeof loadPeo
   station.rotation.y=Math.PI+.069
   parent.add(station)
   station.add(worker.root)
+  const lift=hoist(station,parent.getObjectByName('Catch pickup')!)
+  const buyer=models.person('olive'),point=reach(buyer.root,1)
+  station.add(buyer.root)
+  const glance=buyer.root.getObjectByName('Head')!,lean=buyer.root.getObjectByName('Spine')!
   const bench=batch(),tray=batch()
   const teal=0x235456,wood=0x946549,blue=0x24708a
   bench.box(wood,1.92,.062,.5,0,.898,-.492)
   for(const sign of [-1,1]){
     for(const z of [-.32,-.66])bench.box(teal,.061,.9,.061,.85*sign,.45,z)
     bench.box(teal,.065,.09,.46,.85*sign,.29,-.492)
+    if(sign<0){
+      bench.box(teal,.39,.151,.39,-.715,1.006,-.492)
+      bench.box(0x152e35,.36,.01,.36,-.715,1.084,-.492)
+      continue
+    }
     for(let i=0;i<3;i++){
       const y=1.006+i*.156
       bench.box(i===2?blue:teal,.391,.142,.399,.715*sign,y,-.492)
@@ -40,23 +104,69 @@ export function quayCrew(parent:T.Group,models:Awaited<ReturnType<typeof loadPeo
     tray.box(0x5ba9b0,.418,.026,.019,0,.044,s*.146)
     tray.box(0xabc8bf,.048,.034,.103,s*.21,0,0)
   }
-  for(let i=-1;i<=1;i++)tray.oval(0xb9c7bc,.147,.045,.04,0,.019,i*.078)
+  tray.box(0xd0e5df,.348,.066,.235,0,-.045,0)
+  const lid=batch()
+  lid.box(teal,.408,.029,.407,0,0,.2)
+  lid.box(0x429098,.141,.032,.046,0,.02,.317)
+  const cover=lid.add(station,.62)
+  cover.position.set(-.715,1.138,-.696)
+  const catchFish=batch()
+  catchFish.oval(0xc8d7ce,.238,.052,.054,0,0,0)
+  catchFish.oval(0x446a74,.195,.024,.044,0,.016,0)
+  catchFish.box(0x607e87,.052,.04,.019,-.128,0,0)
+  catchFish.oval(0x142429,.013,.012,.014,.08,.008,.019)
+  const fish=catchFish.add(station,.31)
+  fish.name='Fresh fish'
+  const catchRow=[fish,fish.clone(),fish.clone()]
+  station.add(...catchRow.slice(1))
   const load=tray.add(station,.49)
+  load.name='Catch tray'
   const contact=new T.Mesh(new T.PlaneGeometry(2.56,1.52).rotateX(-Math.PI/2),shade)
   contact.position.set(0,.01,-.31)
   station.add(contact)
   const left=reach(worker.root,-1),right=reach(worker.root,1)
   const head=worker.root.getObjectByName('Head')!,spine=worker.root.getObjectByName('Spine')!
   return (dt:number,time:number,visible:boolean,reduced:boolean)=>{
-    worker.root.visible=visible
-    if(!visible){load.position.set(.225,1.034,-.418);return}
-    const {x,y}=trayPose(time,reduced)
+    const cycle=landingCycle(time,reduced)
+    const {x,y,t,grip,interest}=cycle
+    lift(cycle,load)
+    cover.rotation.x=-1.42*(ease(t,10,12)-ease(t,19,20))
+    worker.root.visible=buyer.root.visible=visible
+    let hx=x-.21,hy=y,hz=-.418
+    for(const [i,item] of catchRow.entries()){
+      const u=(t-13-i*2)/2,transfer=ease(u,.24,.8)
+      const reachFish=ease(u,0,.24)-ease(u,.8,1)
+      const z=(i-1)*.077
+      item.position.copy(load.position)
+      item.position.z+=z
+      item.position.y+=.014
+      item.position.x=lerp(item.position.x,-.67,transfer)
+      item.position.z=lerp(item.position.z,-.46+z,transfer)
+      item.position.y=lerp(item.position.y,1.087,transfer)+.172*Math.sin(transfer*Math.PI)
+      item.visible=t<21||t>=31
+      if(reachFish){
+        hx=lerp(hx,item.position.x+.065*transfer,reachFish)
+        hy=lerp(hy,item.position.y+.026,reachFish)
+        hz=lerp(hz,item.position.z,reachFish)
+      }
+    }
+    if(!visible)return
     worker.update(reduced?0:dt,0)
-    head.rotation.set(-.37,-x*.86,0)
-    spine.rotation.set(-.205,-x*.62,0)
-    load.position.set(x,y,-.418)
-    left(x-.21,y,-.418)
-    right(x+.21,y,-.418)
+    head.rotation.set(lerp(.11,-.37,grip),lerp(.32,-hx*.69,grip),0)
+    const bend=ease(-hx,.435,.605)
+    spine.rotation.set(-.205*grip-.29*bend,-x*.62*grip,.24*bend)
+    left(lerp(-.22,hx,grip),lerp(.88,hy,grip),lerp(-.17,hz,grip))
+    right(lerp(.22,x+.21,grip),lerp(.88,y,grip),lerp(-.17,-.418,grip))
+    const approach=ease(t,4,8)-ease(t,22,26)
+    const u=t<15?(t-4)/4:(t-22)/4
+    const speed=u>0&&u<1?3*u*(1-u):0
+    buyer.root.position.set(-3.48+2*approach,0,-.39)
+    buyer.root.rotation.y=-Math.PI/2+Math.PI*(ease(t,20,22)-ease(t,28,31))
+    buyer.update(reduced?0:dt,speed)
+    lean.rotation.x=-.14*interest
+    const choose=ease(t,11,12)-ease(t,13,14)
+    glance.rotation.set(-.27*grip,.17*interest,.05*grip)
+    if(approach===1)point(.24,.87+.39*choose,-.17-.37*choose,1.08)
   }
 }
 
