@@ -6,7 +6,8 @@ import {fleet} from './fleet'
 import {angler,quayCrew,waiter} from './quayCrew'
 import {conversation,locals,promenadeStyle} from './residents'
 import {houses,frontage,fittings} from './quayHouses'
-import {furnish,portGlass} from './quayShops'
+import {meetings,chatPose,chatting,rainGear,shopVisit} from './quayLife'
+import {furnish,portGlass,shopDoor} from './quayShops'
 import type {districtBounce} from './districtBounce'
 import {vehicleImages} from './vehicleImages'
 import {roadLighting,type Lighting} from './rivieraLight'
@@ -41,6 +42,7 @@ function arch(){
   return new T.ExtrudeGeometry(s,{depth:1,bevelEnabled:false})
 }
 function architecture(parent:T.Group,tex:Textures,lights:Lighting){
+  const doors:ReturnType<typeof shopDoor>[]=[]
   const box=new T.BoxGeometry(),vault=arch(),plane=new T.PlaneGeometry()
   const pipe=new T.CylinderGeometry(.5,.5,1,8),bloom=new T.IcosahedronGeometry(.55,0)
   const lantern=new T.MeshStandardMaterial({color:0xffe6bc,emissive:0xffb05c,emissiveIntensity:0})
@@ -160,17 +162,28 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
         put(lantern,pipe,0xffffff,pier,2.1,1.42,.163,.265,.163)
         trim(iron,pier,1.95,1.42,.19,.04,.19)
         // Encode the window display in the instance colour, independent of street orientation.
-        if(shop){
-          put(clearPane,sheet,0xffffff,u,1.34,.197,span-.13,2.61,1)
-          trim(umber,u,.108,.23,span-.12,.155,.14)
-          trim(umber,u,2.55,.23,span-.12,.103,.15)
-        }else put(windows,box,[0xffdddd,0x55ffff,0xccffff][(id+j)%3],u,1.96,.14,span-.13,4,.12)
-        for(const s of [-1,0,1])trim(umber,u+s*span*.27,1.4,.225,.07,2.8,.12)
-        trim(0x92816a,u,.33,.23,span-.26,.18,.11)
-        trim(0xdac392,u,2.52,.23,span-.26,.055,.11)
-        for(const side of [-1,1]){
-          trim(0xe4cc94,u+side*.22,1.3,.31,.036,.4,.055)
-          trim(0xfde5b1,u+side*.67,2.23,.29,.25,.085,.08)
+        if(shop&&j===Math.floor(count/2)){
+          doors.push(shopDoor(parent,frame,u,clearPane))
+          const w=(span-.14)/2-.7
+          for(const side of [-1,1]){
+            put(clearPane,sheet,0xffffff,u+side*(.7+w/2),1.29,.21,w,2.44,1)
+            trim(umber,u+side*.706,1.29,.235,.072,2.48,.093)
+            trim(umber,u+side*(.7+w/2),.21,.23,w,.25,.13)
+          }
+          trim(umber,u,2.53,.23,span-.12,.15,.15)
+        }else{
+          if(shop){
+            put(clearPane,sheet,0xffffff,u,1.34,.197,span-.13,2.61,1)
+            trim(umber,u,.108,.23,span-.12,.155,.14)
+            trim(umber,u,2.55,.23,span-.12,.103,.15)
+          }else put(windows,box,[0xffdddd,0x55ffff,0xccffff][(id+j)%3],u,1.96,.14,span-.13,4,.12)
+          for(const s of [-1,0,1])trim(umber,u+s*span*.27,1.4,.225,.07,2.8,.12)
+          trim(0x92816a,u,.33,.23,span-.26,.18,.11)
+          trim(0xdac392,u,2.52,.23,span-.26,.055,.11)
+          for(const side of [-1,1]){
+            trim(0xe4cc94,u+side*.22,1.3,.31,.036,.4,.055)
+            trim(0xfde5b1,u+side*.67,2.23,.29,.25,.085,.08)
+          }
         }
         const lettered=j===Math.floor((count-1)/2)
         if(lettered)trim(0x51372d,u,2.87,.26,span-.25,.57,.16)
@@ -294,7 +307,8 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
     letters.setAttribute('uv',new T.Float32BufferAttribute(coords,2))
     near.add(new T.Mesh(letters,signs))
   }
-  return (x:number,low:boolean)=>{
+  return (x:number,low:boolean,visit:ReturnType<typeof shopVisit>)=>{
+    doors.forEach((move,i)=>move(visit.door===i?visit.open:0))
     lantern.emissiveIntensity=lights.late.value*3.8
     for(const a of areas)a.near.visible=Math.abs(a.x-x)<(low?57:96)
   }
@@ -369,6 +383,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
       moto?.animate({travel:a.travel,steer})
     }}
   }
+  const cover=rainGear(),speakers=new Map<number,ReturnType<typeof chatting>>()
   const moving:ReturnType<typeof roadUser>[]=[]
   const walkers=new Map<number,ReturnType<Models['person']>>()
   const guests:(ReturnType<Models['person']>&{pose:ReturnType<typeof conversation>})[]=[]
@@ -385,7 +400,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
     }
     return m
   }
-  return (v:Visit,dt:number,low:boolean,dusk:boolean,reduced:boolean)=>{
+  return (v:Visit,dt:number,low:boolean,dusk:boolean,reduced:boolean,rain:number)=>{
     const p=person(v)
     root.visible=p.x>2160&&p.x<3080&&p.z>1050&&p.z<1710
     if(!root.visible)return
@@ -406,7 +421,8 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
     })
     for(const {x,update} of fishers)update(v.tick/60,Math.hypot(p.x-x,p.z-lip(x)),reduced)
     bob(v.tick/60)
-    details(p.x,low)
+    const time=v.tick/60,visit=shopVisit(time)
+    details(p.x,low,visit)
     const s=v.delivery??122,a=servicePose(s)
     pickup.root.visible=local(p)
     if(pickup.root.visible){
@@ -462,31 +478,50 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
       m.update(dt,b.speed,b.greeting&&!reduced?'signal':'idle')
       react(m)
     }
+    for(const [group,points] of meetings.entries()){
+      if(Math.hypot(p.x-points[0].x,p.z-points[0].z)>(low?20:37))continue
+      for(const [i,q] of points.entries()){
+        const id=group*3+i,m=walker(40+id,locals[(id*5+2)%locals.length])
+        if(!speakers.has(id))speakers.set(id,chatting(m.root))
+        const pose=chatPose(group,i,time,reduced)
+        const {turn,weight}=attention(v,q,pose.heading)
+        m.root.visible=true
+        m.root.position.set(q.x,imperia.height(q.x,q.z)+.035,q.z)
+        m.root.rotation.y=-pose.heading
+        m.detail(Math.hypot(p.x-q.x,p.z-q.z))
+        m.update(reduced?0:dt,0)
+        speakers.get(id)!({...pose,turn:pose.turn*(1-weight)},turn)
+        cover(m.root,id,time,rain,reduced)
+      }
+    }
     for(let i=0;i<shopRoutes.length;i++){
-      const b=shopper(i,v.tick/60),range=Math.hypot(p.x-b.x,p.z-b.z)
+      const inside=i===5
+      const b=inside?visit:shopper(i,time),range=Math.hypot(p.x-b.x,p.z-b.z)
       if(range>(low?25:48))continue
       const slot=14+i
       const m=walker(slot,locals[(i+7)%locals.length])
       m.root.visible=true
-      m.root.position.set(b.x,imperia.height(b.x,b.z)+.035,b.z)
+      m.root.position.set(b.x,inside?1.235+.026*(1-T.MathUtils.smoothstep(visit.depth,0,.7)):imperia.height(b.x,b.z)+.035,b.z)
       m.root.rotation.y=-b.heading
       m.detail(range)
-      m.update(dt,b.speed,'idle',0,(x,z)=>imperia.height(x,z)+.019)
-      react(m)
+      m.update(dt,b.speed,'idle',0,inside?undefined:(x,z)=>imperia.height(x,z)+.019)
+      if(!inside||visit.depth>1.3)react(m)
     }
     for(let i=0;i<14;i++){
       const b=promenade(i,v.tick/60)
       if(Math.hypot(p.x-b.x,p.z-b.z)>(low?48:78))continue
       const m=walker(i,promenadeStyle(i))
-      const near=attention(v,b,b.dir*Math.PI/2-.069)
+      const near=attention(v,b,b.heading)
       const avoid=Math.max(0,1-Math.hypot(b.x-v.car.x,b.z-v.car.z)/6)
       const clearance=Math.max(0,2.4-Math.max(0,Math.abs(b.x-sortingBench.x)-1.4))
-      const z=Math.min(lip(b.x)-1.4-clearance,b.z+Math.max(near.weight*.75,avoid*2.2))
+      const crowd=Math.max(...meetings.map(group=>1-T.MathUtils.smoothstep(Math.abs(b.x-group[2].x),.75,2.4)))
+      const z=Math.min(lip(b.x)-1.4-clearance,b.z+Math.max(near.weight*.75,avoid*2.2)*(1-crowd)-.24*crowd)
       m.root.visible=true;m.root.position.set(b.x,imperia.height(b.x,z)+.035,z)
-      m.root.rotation.y=-b.dir*Math.PI/2+.069
+      m.root.rotation.y=-b.heading
       m.detail(Math.hypot(p.x-b.x,p.z-z))
       m.update(dt,b.speed,'idle',0,(x,z)=>imperia.height(x,z)+.019)
       react(m)
+      cover(m.root,i,time,rain,reduced)
     }
   }
 }

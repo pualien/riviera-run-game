@@ -42,11 +42,11 @@ export function arcades(scene:T.Scene,obstacles:Obstacle[]){
 }
 
 // Rim, brass ferrules and striped panels catch the light independently.
-export function umbrella(){
+export function umbrella(color=teal){
   const b=batch()
   b.rail(iron,.009,new T.Vector3(0,-.116,0),new T.Vector3(0,.847,0))
   for(let i=0;i<10;i++){
-    b.append(new T.ConeGeometry(.568,.229,3,1,true,i*Math.PI/5,Math.PI/5),i%2?teal:cream,0,.718,0)
+    b.append(new T.ConeGeometry(.568,.229,3,1,true,i*Math.PI/5,Math.PI/5),i%2?color:cream,0,.718,0)
   }
   b.oval(brass,.022,.037,.022,0,.847,0)
   const mesh=b.add(new T.Group(),.69,.06)

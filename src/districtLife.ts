@@ -1,3 +1,4 @@
+import {rainGear} from './quayLife'
 import {locals,reach} from './residents'
 import {districtWalker,districtWalks,terraces} from './neighbourhoods'
 import {attention} from './calata'
@@ -30,6 +31,7 @@ function footpath(points:Path){
 }
 
 export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
+  const cover=rainGear()
   const walkers:ReturnType<Models['person']>[]=[]
   const drivers:{car:ReturnType<typeof makeCar>,driver:ReturnType<Models['person']>}[]=[]
   const paths=routes.map(footpath)
@@ -80,7 +82,7 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
     }}
   }
   const patrons=new Map<number,ReturnType<typeof patron>>()
-  function update(v:Visit,dt:number,low:boolean,dusk:boolean,reduced=false){
+  function update(v:Visit,dt:number,low:boolean,dusk:boolean,reduced=false,rain=0){
     const p=person(v)
     const chase=v.career?.patrol
     patrol.root.visible=!!chase&&chase.close>=0
@@ -166,6 +168,7 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
         m.root.rotation.y=-a.heading-.19*turn
         m.detail(range)
         m.update(dt,a.speed,'idle',0,(x,z)=>pavementHeight(imperia,x,z)+.019)
+        if(path>=3)cover(m.root,id,v.tick/60,rain,reduced)
         m.root.getObjectByName('Head')!.rotation.y=-turn*(reduced?.35:1)
       }
     }

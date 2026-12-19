@@ -84,11 +84,14 @@ export function advanceService(v:Visit,following=false){
   v.delivery=(s+v.deliverySpeed/60)%lap
 }
 export function promenade(i:number,t:number){
-  const length=295,d=(i*41+t*(1.03+.09*(i%4)))%(length*2)
-  const x=2469+Math.min(d,2*length-d)
+  const length=295,pace=1.03+.09*(i%4),walk=length/pace+1,half=walk+2.6
+  const clock=(i*41/pace+t)%(2*half),u=clock%half,dir=clock<half?1:-1
+  const blend=clamp(Math.min(u,walk-u),0,1)
+  const station=u<1?pace*u*u/2:u<walk-1?(u-.5)*pace:length-pace*blend*blend/2
+  const x=2469+(dir>0?station:length-station)
   const z=lip(x)-(i%2?4.7:5.7)
-  const dir=d>length?-1:1
-  return {x,z,dir,speed:clamp(Math.min(d,Math.abs(length-d),2*length-d),0,1)*(1.03+.09*(i%4))}
+  const heading=Math.PI-.069-dir*blend*Math.PI/2
+  return {x,z,dir,heading,speed:pace*blend}
 }
 
 // Window shoppers stay between the planters and the backs of the café chairs.

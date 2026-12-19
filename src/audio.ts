@@ -1,3 +1,4 @@
+import {meetings,quayLine} from './quayLife'
 import {fountainSite,marinaBell,theatreCafe} from './neighbourhoods'
 import {lip,serviceTables,servicePose,local,tableService} from './calata'
 import {sheltered} from './coastalRain'
@@ -215,6 +216,12 @@ export class Sound {
       const elapsed=visit.tick-this.lastTick
       if(elapsed>0&&elapsed<60){
         if(!driving&&!this.talking&&t>=this.duck){
+          for(let i=0;i<meetings.length;i++){
+            const line=quayLine(i,visit.tick,this.lastTick)
+            if(!line)continue
+            const pos=spatial(p,yaw,line.point)
+            if(pos.d<6&&caption(line.text)&&voices)this.speak(line.text,volume*pos.volume*.46,true,line.speaker)
+          }
           serviceTables.forEach((table,i)=>{
             const pos=spatial(p,yaw,table)
             if(pos.d>7)return

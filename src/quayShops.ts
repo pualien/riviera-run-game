@@ -75,6 +75,8 @@ export function furnish(parent:T.Group,frame:T.Matrix4,width:number,count:number
         for(let k=0;k<8;k++)jar(u+(k-3.5)*.257,y+.034,-2.68,k+j*7+i)
       }
     }
+    // The middle bay is the unobstructed aisle to the sliding doors.
+    if(i===Math.floor(count/2))continue
     if(bakery){
       p.box(timber,span-.08,.91,.62,u,.49,-.77)
       for(let k=-8;k<=8;k++)p.box(0x996342,.112,.72,.034,u+k*.18,.52,-.45)
@@ -122,4 +124,27 @@ export function furnish(parent:T.Group,frame:T.Matrix4,width:number,count:number
     `)
   }
   return mesh
+}
+
+// Two glazed leaves slide behind the fixed sidelights.
+export function shopDoor(parent:T.Group,frame:T.Matrix4,u:number,glass:T.Material){
+  const pair=new T.Group()
+  pair.position.x=u
+  pair.applyMatrix4(frame)
+  const leaf=batch()
+  for(const x of [-.32,.32])leaf.box(timber,.046,2.4,.066,x,1.26,.105)
+  for(const y of [.12,.42,2.42])leaf.box(timber,.64,.084,.066,0,y,.105)
+  leaf.box(brass,.036,.42,.045,-.259,1.21,.16)
+  const panel=leaf.add(pair,.53,.17)
+  const pane=new T.Mesh(new T.PlaneGeometry(.61,2.28),glass)
+  pane.position.set(0,1.26,.105)
+  panel.add(pane)
+  const other=panel.clone()
+  other.scale.x=-1
+  pair.add(other)
+  parent.add(pair)
+  return (amount:number)=>{
+    panel.position.x=.344+amount*.704
+    other.position.x=-panel.position.x
+  }
 }

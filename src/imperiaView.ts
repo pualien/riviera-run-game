@@ -635,8 +635,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     }
     breeze.value=reduced?0:v.tick/60
     foliage.update(p.x,p.z);verges.update(p.x,p.z)
-    promenade?.(v,dt,low,s.dusk,reduced)
-    residents.update(v,dt,low,s.dusk,reduced)
+    promenade?.(v,dt,low,s.dusk,reduced,intensity)
+    residents.update(v,dt,low,s.dusk,reduced,intensity)
     story.update(v,reduced)
     clock.value=v.tick/60;bob(clock.value,lights.late.value);fountain(clock.value,p.x,p.z);wind(clock.value,p.x,p.z,breeze.value)
     const f=selected(v)
