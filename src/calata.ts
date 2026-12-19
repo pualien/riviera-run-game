@@ -113,16 +113,17 @@ export type QuayDriver=ReturnType<typeof servicePose>&{
   travel:number,speed:number,braking:boolean,bike:boolean,wait?:number
 }
 
-// A scooter pulls into the empty parallel bay, pauses, then merges back.
+// Keep separate stops on the return lane, with a gentler arc for cars.
 export const stopX=2570
-const pullIn=length+turn+2750-stopX
+export const carStopX=2629
+const stopTravel=(bike:boolean)=>length+turn+2750-(bike?stopX:carStopX)
 export function quayPose(travel:number,bike:boolean){
   const q=servicePose(travel)
-  const d=travel-pullIn
-  if(!bike||Math.abs(d)>=8)return q
-  const t=1-Math.abs(d)/8,offset=bayDepth-12.4-radius
+  const d=travel-stopTravel(bike),span=bike?8:12
+  if(Math.abs(d)>=span)return q
+  const t=1-Math.abs(d)/span,offset=bayDepth-12.4-radius
   q.z-=offset*t*t*(3-2*t)
-  q.heading=Math.atan2(-1,-.069-Math.sign(d)*offset*6*t*(1-t)/8)
+  q.heading=Math.atan2(-1,-.069-Math.sign(d)*offset*6*t*(1-t)/span)
   return q
 }
 
@@ -157,25 +158,24 @@ export function advanceQuay(v:Visit){
   for(const a of cars){
     let gap=forward(a.travel,v.delivery!)-6.4
     for(const b of cars)if(b!==a)gap=Math.min(gap,forward(a.travel,b.travel)-6.4)
-    if(a.bike){
-      if(a.travel<pullIn)gap=Math.min(gap,pullIn-a.travel)
-      if(a.wait){a.wait--;gap=0}
-    }
+    const pullIn=stopTravel(a.bike)
+    if(a.travel<pullIn)gap=Math.min(gap,pullIn-a.travel)
+    if(a.wait){a.wait--;gap=0}
     // Look through bends and brake before a stopped car or pedestrian.
-    const look=4+a.speed*a.speed/7
+    const look=a.travel===pullIn?(a.bike?8:12):4+a.speed*a.speed/7
     for(let d=0;d<=look;d+=1){
       const q=quayPose(a.travel+d,a.bike)
       if(bodyGap(v.car,q)<2.5||!v.driving&&bodyGap(v.foot,q)<1||
         v.motorists?.some(b=>Math.hypot(q.x-b.x,q.z-b.z)<5)){
-        gap=Math.min(gap,d-1);break
+        gap=Math.min(gap,a.travel===pullIn?0:d-1);break
       }
     }
-    const bend=(a.travel+4)%(length+turn)>length-2||a.bike&&Math.abs(a.travel-pullIn)<11
+    const bend=(a.travel+4)%(length+turn)>length-2||Math.abs(a.travel-pullIn)<(a.bike?11:16)
     const target=Math.min(bend?3.1:a.bike?6.7:5.7,Math.sqrt(Math.max(0,gap)*7))
     a.braking=target<a.speed-.02||gap<=0
     a.speed=approach(a.speed,target,(a.braking?4.8:1.55)/60)
     const next=a.travel+Math.min(a.speed/60,Math.max(0,gap))
-    if(a.bike&&a.travel<pullIn&&next>=pullIn)a.wait=300
+    if(a.travel<pullIn&&next>=pullIn){a.wait=a.bike?300:420;a.speed=0}
     a.travel=next%lap
     Object.assign(a,quayPose(a.travel,a.bike))
   }
@@ -189,14 +189,16 @@ export function attention(v:Visit,p:XY,heading:number){
   const sound=horn&&age>=0&&age<2.1?Math.max(0,1-Math.hypot(horn.x-p.x,horn.z-p.z)/22)*
     Math.min(1,age*6,(2.1-age)*1.6):0
   const close=clamp(1-range/(v.driving?6:2),0,1)
+  let source:XY=player
   let weight=Math.max(sound,close),bearing=Math.atan2(dx,-dz)
-  for(const car of v.quayTraffic??[]){
-    const near=clamp(1-Math.hypot(car.x-p.x,car.z-p.z)/5,0,1)
-    if(near>weight){weight=near;bearing=Math.atan2(car.x-p.x,p.z-car.z)}
+  for(const fleet of [v.quayTraffic,v.motorists])for(const car of fleet??[]){
+    const ahead=(p.x-car.x)*Math.sin(car.heading)-(p.z-car.z)*Math.cos(car.heading)
+    const near=clamp(1-Math.hypot(car.x-p.x,car.z-p.z)/(5+(ahead>0?car.speed*.8:0)),0,1)
+    if(near>weight){source=car;weight=near;bearing=Math.atan2(car.x-p.x,p.z-car.z)}
   }
   if(sound>close&&horn&&sound===weight)bearing=Math.atan2(horn.x-p.x,p.z-horn.z)
   const delta=bearing-heading
-  return {turn:clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-1.1,1.1)*weight,weight}
+  return {sourceX:source.x,sourceZ:source.z,turn:clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-1.1,1.1)*weight,weight}
 }
 
 // A customer follows the outer edge of the terrace, stops to greet the

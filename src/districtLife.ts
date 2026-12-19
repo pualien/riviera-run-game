@@ -37,6 +37,7 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
   const lamps:T.Group[]=[]
   const black=new T.MeshStandardMaterial({color:0x263336})
   const red=new T.MeshBasicMaterial({color:0xff3521}),green=new T.MeshBasicMaterial({color:0x33ff8a})
+  const amber=new T.MeshBasicMaterial({color:0xffae19})
   const pole=new T.CylinderGeometry(.055,.075,2.7,8),head=new T.BoxGeometry(.37,.84,.29),bulb=new T.SphereGeometry(.125,8,6)
   function addLamp(){
     const g=new T.Group()
@@ -44,7 +45,8 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
     post.position.y=1.35;box.position.y=2.7
     const a=new T.Mesh(bulb,red),b=new T.Mesh(bulb,green)
     a.position.set(0,2.9,.15);b.position.set(0,2.5,.15)
-    g.add(post,box,a,b);scene.add(g);lamps.push(g)
+    const yellow=new T.Mesh(bulb,amber);yellow.position.set(0,2.7,.15)
+    g.add(post,box,a,b,yellow);scene.add(g);lamps.push(g)
     g.visible=false
     return g
   }
@@ -113,10 +115,10 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
       if(!lamps[i])addLamp()
       const g=lamps[i];g.visible=true
       g.position.set(q.x,imperia.height(q.x,q.z),q.z);g.rotation.y=-q.heading
-      g.children[2].visible=q.red;g.children[3].visible=!q.red
+      g.children[2].visible=q.red;g.children[3].visible=!q.red&&!q.amber;g.children[4].visible=q.amber
     })
     for(const entry of drivers)if(entry)entry.car.root.visible=false
-    function drive(i:number,travel:number,speed:number,{x,z,heading}:ReturnType<typeof trafficPose>,steer:number){
+    function drive(i:number,travel:number,speed:number,{x,z,heading}:ReturnType<typeof trafficPose>,steer:number,braking=speed<.1){
       const distance=distanceTo({x,z})
       if(distance>(low?48:100))return
       if(!drivers[i]){
@@ -135,10 +137,10 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
       car.root.position.set(x,imperia.height(x,z)+.035,z)
       const h=(a:number,b:number)=>imperia.height(x+a*Math.cos(heading)-b*Math.sin(heading),z+a*Math.sin(heading)+b*Math.cos(heading))
       car.root.rotation.set(Math.atan((h(0,-1.3)-h(0,1.3))/2.6),-heading,Math.atan((h(1,0)-h(-1,0))/2),'YXZ')
-      car.update(travel,steer,speed<4,0,dusk,v.tick)
+      car.update(travel,steer,braking,0,dusk,v.tick)
     }
-    if(nearDante(p))v.traffic?.forEach(({travel,speed},i)=>drive(i,travel,speed,trafficPose(travel),-.143))
-    for(const c of v.motorists??[])drive(4+c.slot,c.travel,c.speed,c,0)
+    if(nearDante(p))v.traffic?.forEach(({travel,speed,braking},i)=>drive(i,travel,speed,trafficPose(travel),-.143,braking))
+    for(const c of v.motorists??[])drive(4+c.slot,c.travel,c.speed,c,c.steer??0,c.braking)
     for(const m of streetActors.values())m.root.visible=false
     for(const {m} of patrons.values())m.root.visible=false
     for(const [path,{legs,length}] of districtWalks.entries()){
@@ -153,9 +155,9 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
           m=resident(path*3+i)
           streetActors.set(id,m)
         }
-        const {turn,weight}=attention(v,a,a.heading)
+        const {turn,weight,sourceX,sourceZ}=attention(v,a,a.heading)
         const nx=Math.cos(a.heading),nz=Math.sin(a.heading)
-        const side=(a.x-p.x)*nx+(a.z-p.z)*nz>0?1:-1
+        const side=(a.x-sourceX)*nx+(a.z-sourceZ)*nz>0?1:-1
         const step=side*weight*(path<3?.16:path===3?.39:1.04)
         const x=a.x+nx*step,z=a.z+nz*step
         if(step&&!imperia.blocked(x,z)){a.x=x;a.z=z}

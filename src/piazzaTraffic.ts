@@ -1,7 +1,7 @@
 import type {Visit,XY} from './imperia'
 import {approach,clamp} from './motion'
 
-export type Motorist={travel:number,speed:number}
+export type Motorist={travel:number,speed:number,braking?:boolean}
 const radius=18,lap=2*Math.PI*radius
 export const nearDante=(p:XY)=>Math.abs(p.x-2371)<105&&Math.abs(p.z-1148)<105
 
@@ -40,6 +40,7 @@ export function advanceTraffic(v:Visit){
       }
     }
     const target=Math.min(5.8+i*.23,Math.sqrt(Math.max(0,room)*6))
+    car.braking=target<car.speed-.01||room<=.01
     car.speed=approach(car.speed,target,(target<car.speed?5:1.7)/60)
     car.travel+=Math.min(car.speed/60,Math.max(0,room))
   }

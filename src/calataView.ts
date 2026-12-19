@@ -12,7 +12,7 @@ import {vehicleImages} from './vehicleImages'
 import {roadLighting,type Lighting} from './rivieraLight'
 import {fishingBerths} from './marina'
 import * as T from 'three'
-import {quayPose,stopX,customer,terracePaths,attention,type QuayDriver,bayDepth,parking,serviceTables,shopRoutes,shopper,blocks,cafes,diningBlocks,sortingBench,lip,local,promenade,servicePose} from './calata'
+import {quayPose,stopX,carStopX,customer,terracePaths,attention,type QuayDriver,bayDepth,parking,serviceTables,shopRoutes,shopper,blocks,cafes,diningBlocks,sortingBench,lip,local,promenade,servicePose} from './calata'
 import {imperia,person,type Visit} from './imperia'
 import {photograph} from './imperiaPhotos'
 import type {loadPeople} from './models'
@@ -499,7 +499,7 @@ function pavement(parent:T.Group,tex:Textures,lights:Lighting){
   const rows=[30.87,18.41,18.07,17.73,12.4,7.07,6.73,6.39,1.07]
   const segments=154
   // The straight parking strips use the same metre coordinates as the colliders.
-  const bays=[...parking,{x:stopX,kind:'parallel'}].map(a=>{
+  const bays=[...parking,{x:stopX,kind:'parallel'},{x:carStopX,kind:'parallel'}].map(a=>{
     const half=a.kind==='scooter'?.675:2.68
     return `bay=min(bay,abs(street.x-${(a.x-2465).toFixed(3)})-${half});`
   }).join('\n')

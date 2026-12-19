@@ -85,6 +85,10 @@ test('Weather, light and traffic signals change with simulation time',()=>{
   assert.equal(conditions(86400).night,0)
   const a=trafficLights({x:2782,z:612},0)
   assert.ok(a.length)
+  const green=a.find(q=>!q.red)!
+  const light=(tick:number)=>trafficLights(green,tick).find(q=>q.id===green.id)!
+  assert.ok(!green.amber&&light(380).amber&&!light(380).red)
+  assert.ok(!light(460).amber&&light(460).red)
   assert.notEqual(a[0].red,trafficLights(a[0],480).find(q=>q.id===a[0].id)!.red)
 })
 
