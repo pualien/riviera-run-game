@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {cityTraffic,yieldDistance,type Driver} from '../src/cityTraffic'
-import {advanceQuay,attention,carStopX,lip,bayDepth,servicePose} from '../src/calata'
+import {quayIndicator,quayCrossing,quayGap,serviceDistance,crossingX,advanceQuay,attention,carStopX,lip,bayDepth,servicePose} from '../src/calata'
 import {visit,type Imperia} from '../src/imperia'
 import {attachStreets} from '../src/streetSurvey'
 
@@ -72,4 +72,56 @@ test('A car stops inside its marked bay and checks the full path before rejoinin
   Object.assign(v.car,start)
   for(let i=0;i<480;i++)advanceQuay(v)
   assert.ok(a.x<carStopX-12&&a.speed>0)
+})
+
+test('Oneglia crossing pauses for a committed pickup, clears both lanes and releases the queue',()=>{
+  const v=visit()
+  v.quayWalk=300
+  v.delivery=crossingX-2484
+  v.deliverySpeed=2.55
+  advanceQuay(v)
+  assert.equal(v.quayWalk,300)
+  let crossings=0,stopped=false,resumed=false
+  for(let i=0;i<12000;i++){
+    advanceQuay(v)
+    const q=quayCrossing(v.quayWalk!)
+    if([960,2760].includes(v.quayWalk))crossings++
+    if(q.walking){
+      assert.ok(serviceDistance(q,v.delivery!)>1)
+      for(const driver of v.quayTraffic!){
+        assert.ok(quayGap(q,driver)>1)
+        if(driver.braking&&!driver.speed&&Math.abs(driver.x-crossingX)<6)stopped=true
+      }
+    }
+    if(stopped&&!q.priority&&v.quayTraffic!.some(a=>Math.abs(a.x-crossingX)<2&&a.speed>1))resumed=true
+  }
+  assert.ok(crossings>=6&&stopped&&resumed)
+})
+
+test('Scooter and car signal before parking and before merging, then cancel',()=>{
+  const v=visit()
+  advanceQuay(v)
+  const vehicles=v.quayTraffic!.slice(2)
+  const sequence=vehicles.map(()=>[] as number[])
+  for(let i=0;i<1700;i++){
+    advanceQuay(v)
+    vehicles.forEach((a,k)=>{
+      const signal=quayIndicator(a)
+      if(sequence[k].at(-1)!==signal)sequence[k].push(signal)
+      if(a.wait&&a.wait>100)assert.equal(signal,0)
+    })
+  }
+  for(const signals of sequence)assert.deepEqual(signals,[0,1,0,-1,0])
+})
+
+test('A player stopped short of the stripes lets the pedestrian leave the curb',()=>{
+  const v=visit()
+  v.quayWalk=300
+  v.delivery=30
+  Object.assign(v.car,servicePose(crossingX-2484))
+  advanceQuay(v)
+  assert.equal(v.quayWalk,300)
+  Object.assign(v.car,servicePose(crossingX-2484-4.9))
+  advanceQuay(v)
+  assert.equal(v.quayWalk,301)
 })

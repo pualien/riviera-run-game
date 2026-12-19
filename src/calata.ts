@@ -153,15 +153,78 @@ function enterQuay(v:Visit){
   return cars
 }
 
+// The centre of the gap between the last scooter bay and the parked sedan.
+// Both the paint and the pedestrian use this same cross-section of the apron.
+export const crossingX=2606
+const halfTrip=1800,request=210,depart=300,arrive=960,stopLine=5.35
+export function quayCrossing(frame:number){
+  const u=frame%halfTrip,back=frame>=halfTrip
+  const t=clamp(u-depart,0,arrive-depart),remaining=arrive-depart-t
+  const ramp=Math.min(1,t/45,remaining/45)
+  const distance=t<45?t*t/90:remaining<45?615-remaining*remaining/90:t-22.5
+  // Walk on a few metres past the kerb, turn, then approach from the pavement.
+  const approach=clamp(1-u/150,0,1),exit=clamp((u-arrive)/150,0,1)
+  const smooth=(t:number)=>t*t*(3-2*t)
+  const walk=14*distance/615+2.6*(smooth(exit)-smooth(approach))
+  const depth=back?5.4+walk:19.4-walk
+  const speed=ramp*14*60/615+6.24*(exit*(1-exit)+approach*(1-approach))
+  const turn=smooth(clamp((u-arrive-350)/100,0,1))
+  const heading=(back?0:Math.PI)*(1-turn)+turn*(back?Math.PI:0)
+  const check=clamp((u-request+30)/30,0,1)*(1-clamp(t/35,0,1))
+  return {x:crossingX,z:lip(crossingX)-depth,speed,heading,
+    look:check*Math.sin((u-request)*Math.PI/60),priority:u>=request&&u<arrive,
+    waiting:u===depart,walking:t>0&&remaining>0}
+}
+
+// Vehicles already too close to brake clear the stripes before the first
+// step. Keep the clock on the curb until both directions are clear.
+function crossingGap(travel:number,speed:number){
+  const east=travel<length+turn
+  const ahead=east?crossingX-2484-travel:2750-crossingX-(travel-length-turn)
+  const room=ahead-stopLine
+  return room<-.001||room+.04<speed*speed/9.6?Infinity:Math.max(0,room)
+}
+
+function advanceCrossing(v:Visit,cars:QuayDriver[],truck:number){
+  const frame=v.quayWalk??0,q=quayCrossing(frame)
+  if(q.waiting){
+    const player=v.car
+    const inPath=(p:XY)=>Math.abs(p.x-crossingX)<stopLine-.01&&Math.abs(lip(p.x)-p.z-12.4)<7.8
+    const movingIn=(a:XY&{speed:number,heading:number})=>{
+      const dx=crossingX-a.x
+      return dx*a.speed*Math.sin(a.heading)>0&&Math.abs(dx)<stopLine+a.speed*a.speed/9.6-.02
+    }
+    const van=servicePose(truck)
+    if(inPath(van)||movingIn({...van,speed:v.deliverySpeed??0})||
+       cars.some(a=>inPath(a)||movingIn(a))||(inPath(player)&&Math.abs(player.x-crossingX)<3.15)||
+       (v.driving&&Math.abs(lip(player.x)-player.z-12.4)<8&&movingIn(player))||
+       v.motorists?.some(inPath))return true
+  }
+  v.quayWalk=(frame+1)%(2*halfTrip)
+  return q.priority
+}
+
+// Right to pull in, left before rejoining the westbound lane.
+export function quayIndicator(a:QuayDriver){
+  const d=a.travel-stopTravel(a.bike),span=a.bike?8:12
+  if(d<0&&d> -span-8)return 1
+  if(d>=0&&d<span&&(a.wait??0)<85)return -1
+  return 0
+}
+
 export function advanceQuay(v:Visit){
   const cars=v.quayTraffic??=enterQuay(v)
   const truck=v.delivery??122
   const forward=(from:number,to:number)=>(to-from+lap)%lap
   const following=cars.some(a=>forward(truck,a.travel)<8)
-  advanceService(v,following)
+  const priority=advanceCrossing(v,cars,truck)
+  const limit=priority?crossingGap(truck,v.deliverySpeed??0):Infinity
+  advanceService(v,following||limit<1.5)
+  if(v.delivery!>truck+limit){v.delivery=truck+limit;v.deliverySpeed=0}
   for(const a of cars){
     let gap=forward(a.travel,v.delivery!)-6.4
     for(const b of cars)if(b!==a)gap=Math.min(gap,forward(a.travel,b.travel)-6.4)
+    if(priority)gap=Math.min(gap,crossingGap(a.travel,a.speed))
     const pullIn=stopTravel(a.bike)
     if(a.travel<pullIn)gap=Math.min(gap,pullIn-a.travel)
     if(a.wait){a.wait--;gap=0}

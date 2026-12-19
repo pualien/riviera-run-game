@@ -32,6 +32,38 @@ try{
     await shot('bay')
     const left=await page.evaluate(()=>{lf.advance(880);return lf.state.imperia.quayTraffic[2].x})
     assert.ok(left<parked.x-12)
+    await page.evaluate(()=>{
+      const v=lf.state.imperia
+      Object.assign(v.foot,{x:2609,z:1389,heading:-.69,speed:0})
+      v.car={...v.car,x:2400,z:1380}
+      v.quayWalk=0
+      v.delivery=122
+      v.deliverySpeed=0
+      delete v.quayTraffic
+      lf.advance(610)
+    })
+    await shot('crossing')
+    const waiting=await page.evaluate(()=>{
+      lf.advance(280)
+      return lf.state.imperia.quayTraffic[0]
+    })
+    assert.ok(waiting.braking&&waiting.speed===0&&waiting.x<2602)
+    await shot('yield')
+    await page.evaluate(()=>{
+      const v=lf.state.imperia
+      lf.advance(200)
+      if(v.quayTraffic[0].x<=2601)throw Error('Traffic did not resume')
+      v.car={...v.car}
+      Object.assign(v.foot,{x:2572,z:1381.7,heading:-.03})
+      delete v.quayTraffic
+      v.delivery=122
+      lf.advance(1)
+      for(let i=0;i<60&&!v.quayTraffic[3].wait;i++)lf.advance(10)
+      if(!v.quayTraffic[3].wait)throw Error('No scooter at the bay')
+      lf.advance(v.quayTraffic[3].wait-80)
+      lf.advance((48-v.tick%48)%48)
+    })
+    await shot('scooter')
     for(const [name,tick] of [['green',120],['amber',380],['red',460]]){
       await page.evaluate(tick=>{
         const v=lf.state.imperia

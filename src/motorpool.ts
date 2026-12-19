@@ -577,7 +577,7 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false){
     body.rotation.x=disabled?-.026:0
   }
   update(0,0,false,0,false,0)
-  return {root,body,update,wipe}
+  return {root,body,update,wipe,headY,tailY}
 }
 
 

@@ -13,7 +13,7 @@ import {vehicleImages} from './vehicleImages'
 import {roadLighting,type Lighting} from './rivieraLight'
 import {fishingBerths} from './marina'
 import * as T from 'three'
-import {quayPose,stopX,carStopX,customer,terracePaths,attention,type QuayDriver,bayDepth,parking,serviceTables,shopRoutes,shopper,blocks,cafes,diningBlocks,sortingBench,lip,local,promenade,servicePose} from './calata'
+import {quayCrossing,crossingX,quayIndicator,quayPose,stopX,carStopX,customer,terracePaths,attention,type QuayDriver,bayDepth,parking,serviceTables,shopRoutes,shopper,blocks,cafes,diningBlocks,sortingBench,lip,local,promenade,servicePose} from './calata'
 import {imperia,person,type Visit} from './imperia'
 import {photograph} from './imperiaPhotos'
 import type {loadPeople} from './models'
@@ -412,12 +412,40 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
         rider.root.getObjectByName('Forearm'+n)!.rotation.x=.64
       }
     }
+    const indicator=new T.Group()
+    const amber=new T.MeshBasicMaterial({color:0xff9715,toneMapped:false})
+    const lens=new T.BoxGeometry(bike?.077:.067,bike?.056:.113,.041)
+    for(const front of [true,false]){
+      const lamp=new T.Mesh(lens,amber)
+      lamp.position.set(bike?.157:.775,front?car?.headY??.92:car?.tailY??.64,
+        front?(bike?-.599:-2.09):(bike?.777:2.108))
+      indicator.add(lamp)
+    }
+    vehicle.add(indicator)
+    const brake=bike?new T.Mesh(new T.BoxGeometry(.172,.062,.025),
+      new T.MeshBasicMaterial({color:0xff3020,toneMapped:false})):undefined
+    if(brake){brake.position.set(0,.64,.812);vehicle.add(brake)}
+    const head=rider.root.getObjectByName('Head')!
+    const thigh=rider.root.getObjectByName('ThighL')!,shin=rider.root.getObjectByName('ShinL')!
+    const boot=rider.root.getObjectByName('BootL')!
     return {vehicle,update(a:QuayDriver,range:number,dusk:boolean,tick:number){
       vehicle.visible=true
       vehicle.position.set(a.x,1.235,a.z)
       const delta=quayPose(a.travel+1,a.bike).heading-a.heading
       const steer=Math.atan(2.4*Math.sin(delta))
       vehicle.rotation.set(0,-a.heading,bike?-steer*a.speed*.1:0,'YXZ')
+      const signal=quayIndicator(a)
+      indicator.visible=signal!==0&&tick%48<24
+      indicator.scale.x=signal||1
+      head.rotation.y=signal===-1?.58*(1-T.MathUtils.smoothstep(a.speed,.3,2)):-steer*.32
+      if(brake){
+        brake.visible=a.braking
+        // Ease the left boot off the footboard as the scooter comes to rest.
+        const down=1-T.MathUtils.smoothstep(a.speed,.06,1.35)
+        thigh.rotation.x=1.09-.49*down
+        shin.rotation.x=-1.24+.04*down
+        boot.rotation.x=-thigh.rotation.x-shin.rotation.x
+      }
       rider.detail(range)
       car?.update(a.travel,steer,a.braking,0,dusk,tick)
       moto?.animate({travel:a.travel,steer})
@@ -476,6 +504,19 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
     for(const guest of guests)if(guest)guest.root.visible=false
     crew(dt,v.tick/60,Math.hypot(p.x-sortingBench.x,p.z-sortingBench.z)<(low?24:48),reduced)
     if(!local(p))return
+    if(v.quayWalk!==undefined){
+      const q=quayCrossing(v.quayWalk),distance=Math.hypot(p.x-q.x,p.z-q.z)
+      if(distance<(low?38:68)){
+        const m=walker(49,'slate')
+        m.root.visible=true
+        m.root.position.set(q.x,apronHeight(q.x-2465,lip(q.x)-q.z)+.004,q.z)
+        m.root.rotation.y=-q.heading
+        m.detail(distance)
+        m.update(dt,q.speed,'idle',0,(x,z)=>apronHeight(x-2465,lip(x)-z)+.004)
+        m.root.getObjectByName('Head')!.rotation.y=reduced?0:q.look*.86
+        cover(m.root,49,time,rain,reduced)
+      }
+    }
     // Keep an identity tied to each table. A contiguous window of four
     // tables uses each pair once and never swaps the nearest patrons.
     const nearest=occupied.reduce((best,a,i)=>Math.abs(a.x-p.x)<Math.abs(occupied[best].x-p.x)?i:best,0)
@@ -644,6 +685,13 @@ function pavement(parent:T.Group,tex:Textures,lights:Lighting){
         vec3 coping=vec3(.44,.408,.343)*(.65+.81*grit+.19*wear);
         coping*=.55+.45*smoothstep(.0,.027+aa,kerbJoint);
         pavement=mix(pavement,coping,kerb);
+        float crossing=abs(street.x-${(crossingX-2465).toFixed(2)});
+        float fade=1.-smoothstep(1.63,1.75+aa,crossing);
+        float stripe=abs(fract(d-.4)-.5);
+        float zebra=(1.-smoothstep(.225,.235+aa,stripe))*fade;
+        lines*=1.-fade;
+        dash*=1.-fade;
+        road=mix(road,vec3(.71,.70,.61),zebra*paintWear*(.92-.26*tire));
         road=mix(road,vec3(.88,.61,.18),lines*paintWear*clamp(tar*3.4,.31,.89));
         road=mix(road,vec3(.85,.79,.64),dash*.76*paintWear);
         float edge=smoothstep(5.96,6.+aa,lane);
