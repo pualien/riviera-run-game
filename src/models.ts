@@ -597,7 +597,30 @@ export async function loadPeople(){
   linenNR.anisotropy=4
   jacket.material.map=fabric
   jacket.material.normalMap=linenNR
+  const quayLight={value:0}
   jacket.material.onBeforeCompile=shader=>{
+    // Evaluate the harbour lights after skinning. The shared wardrobe
+    // needs no extra scene lights or per-person material copies.
+    shader.uniforms.quayLight=quayLight
+    shader.vertexShader='uniform float quayLight; varying float spillLF;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      #include <project_vertex>
+      spillLF=0.;
+      if(quayLight>.0){
+        vec3 pLF=(modelMatrix*vec4(transformed,1.)).xyz;
+        if(pLF.x>2464.&&pLF.x<2772.&&pLF.z>1358.&&pLF.z<1405.){
+          float pole=2495.+20.*clamp(floor((pLF.x-2485.)/20.),0.,11.);
+          vec3 toLamp=vec3(pole,6.04,1398.-(pole-2495.)*.064)-pLF;
+          vec3 nLF=normalize(vec3(vec4(transformedNormal,0.)*viewMatrix));
+          float facing=max(0.,dot(nLF,normalize(toLamp)));
+          float lamp=(.21+facing)*exp(-.051*dot(toLamp,toLamp));
+          float shopZ=1368.+max(0.,2610.-pLF.x)*.083-max(0.,pLF.x-2620.)*.048;
+          float frontage=exp(-.051*pow(abs(pLF.z-shopZ),2.));
+          spillLF=quayLight*(lamp*1.72+frontage*(.19+.57*max(0.,-nLF.z)));
+        }
+      }`)
+    shader.fragmentShader='varying float spillLF;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      outgoingLight+=diffuseColor.rgb*vec3(1.,.51,.19)*spillLF;
+      #include <opaque_fragment>`)
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
       float regionLF = -vMapUv.y;
       float clothLF = step(regionLF, 0.);
@@ -622,7 +645,7 @@ export async function loadPeople(){
   const wardrobe=new Map<Style,T.BufferGeometry>()
   const detail=crowdDetail(new Uint16Array(far as ArrayBuffer))
   const player=courierSurface(jacket.material)
-  return {coatWet:player.damp,person:(style?:Style)=>{
+  return {coatWet:player.damp,quayLight,person:(style?:Style)=>{
     const actor=person(courier,wardrobe,style,detail)
     if(!style||style==='courier')(part(actor.root,'Jacket') as T.SkinnedMesh).material=player.mat
     return actor

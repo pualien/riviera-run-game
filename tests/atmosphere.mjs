@@ -7,6 +7,7 @@ const browser=await chromium.launch({channel:process.env.CHANNEL||'chrome'})
 try{
   for(const touch of [false,true]){
     const page=await browser.newPage({viewport:touch?{width:844,height:390}:{width:1280,height:720},hasTouch:touch,isMobile:touch})
+    page.setDefaultTimeout(180000)
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
@@ -41,6 +42,24 @@ try{
       await pose(hour,2622,1386.7,-1.47)
       await shot(name)
     }
+    for(const [name,hour] of [['noon',11],['amber',17.87],['evening',19.1],['pools',21]]){
+      await pose(hour,2618,1388,.29)
+      await shot(name)
+    }
+    const stats=await page.evaluate(()=>{
+      const gl=document.querySelector('#scene').getContext('webgl2')
+      const pixel=new Uint8Array(4),times=[]
+      for(let i=0;i<24;i++){
+        const start=performance.now()
+        lf.advance(1)
+        gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+        if(i>=4)times.push(performance.now()-start)
+      }
+      return {...lf.info.draw,medianMs:times.sort((a,b)=>a-b)[10]}
+    })
+    console.log(touch?'touch':'desktop',stats)
+    assert.ok(stats.calls>0&&stats.triangles>0)
+    await pose(21,2620,1374.7,.26);await shot('arcade')
     await pose(5.8,812,2592,1.31);await shot('dawn')
     await setting('cycle',false)
     await setting('dusk',true)

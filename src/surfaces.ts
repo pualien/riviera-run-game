@@ -286,7 +286,11 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
     float visibleSun=1.-smoothstep(.0,.56,night);
     // Warm low cloud edges facing the setting sun, cooler on the opposite side.
     float rim=exp(-abs(h-.09)*8.)*dusk*visibleSun*(1.-overcast);
-    col+=vec3(.54,.117,.025)*rim*pow(mu,4.)*(.25+.75*cotton);
+    // Low sunlight catches the cloud banks above a cooler sea horizon.
+    float belt=exp(-abs(h-.185)*9.)*dusk*visibleSun*(1.-overcast);
+    col=mix(col,col*vec3(.68,.82,1.13),belt*(1.-mu)*.67);
+    col+=vec3(.82,.176,.052)*rim*pow(mu,4.)*(.19+.81*cotton);
+    col+=vec3(.43,.092,.057)*belt*cotton*pow(mu,2.);
     col+=visibleSun*solar*(pow(mu,8.)*.188+pow(mu,44.)*(.41+dusk*.51)+pow(mu,480.)*2.15);
     col+=visibleSun*vec3(1.,.82,.55)*(pow(mu,2900.)*2.+smoothstep(.999950,.999971,mu)*15.);
     col=mix(col,vec3(.27,.336,.41)*(.56+.87*sheet.g)*(1.-dusk*.59),overcast*.92);

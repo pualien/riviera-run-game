@@ -52,11 +52,12 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
   const lime=new T.MeshStandardMaterial({roughness:.94})
   lime.onBeforeCompile=s=>{
     s.uniforms.plaster={value:tex.wall.map}
+    s.uniforms.lanternPower=lights.late
     s.vertexShader='varying vec3 limePoint, archPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       limePoint=(instanceMatrix*vec4(position,1.)).xyz;
       archPoint=position;`)
-    s.fragmentShader='varying vec3 limePoint, archPoint; uniform sampler2D plaster;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+    s.fragmentShader='varying vec3 limePoint, archPoint; uniform sampler2D plaster; uniform float lanternPower;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec2 st=vec2(limePoint.x+limePoint.z,limePoint.y);
       float grain=texture2D(plaster,st*.54).r;
@@ -69,6 +70,14 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.31,.259,.215),chip*.72);
       diffuseColor.rgb*=mix(vec3(1.),vec3(.76,.52,.49),under);
       diffuseColor.rgb*=1.-.25*smoothstep(.94,1.08,archPoint.y);`)
+      .replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        // The pier lanterns sit 42 cm below the springing of the arch.
+        vec2 toPier=vec2((.5-abs(archPoint.x))*3.5,.42+archPoint.y*1.51);
+        float pool=1./(.32+dot(toPier,toPier));
+        float reveal=under*(1.-smoothstep(.64,1.07,archPoint.y));
+        totalEmissiveRadiance+=lanternPower*diffuseColor.rgb*
+          (vec3(1.,.51,.19)*pool*.74+vec3(1.,.62,.31)*reveal*.85);`)
   }
   const glass=new T.MeshStandardMaterial({roughness:.24,metalness:.15,emissive:0x14252a})
   glass.onBeforeCompile=s=>{
@@ -85,7 +94,12 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
       float blind=step(.16,occupancy)*step(q.y,.94)*step(.89-.29*occupancy,q.y);
       vec3 room=mix(vec3(.015,.023,.027),vec3(.32,.23,.14)*folds,max(cloth,blind));
       float grazing=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
-      totalEmissiveRadiance+=room*(.4+rvLate*step(.68,occupancy)*3.)*(1.-grazing);
+      // Stable room-by-room thresholds avoid switching a whole block at once.
+      float occupied=step(.49,occupancy);
+      float on=smoothstep(.16+.51*fract(occupancy*13.),.94,rvLate)*occupied;
+      vec3 bulb=mix(vec3(1.,.52,.23),vec3(.78,.79,.72),fract(occupancy*17.));
+      float shade=.56+.44*smoothstep(.0,.24,min(q.x,1.-q.x));
+      totalEmissiveRadiance+=(room*.4+on*bulb*(.145+2.25*room.r)*shade)*(1.-grazing*.78);
     `)
   }
   const image=photograph('oneglia')
@@ -838,7 +852,7 @@ function shopGlass(lights:Lighting){
         diffuseColor.rgb=vec3(.021,.034,.037);
       `).replace('#include <emissivemap_fragment>',`
         totalEmissiveRadiance=port*(.42+edge*.54)*(1.-shopDusk*.82)
-          +shelves*(.58-edge*.42)*(.64+.3*roomSeed+shopDusk*.63);
+          +shelves*(.58-edge*.42)*(.64+.3*roomSeed+shopDusk*1.38);
       `)
   }
   mat.addEventListener('dispose',()=>display.dispose())

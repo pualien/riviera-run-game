@@ -625,7 +625,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     for(const cell of chunks.values())cell.detail(p.x,p.z)
     const light=daylight(v.tick/60,s.dusk,cycle)
     warmth=light.amber
-    lights.late.value=cycle?T.MathUtils.smoothstep(warmth,.78,1):+s.dusk
+    models.quayLight.value=lights.late.value=cycle?T.MathUtils.smoothstep(warmth,.78,1):+s.dusk
     bounce.update(ultra,height(p.x,p.z),light.east)
     survey.light.move(p.x,p.z)
     closeUp.update(p,chunks.values(),s.dusk)

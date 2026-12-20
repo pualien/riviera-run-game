@@ -74,7 +74,7 @@ export function waterfront(scene:T.Scene,level:Level){
     }
   }
   const bob=berthFleet(scene,berths,level)
-  const quay=batch(),lamps=batch()
+  const quay=batch(),lamps=batch(),centres:T.Vector3[]=[]
   for(let n=0;n<29;n++){
     const x=788+n*3.65,z=x<824?2587-(x-796)*.09:2584-(x-824)*.458
     const y=imperia.height(x,z)
@@ -97,7 +97,12 @@ export function waterfront(scene:T.Scene,level:Level){
       quay.box(0x30403e,.14,4.6,.14,x,y+2.25,z)
       quay.box(0x293d39,1.3,.12,.19,x,y+4.5,z)
       for(const d of [-.6,.6]){
+        centres.push(new T.Vector3(x+d,y+4.83,z))
         lamps.box(0xffedc4,.34,.56,.34,x+d,y+4.83,z)
+        for(const side of [-1,1]){
+          quay.box(0x293d39,.41,.042,.41,x+d,y+4.83+side*.272,z)
+          for(const edge of [-1,1])quay.box(0x293d39,.024,.52,.024,x+d+side*.174,y+4.83,z+edge*.174)
+        }
         quay.append(new T.ConeGeometry(.42,.32,4),0x293d39,x+d,y+5.25,z)
       }
     }
@@ -147,9 +152,40 @@ export function waterfront(scene:T.Scene,level:Level){
   }
   quay.add(scene,.76,.14)
   const bulbs=lamps.add(scene,.35,.08)
-  bulbs.material.emissive.set(0xffb354)
+  bulbs.material.emissive.set(0xffbf72)
+  // Soft scattering at the actual twin lenses. Depth testing hides the glow
+  // behind foreground objects. Preserve the surface reflection mask in alpha.
+  const glow=new T.ShaderMaterial({
+    uniforms:{power:{value:0}},transparent:true,depthWrite:false,
+    blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,
+    blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
+    vertexShader:`
+      varying vec2 offset;
+      varying float transmission;
+      void main(){
+        vec4 centre=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
+        transmission=smoothstep(1.,4.,-centre.z)*(1.-smoothstep(42.,130.,-centre.z));
+        offset=position.xy*2.;
+        centre.xy+=offset*1.6;
+        gl_Position=projectionMatrix*centre;
+      }`,
+    fragmentShader:`
+      uniform float power;
+      varying vec2 offset;
+      varying float transmission;
+      void main(){
+        float r=dot(offset,offset);
+        float halo=exp(-r*7.)*.13+exp(-r*35.)*.32;
+        gl_FragColor=vec4(vec3(1.,.51,.18)*halo*power*transmission,0.);
+      }`
+  })
+  const halos=new T.InstancedMesh(new T.PlaneGeometry(),glow,centres.length)
+  centres.forEach((v,i)=>halos.setMatrixAt(i,new T.Matrix4().setPosition(v)))
+  scene.add(halos)
   return (time:number,late:number)=>{
-    bulbs.material.emissiveIntensity=late*4.7
+    halos.visible=late>.001
+    glow.uniforms.power.value=late
+    bulbs.material.emissiveIntensity=late*4.1
     bob(time)
   }
 }

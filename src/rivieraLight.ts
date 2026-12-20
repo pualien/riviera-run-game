@@ -107,7 +107,7 @@ export function roadLighting(s:T.WebGLProgramParametersWithUniforms,lights:Light
         ${quay?`
           float along=mod(rvPoint.x-2495.+10.,20.)-10.;
           float across=rvPoint.y-1398.+(rvPoint.x-2495.)*.064;
-          float lamp=exp(-.066*(along*along+across*across))*step(2487.,rvPoint.x)*step(rvPoint.x,2724.);
+          float lamp=exp(-.054*(along*along+1.23*across*across))*step(2487.,rvPoint.x)*step(rvPoint.x,2724.);
           // Intersect the reflected view ray with the height of the twin lamps.
           // Rough water stretches the highlight along the viewing direction.
           if(waterFilm>.025){
@@ -122,10 +122,25 @@ export function roadLighting(s:T.WebGLProgramParametersWithUniforms,lights:Light
             float streak=dot(miss,axis)/(.86+.54*range);
             float lateral=dot(miss,vec2(-axis.y,axis.x))/(.27+.055*range);
             float glint=exp(-streak*streak-lateral*lateral)*(1.-smoothstep(15.,52.,range));
-            outgoingLight+=vec3(1.,.48,.13)*glint*waterFilm*rvLate*1.65;
+            float broken=.57+.65*grit+.29*wear;
+            outgoingLight+=vec3(1.,.53,.18)*glint*waterFilm*rvLate*1.48*broken;
+            // Project the reflected ray through two heights of the shopfronts.
+            // Sample the same metre-aligned light field as the dry paving;
+            // an alley between two buildings stays dark in its reflection.
+            vec2 path=vec2(sight.x,-sight.y-.069*sight.x)/eyeHeight;
+            vec2 uv0=vec2(street.x+1.,street.y);
+            vec2 jitter=vec2(grit-.5,wear-.5)*(.21+.025*range);
+            vec2 lower=(uv0+path*1.18+jitter)/vec2(308.,32.);
+            vec2 upper=(uv0+path*2.08+jitter)/vec2(308.,32.);
+            vec2 midPane=mix(lower,upper,.5);
+            float spill=texture2D(quayField,lower).r*.32*(1.-smoothstep(.93,1.,lower.y))
+              +texture2D(quayField,midPane).r*.49*(1.-smoothstep(.93,1.,midPane.y))
+              +texture2D(quayField,upper).r*.61*(1.-smoothstep(.93,1.,upper.y));
+            float facing=smoothstep(.08,.55,-axis.y)*(1.-smoothstep(20.,46.,range));
+            outgoingLight+=vec3(1.,.46,.14)*spill*facing*broken*rvLate*waterFilm*.46;
           }
           float cafe=surfaceField.r*(1.-.42*surfaceField.g);
-          outgoingLight+=rvLate*(lamp*1.4+cafe*1.85)*vec3(1.,.52,.21)*(diffuseColor.rgb+.06+waterFilm*.16);
+          outgoingLight+=rvLate*(lamp*1.23+cafe*2.43)*vec3(1.,.52,.21)*(diffuseColor.rgb+.06+waterFilm*.16);
         `:''}
       }
       #include <opaque_fragment>

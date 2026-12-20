@@ -67,7 +67,7 @@ function hoist(station:T.Group,pickup:T.Object3D){
   }
 }
 
-export function quayCrew(parent:T.Group,models:Awaited<ReturnType<typeof loadPeople>>,shade:T.Material){
+export function quayCrew(parent:T.Group,models:Pick<Awaited<ReturnType<typeof loadPeople>>,'person'>,shade:T.Material){
   const station=new T.Group(),worker=models.person('crew')
   station.position.set(sortingBench.x,1.216,sortingBench.z)
   station.rotation.y=Math.PI+.069
@@ -170,7 +170,7 @@ export function quayCrew(parent:T.Group,models:Awaited<ReturnType<typeof loadPeo
   }
 }
 
-export function waiter(parent:T.Group,models:Awaited<ReturnType<typeof loadPeople>>,shade:T.Material,index:number){
+export function waiter(parent:T.Group,models:Pick<Awaited<ReturnType<typeof loadPeople>>,'person'>,shade:T.Material,index:number){
   const table=serviceTables[index],station=new T.Group(),actor=models.person('crew')
   station.position.set(table.x,1.226,table.z+1.04)
   parent.add(station)
@@ -208,7 +208,7 @@ export function waiter(parent:T.Group,models:Awaited<ReturnType<typeof loadPeopl
 
 // Fish in the open gaps between moored hulls. The rod turns about the
 // angler's grip and the line stretches between its tip and a floating cork.
-export function angler(parent:T.Group,models:Awaited<ReturnType<typeof loadPeople>>,shade:T.Material,x:number){
+export function angler(parent:T.Group,models:Pick<Awaited<ReturnType<typeof loadPeople>>,'person'>,shade:T.Material,x:number){
   const stand=new T.Group(),actor=models.person('crew')
   stand.position.set(x,1.224,lip(x)-1.04)
   stand.rotation.y=Math.PI
