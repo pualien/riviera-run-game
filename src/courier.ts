@@ -7,29 +7,74 @@ import {angle,clamp} from './motion'
 export function tailor(g:T.BufferGeometry){
   const {position:p,uv,color}=g.attributes
   const smooth=T.MathUtils.smoothstep
+  const fabric=new Uint8Array(p.count)
+  const lace=new T.Color('#977c5a')
+  let laceVertex=0
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i),region=-uv.getY(i),a=Math.abs(x)
+    const r=color.getX(i),green=color.getY(i)
     let light=1
     if(region===3){
       // A shorter nape, swept parting and an irregular fringe above the brows.
       const front=smooth(-z,.04,.113),side=smooth(a,.046,.09)
       const tip=1-smooth(y,1.687,1.772),top=smooth(y,1.68,1.78)
       const wave=Math.sin(x*104+z*28)*.003+Math.cos(x*185)*.002
-      const lift=front*(.021+wave+.012*smooth(x,-.045,.047))*tip
-      p.setXYZ(i,x*(1-.074*side*tip)-top*.006,y+lift+.009*top*front,
-        z*(1-.084*tip*(1-front))-.008*top)
+      const lift=front*(.008+wave+.007*smooth(x,-.045,.047))*tip
+      const part=smooth(y,1.691,1.775)
+      const comb=.004*part*Math.sin(36*z+12*x)
+      p.setXYZ(i,x*(1-.074*side*tip)-top*.006+comb,y+lift-.013*part,
+        z*(1-.084*tip*(1-front))+.006*front*tip)
       light=.67+.48*top+.13*Math.sin(x*330+y*107+z*85)
+    }else if(region===2&&Math.abs(r-lace.r)<.003&&Math.abs(green-lace.g)<.003){
+      // Four braided cords per boot, seven cross sections of six vertices.
+      // Bend the existing tubes into pairs of crossed laces on the vamp.
+      const k=laceVertex++%168,row=Math.floor(k/42),u=Math.floor(k%42/6)/6
+      const span=Math.abs(2*u-1),over=row%2===0
+      const level=(row<2?0:2)+(over?u:1-u)
+      const arch=1-span*span
+      const oldY=.101+row*.012+.003*u+.0085*(1-span)
+      const oldZ=-.127+row*.009-.002*(1-span)
+      // Sample the toe and instep slopes at the cord height. The outside
+      // edge of each boot curves away sooner than its inside edge.
+      const vamp=.101+.0105*level
+      const depth=-.12+Math.min(0,vamp-.115)*2.12+Math.max(0,vamp-.115)
+      const curve=(a>.102?.010:.005)*span**3
+      p.setY(i,y-oldY+vamp+(over?.003:0)*arch)
+      p.setZ(i,z-oldZ+depth+curve-(over?.006:.003)*arch)
+      light=.86+.19*arch
+    }else if(region===4){
+      // Soft shadow under the upper lid, leaving the corneal glint clear.
+      light=r>.7?1:1-.32*smooth(y,1.65,1.655)
     }else if(region===1&&y>1.49&&z>0){
       const nape=smooth(y,1.552,1.599)*smooth(z,.01,.054)
       const collar=1-smooth(y,1.514,1.546)
       light=1-.58*nape-.32*collar
     }else if(region===1&&y>1.54&&z<-.045){
       const jaw=(1-smooth(y,1.56,1.621))*smooth(-z,.045,.089)
+      const cheek=smooth(y,1.594,1.628)*(1-smooth(y,1.629,1.648))*smooth(a,.017,.041)
+      const temple=smooth(a,.036,.057)*(1-smooth(a,.057,.073))
+      // Taper the outer brow and ease the straight upper edge.
+      if(y>1.66&&y<1.673&&z<-.089&&r<.12){
+        p.setY(i,y+temple*(.0012-.52*(y-1.665))+.0007*Math.sin(164*x))
+        light=.84+.26*temple
+      }
       const chin=1-smooth(a,.013,.047)
-      p.setXYZ(i,x*(1+.064*jaw),y-.006*chin*jaw,z-.004*chin*jaw)
+      const corner=smooth(a,.008,.023)*(1-smooth(a,.023,.032))*(1-smooth(Math.abs(y-1.595),.002,.013))
+      p.setXYZ(i,x*(1+.039*jaw+.021*cheek),p.getY(i)-.004*chin*jaw+corner*(x<0?.0015:.0006),
+        z-.004*chin*jaw-.0025*cheek)
       const orbit=1-smooth(Math.abs(y-1.651),.003,.014)
-      light=1-.12*orbit*smooth(a,.01,.024)*(1-smooth(a,.043,.058))
+      light*=1-.09*orbit*smooth(a,.01,.024)*(1-smooth(a,.043,.058))
     }else if(region<=0){
+      // Preserve the material identity through wardrobe colour changes.
+      if(y>.94&&r>green*2.77)fabric[i]=1
+      else if(y<1.02&&r>green&&r<green*1.41)fabric[i]=2
+      if(fabric[i]===1&&y>1.46){
+        const lining=(1-smooth(Math.hypot(x,z+.008),.076,.105))*smooth(y,1.495,1.518)
+        p.setX(i,x*(1-.26*lining))
+        const opening=(1-smooth(a,0,.104))*smooth(-z,.03,.095)*smooth(y,1.46,1.508)
+        p.setY(i,y-.032*opening)
+        p.setZ(i,z*(1-.26*lining)-.005*opening)
+      }
       // Contact darkening beneath the strap, the shoulder seam and the cuffs.
       const strap=Math.abs(x-(y-1.31)*.686)
       const back=smooth(z,.075,.132)*(1-smooth(a,.16,.22))
@@ -40,6 +85,7 @@ export function tailor(g:T.BufferGeometry){
     }
     if(light!==1)color.setXYZ(i,color.getX(i)*light,color.getY(i)*light,color.getZ(i)*light)
   }
+  g.setAttribute('garment',new T.BufferAttribute(fabric,1))
 }
 
 // Rest coordinates keep beard grain, washed canvas and rain stains attached
@@ -50,12 +96,17 @@ export function courierSurface(source:T.MeshStandardMaterial){
   mat.onBeforeCompile=(s,r)=>{
     source.onBeforeCompile(s,r)
     s.uniforms.coatWet=damp
-    s.vertexShader='varying vec3 restPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    const surface='varying vec3 restPoint; varying float panel;\n'
+    s.vertexShader=surface+'attribute float garment;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      restPoint=position;`)
-    s.fragmentShader='varying vec3 restPoint;uniform float coatWet;\n'+s.fragmentShader.replace('#include <metalnessmap_fragment>',`
+      restPoint=position;panel=garment;`)
+    s.fragmentShader=surface+'uniform float coatWet;\n'+s.fragmentShader.replace('#include <metalnessmap_fragment>',`
       #include <metalnessmap_fragment>
       vec3 site=restPoint;
+      float widthLF=max(length(dFdx(site)),length(dFdy(site)));
+      float fineLF=1.-smoothstep(.001,.006,widthLF);
+      float relief=0.;
+      float ax=abs(site.x);
       float grain=texture2D(map,site.xy*3.4+site.z*vec2(1.7,-2.3)).r;
       float stain=smoothstep(.15,.43,texture2D(map,site.xy*.63+site.z*.54).r);
       if(clothLF>.5){
@@ -65,8 +116,32 @@ export function courierSurface(source:T.MeshStandardMaterial){
         diffuseColor.rgb*=.79+.27*stain+.19*grain;
         diffuseColor.rgb*=1.-coatWet*exposure*.43;
         roughnessFactor=mix(roughnessFactor,.41,coatWet*exposure);
+        if(panel>.5){
+          // Broad pulls fan out from the belt, with tighter folds at the
+          // knee and elbow. Rest space keeps the ridges on the moving cloth.
+          bool jacket=panel<1.5;
+          float sleeve=smoothstep(.16,.224,ax);
+          float bend=jacket?mix(1.16,1.136,sleeve):.515;
+          float offset=site.y-bend;
+          float bunch=exp(-offset*offset*(jacket?45.:87.));
+          float diagonal=site.y+.34*ax+.21*site.z+.009*sin(35.*site.x+19.*site.z);
+          float ridge=sin(97.*diagonal+1.6*sin(27.*diagonal+23.*site.x));
+          float fold=bunch*(.68*ridge+.32*sin(164.*(site.y-.39*site.x)+36.*site.z));
+          float seamDist=jacket?abs(ax-.017):abs(site.z-.014);
+          float seamArea=jacket?smoothstep(.088,.13,-site.z)*(1.-smoothstep(1.4,1.46,site.y)):smoothstep(.14,.18,ax);
+          float seam=seamArea*(1.-smoothstep(.0008,.0038,seamDist));
+          float stitch=seam*fineLF*smoothstep(-.4,.15,cos(865.*site.y));
+          vec2 pocket=abs(vec2(ax-.089,site.y-1.324))-vec2(.055,.058);
+          float piping=abs(max(pocket.x,pocket.y));
+          float flap=jacket?smoothstep(.129,.144,-site.z)*(1.-smoothstep(.0008,.003,piping)):0.;
+          seam=max(seam,flap);
+          stitch+=flap*fineLF*smoothstep(-.4,.15,cos(865.*(site.y+ax)));
+          relief=.0023*fold-.00125*seam;
+          diffuseColor.rgb*=1.+.14*fold-.29*seam+.39*stitch;
+          roughnessFactor=clamp(roughnessFactor-.045*fold,.29,1.);
+        }
       }else if(skinLF>.5&&site.y>1.54&&site.z<-.018){
-        float jaw=site.y-.034*pow(abs(site.x)*12.,2.);
+        float jaw=site.y-.037*pow(ax*12.,2.)-.014*smoothstep(.047,.075,ax);
         float beard=1.-smoothstep(1.582,1.606,jaw+.006*(grain-.28));
         float lip=1.-smoothstep(.003,.011,abs(site.y-1.595));
         beard*=1.-lip*(1.-smoothstep(.018,.031,abs(site.x)));
@@ -74,18 +149,57 @@ export function courierSurface(source:T.MeshStandardMaterial){
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.039,.023,.016),beard*(.59-.67*grain));
         float cheek=1.-smoothstep(.004,.027,length(vec2(abs(site.x)-.044,site.y-1.632)));
         diffuseColor.rgb*=mix(vec3(1.09,1.015,.97),vec3(.98,1.12,1.06),cheek)*(.94+.22*grain);
-        roughnessFactor=.51+.17*beard;
+        vec2 mouth=vec2(site.x,(site.y-1.595-.0012*smoothstep(.008,.021,ax))*3.35);
+        float edge=smoothstep(.015,.024,length(mouth));
+        float mouthArea=(1.-smoothstep(.019,.028,ax))*(1.-smoothstep(.004,.012,abs(site.y-1.595)));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.255,.108,.065),mouthArea*edge*.78);
+        float lowerLip=(1.-edge)*(1.-smoothstep(.0007,.003,abs(site.y-1.5925)));
+        vec3 cell=fract(floor(site*910.)*vec3(.1031,.103,.0973));
+        cell+=dot(cell,cell.yzx+33.33);
+        float pore=fract((cell.x+cell.y)*cell.z);
+        diffuseColor.rgb*=1.+.25*lowerLip+fineLF*(pore-.5)*(.06+.36*beard);
+        float nose=(1.-smoothstep(.006,.017,ax))*smoothstep(1.61,1.624,site.y)*(1.-smoothstep(1.642,1.659,site.y));
+        float brow=(1.-smoothstep(.001,.013,abs(site.y-1.664)))*smoothstep(.008,.02,ax);
+        diffuseColor.rgb*=1.-.17*brow;
+        roughnessFactor=.54+.17*beard-.135*nose-.088*lowerLip;
       }else if(skinLF>.5&&site.y>1.536&&site.z>.018){
         float hairline=1.573+.024*abs(site.x)*12.+.004*grain;
         float fade=smoothstep(hairline-.024,hairline+.018,site.y);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.019,.012)*(.72+grain),fade*.87);
       }else if(abs(regionLF-3.)<.25){
-        diffuseColor.rgb*=.78+.55*grain;
-        roughnessFactor=.53-.21*coatWet;
+        float strand=site.x+.31*site.y+.21*site.z+.005*sin(68.*site.z+32.*site.y);
+        float fibre=sin(2140.*strand+.68*sin(381.*strand))*fineLF;
+        float roots=1.-smoothstep(1.62,1.758,site.y);
+        diffuseColor.rgb*=(.86+.44*grain+.15*fibre)*(1.-.26*roots);
+        roughnessFactor=.58+.09*roots-.07*fibre-.21*coatWet;
       }else if(abs(regionLF-2.)<.25){
-        roughnessFactor=.46-.19*coatWet;
-        diffuseColor.rgb*=.89+.31*grain-.23*coatWet;
-      }`)
+        float sole=1.-smoothstep(.029,.034,site.y);
+        float welt=1.-smoothstep(.002,.005,abs(site.y-.037));
+        float toe=smoothstep(.135,.19,-site.z)*smoothstep(.039,.065,site.y);
+        float wear=smoothstep(.16,.49,grain)*(.29+.71*stain);
+        float crease=sin(450.*site.z+70.*ax)*smoothstep(.064,.094,site.y)*(1.-smoothstep(.009,.029,abs(site.z+.132)));
+        float groove=sole*(1.-smoothstep(.012,.024,site.y))*smoothstep(.5,.91,sin(232.*site.z+35.*ax));
+        float wax=welt*fineLF*smoothstep(-.26,.24,sin(695.*site.z+431.*ax));
+        float row=clamp(floor((site.y-.101)/.0105+.5),0.,3.);
+        vec2 cord=vec2(abs(ax-.102)-.033,(site.y-.101-.0105*row)*1.58);
+        float ring=length(cord);
+        float eyelet=smoothstep(.087,.103,-site.z)*(1.-smoothstep(.005,.0064,ring))*fineLF;
+        float brass=eyelet*smoothstep(.0022,.0038,ring);
+        relief=.00077*crease-.0012*groove+.0009*brass;
+        roughnessFactor=.49+.29*sole-.12*toe-.19*coatWet;
+        diffuseColor.rgb*=.94+.34*grain-.23*coatWet+.12*crease-.49*groove+.42*wax;
+        diffuseColor.rgb+=vec3(.073,.051,.035)*wear*(toe+.44*sole);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.016,.01,.006),eyelet);
+        diffuseColor.rgb+=vec3(.32,.204,.082)*brass;
+        roughnessFactor=mix(roughnessFactor,.31,brass);
+      }`).replace('#include <clearcoat_normal_fragment_begin>',`
+      // Add the relief gradient to the linen normal after skinning.
+      vec3 dxLF=dFdx(-vViewPosition),dyLF=dFdy(-vViewPosition);
+      vec3 alongLF=cross(dyLF,normal),acrossLF=cross(normal,dxLF);
+      float detLF=dot(dxLF,alongLF);
+      vec3 gradientLF=dFdx(relief)*alongLF+dFdy(relief)*acrossLF;
+      normal=normalize(normal-sign(detLF)*gradientLF/max(abs(detLF),1.e-9));
+      #include <clearcoat_normal_fragment_begin>`)
   }
   return {mat,damp}
 }

@@ -168,3 +168,46 @@ test('Visual heading crosses the angle seam smoothly and freezes on pause',async
     assert.equal(actor.root.rotation.y,-1)
   }
 })
+
+test('Courier garment panels survive dye changes and stay off skin and accessories with reserved UVs',async()=>{
+  const gltf=await rig,wardrobe=new Map()
+  const actor=person(gltf,wardrobe)
+  const jacket=actor.root.getObjectByName('Jacket') as SkinnedMesh
+  const {garment,uv,position}=jacket.geometry.attributes
+  assert.equal(garment.count,position.count)
+  const panels=garment.array.slice()
+  assert.ok(panels.includes(1)&&panels.includes(2))
+  for(let i=0;i<position.count;i++){
+    if(uv.getY(i)<0)assert.equal(garment.getX(i),0)
+  }
+  actor.jacket('#225d7b')
+  assert.deepEqual(jacket.geometry.attributes.garment.array,panels)
+  const passerby=person(gltf,wardrobe,'olive').root.getObjectByName('Jacket') as SkinnedMesh
+  assert.equal(passerby.geometry.attributes.garment,undefined)
+})
+
+test('Each boot has two crossed lace pairs and keeps the original outsole and skin weights',async()=>{
+  const gltf=await rig,actor=person(gltf,new Map())
+  const original=(gltf.scene.getObjectByName('Jacket') as SkinnedMesh).geometry
+  const mesh=actor.root.getObjectByName('Jacket') as SkinnedMesh
+  const {position,uv,skinIndex,skinWeight}=mesh.geometry.attributes
+  assert.deepEqual(skinWeight.array,original.attributes.skinWeight.array)
+  assert.deepEqual(skinIndex.array,original.attributes.skinIndex.array)
+  const laces={BootL:[] as number[],BootR:[] as number[]}
+  for(let i=0;i<position.count;i++){
+    if(uv.getY(i)!==-2)continue
+    const rest=original.attributes.position
+    if(position.getY(i)===rest.getY(i)&&position.getZ(i)===rest.getZ(i))continue
+    assert.ok(position.getY(i)>.09&&position.getY(i)<.15)
+    const bone=mesh.skeleton.bones[skinIndex.getX(i)].name
+    assert.ok(bone==='BootL'||bone==='BootR')
+    laces[bone].push(i)
+  }
+  for(const ids of Object.values(laces)){
+    assert.equal(ids.length,168)
+    for(const start of [0,84]){
+      const height=(offset:number)=>position.getY(ids[start+offset])
+      assert.ok(height(0)<height(42)&&height(36)>height(78))
+    }
+  }
+})
