@@ -157,7 +157,7 @@ function dispatchBag(hips:T.Object3D){
 
 export function courierMotion(root:T.Group){
   const hips=root.getObjectByName('Hips')!,bag=dispatchBag(hips)
-  const spine=root.getObjectByName('Spine')!,head=root.getObjectByName('Head')!
+  const spine=root.getObjectByName('Spine')!,neck=root.getObjectByName('Neck')!,head=root.getObjectByName('Head')!
   const mesh=root.getObjectByName('Jacket') as T.SkinnedMesh
   const targets=mesh.morphTargetDictionary!,values=mesh.morphTargetInfluences!
   const legs=['L','R'].map(side=>({
@@ -165,11 +165,23 @@ export function courierMotion(root:T.Group){
     boot:root.getObjectByName('Boot'+side)!,arm:root.getObjectByName('Arm'+side)!,
     elbow:root.getObjectByName('Forearm'+side)!,wrist:root.getObjectByName('Hand'+side)!
   }))
-  const joints=[spine,head,...legs.flatMap(l=>[l.thigh,l.shin,l.boot,l.arm,l.elbow,l.wrist])]
+  const joints=[spine,neck,head,...legs.flatMap(l=>[l.thigh,l.shin,l.boot,l.arm,l.elbow,l.wrist])]
   const base=joints.map(b=>b.quaternion.clone()),pelvis=hips.position.clone()
   const target=new T.Vector3(),bent=new T.Vector3()
   const swing=new T.Quaternion(),footRotation=new T.Quaternion()
   let exertion=0,respiration=0
+  let facing:number|undefined,lead=0,pace:number|undefined,load=0,sway=0
+  // Orient the rig before the sole probes run. The controller and camera
+  // keep their original bearing, even during a tight reversal.
+  function face(dt:number,heading:number,snap:boolean){
+    if(facing===undefined||snap)facing=heading
+    else if(dt>0){
+      const error=angle(heading-facing)
+      facing=heading-clamp(error*Math.exp(-dt*16),-.74,.74)
+    }
+    lead=angle(heading-facing)
+    root.rotation.y=-facing
+  }
   let previous=0,turn=0,look=0,impact=1,airborne=false,active=false
   // Mixer tracks can skip writes on a pause. Restore the unmodified pose first.
   function reset(){
@@ -185,6 +197,17 @@ export function courierMotion(root:T.Group){
     bag.visible=!swimming
     if(cut||swimming||climbing){previous=heading;impact=1;turn=look=0;airborne=false}
     if(swimming||climbing||reduced||cut)exertion=0
+    // A delayed estimate of forward speed gives a signed weight transfer.
+    // Filter again for the satchel, which trails the shoulders on braking.
+    if(cut||swimming||climbing||reduced||jump||pace===undefined){
+      pace=speed;load=sway=0
+    }else if(dt>0){
+      const decay=Math.exp(-dt*10)
+      const push=clamp((speed-pace)*(1-decay)/(dt*19),-1,1)
+      pace=speed+(pace-speed)*decay
+      load+=(push-load)*(1-Math.exp(-dt*19))
+      sway+=(load-sway)*(1-Math.exp(-dt*9))
+    }
     if(swimming&&!climbing)return
     pelvis.copy(hips.position)
     joints.forEach((b,i)=>base[i].copy(b.quaternion))
@@ -220,20 +243,39 @@ export function courierMotion(root:T.Group){
     values[targets['Close grip']]=tension
     values[targets.Exertion]=exertion*(.86+.14*breath)
     // Let the shoulders drive the swing, then the elbows and wrists follow.
-    const twist=.046*stride*Math.cos(step-.36)
+    const start=Math.max(0,load),brake=Math.max(0,-load)
+    const pitch=.15*start-.105*brake
+    const steer=weight*(1-jump)*lead
+    const bank=turn*moving*(.05+.095*run)
+    const roll=stride*(.024+.019*run)*Math.sin(step-.42)
+    const twist=(.053+.028*run)*stride*Math.cos(step-.36)
+    // The chest follows the new line before the hips, with a smaller
+    // counter-roll at the neck to keep the horizon steady.
+    spine.rotation.x-=pitch
+    spine.rotation.y-=steer*.38
+    spine.rotation.z+=roll
+    neck.rotation.x+=pitch*.72
+    neck.rotation.y-=steer*.31
+    neck.rotation.z+=(weight*bank-roll)*.62
+    head.rotation.y-=steer*.23
     spine.rotation.y-=twist
     head.rotation.y+=twist*.84
-    spine.rotation.x-=.036*exertion*(1-moving)*(1-.55*breath)
+    spine.rotation.x-=.036*exertion*(1-moving)*(1-brake)*(1-.55*breath)
     legs.forEach(({arm,elbow,wrist},i)=>{
       const side=i===0?-1:1
       const forward=-side*Math.cos(step-.43)
+      arm.rotation.x+=.12*load+.085*(load-sway)
+      arm.rotation.z+=side*(.12*brake+.045*start+weight*Math.abs(bank)*.48)
+      elbow.rotation.x+=.16*start+.085*brake
       arm.rotation.y+=side*stride*(.07+.19*run)*forward
       elbow.rotation.x+=stride*(.045+.14*run)*(1+forward)
       wrist.rotation.x-=stride*side*.108*Math.cos(step-1.04)
       wrist.rotation.z+=side*weight*(.065+.023*breath)*(1-moving)
     })
     const landing=weight*Math.min(1,impact/.075)*(1-T.MathUtils.smoothstep(impact,.075,.32))
-    const drop=.058*landing
+    // Reuse the landing leg solve to absorb the last step without
+    // lowering the shoes through the pavement.
+    const drop=Math.max(.058*landing,.019*start+.045*brake)
     hips.position.y-=drop
     legs.forEach(({thigh,shin,boot,arm},i)=>{
       if(jump){
@@ -258,14 +300,13 @@ export function courierMotion(root:T.Group){
         arm.rotation.z+=(i===0?-.2:.2)*landing
       }
     })
-    const lean=turn*moving*(.05+.095*run)
-    spine.rotation.z-=weight*lean
+    spine.rotation.z-=weight*bank
     spine.rotation.x+=weight*(.013*breath*(1-moving)-.114*landing-.09*jump)
     head.rotation.y-=weight*(look*.52+turn*.16+.083*Math.sin(time*.98)*(1-moving))
     head.rotation.x+=weight*(.058*landing-.018*breath)
     bag.position.set(-.088,.016+weight*.012*moving*Math.cos(step*2),.159+weight*.014*run)
-    bag.rotation.set(-.11+weight*(.062*moving*Math.sin(step*2)-.18*jump),-.31,
-      .13+weight*(.066*moving*Math.sin(step)-lean*.62),'YXZ')
+    bag.rotation.set(-.11-.13*sway+weight*(.062*moving*Math.sin(step*2)-.18*jump),-.31-.12*steer,
+      .13+weight*(.066*moving*Math.sin(step)-bank*.62),'YXZ')
   }
-  return {reset,update}
+  return {reset,face,update}
 }

@@ -151,7 +151,7 @@ export function diningRoom(shop:Venue,models:Awaited<ReturnType<typeof loadPeopl
     mesh.position.set(.57,1.103,-1.75)
     return {mesh,id:item.id}
   })
-  let served:string|undefined,placed=0
+  let served:string|undefined,placed=0,lastTime=-Infinity
   return {scene,camera,update(s:State,dt:number,aspect:number,reduced:boolean){
     const v=s.imperia!,r=v.career!.room!,t=v.tick/60
     if(served!==r.served){served=r.served;placed=t}
@@ -165,11 +165,13 @@ export function diningRoom(shop:Venue,models:Awaited<ReturnType<typeof loadPeopl
     server.root.rotation.y=Math.PI+Math.atan2(r.x-.66,r.z+2.63)*.63
     server.update(reduced?0:dt,0,served&&handoff<1?'handoff':'idle',handoff)
     player.root.position.set(r.x,.006,r.z)
-    player.root.rotation.y=-v.foot.heading
+    const cut=t<lastTime||t-lastTime>.35
+    lastTime=t
+    motion.face(dt,v.foot.heading,cut||reduced)
     player.jacket(s.life.outfit==='marine'?'#225d7b':s.life.outfit==='lemon'?'#e6ab32':'')
     motion.reset()
     player.update(dt,v.foot.speed)
-    motion.update(t,dt,v.foot.speed,v.foot.heading,0,player.phase(),0,false,false,reduced,false)
+    motion.update(t,dt,v.foot.speed,v.foot.heading,0,player.phase(),0,false,false,reduced,cut)
     camera.aspect=aspect;camera.fov=aspect<.9?68:53;camera.updateProjectionMatrix()
     camera.position.set(r.x*.81+1.16,2.61,r.z+3.31)
     camera.lookAt(r.x*.75+.13,1.21,r.z-1.93)

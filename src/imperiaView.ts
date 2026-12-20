@@ -741,7 +741,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     if(v.driving){driver.jacket(fabrics[s.life.outfit]);driver.update(dt,0,'seated')}
     const onLand=!v.swimming&&!v.climb&&!boat&&!lift
     const groundY=onLand&&!v.driving?soleHeight(p.x,p.z):y+.04
-    walker.root.position.set(p.x,onLand?groundY+jump:y+.04,p.z);walker.root.rotation.y=-p.heading
+    const cut=reset||lastCar!==v.car||lastDrive!==v.driving||look.center
+    walker.root.position.set(p.x,onLand?groundY+jump:y+.04,p.z)
     footShadow.visible=onLand
     footShadow.position.y=.008-jump
     footShadow.scale.setScalar(1-.48*jump)
@@ -749,11 +750,11 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     if(!v.driving){
       walker.jacket(fabrics[s.life.outfit])
       motion.reset()
+      motion.face(dt,p.heading,cut||reduced||!onLand||!!v.jump)
       walker.update(dt,p.speed,v.climb?'lift':'idle',climb,onLand&&!v.jump?soleHeight:undefined,swim)
     }
     marker.visible=!!v.goal
     if(v.goal)marker.position.set(v.goal.x,height(v.goal.x,v.goal.z)+4,v.goal.z)
-    const cut=reset||lastCar!==v.car||lastDrive!==v.driving||look.center
     if(cut){yaw=p.heading;tilt=idle=0}
     if(lastCar!==v.car||lastDrive!==v.driving){wide=0;framing=false}
     if(lastCar!==v.car&&!v.driving){

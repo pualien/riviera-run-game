@@ -117,3 +117,54 @@ test('Sprint effort recovers gradually, holds on pause and respects reduced moti
   assert.ok(frame(0)<.05)
   assert.equal(frame(6,1/60,true),0)
 })
+
+test('Acceleration and braking shift weight without disturbing the planted shoes',async()=>{
+  const actor=person(await rig,new Map()),motion=courierMotion(actor.root)
+  const joint=(name:string)=>actor.root.getObjectByName(name)!
+  const boots=[joint('BootL'),joint('BootR')]
+  const ground=(x:number,z:number)=>.045*x-.075*z
+  let time=0
+  function frame(speed:number,dt=1/60,reduced=false,cut=false){
+    motion.reset()
+    motion.face(dt,.8,cut||reduced)
+    actor.update(dt,speed,'idle',0,ground)
+    const rest=joint('Hips').position.y,pitch=joint('Spine').rotation.x
+    const ankles=boots.map(b=>b.getWorldPosition(new Vector3()))
+    const soles=boots.map(b=>b.localToWorld(new Vector3(0,-.097,-.202)))
+    motion.update(time+=dt,dt,speed,.8,.8,actor.phase(),0,false,false,reduced,cut)
+    boots.forEach((b,i)=>{
+      assert.ok(ankles[i].distanceTo(b.getWorldPosition(new Vector3()))<.001)
+      assert.ok(soles[i].distanceTo(b.localToWorld(new Vector3(0,-.097,-.202)))<.001)
+    })
+    return {drop:rest-joint('Hips').position.y,pitch:joint('Spine').rotation.x-pitch,
+      bag:joint('Dispatch bag').rotation.x}
+  }
+  frame(0,1/60,false,true)
+  for(let i=1;i<=16;i++)frame(.36*i)
+  const start=frame(6)
+  assert.ok(start.drop>.01&&start.pitch<-.08)
+  for(let i=0;i<60;i++)frame(6)
+  for(let i=1;i<=16;i++)frame(6-.36*i)
+  const stop=frame(0)
+  assert.ok(stop.pitch>.05&&stop.drop>.025&&stop.bag>start.bag)
+  assert.equal(frame(0,0).drop,stop.drop)
+  for(let i=0;i<60;i++)frame(0)
+  assert.ok(frame(0).drop<.0001)
+  assert.equal(frame(6,1/60,true).drop,0)
+  assert.equal(frame(0,1/60,false,true).drop,0)
+})
+
+test('Visual heading crosses the angle seam smoothly and freezes on pause',async()=>{
+  for(const fps of [30,60,120]){
+    const actor=person(await rig,new Map()),motion=courierMotion(actor.root)
+    const yaw=Math.PI-.13,goal=-Math.PI+.17
+    motion.face(0,yaw,true)
+    for(let i=0;i<fps/10;i++)motion.face(1/fps,goal,false)
+    const facing=actor.root.rotation.y
+    assert.ok(Math.abs(facing+goal-.3*Math.exp(-1.6))<1e-6)
+    motion.face(0,goal,false)
+    assert.equal(actor.root.rotation.y,facing)
+    motion.face(0,1,true)
+    assert.equal(actor.root.rotation.y,-1)
+  }
+})
