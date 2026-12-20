@@ -1,3 +1,4 @@
+import {expression,type CourierFocus} from './courierFocus'
 import * as T from 'three'
 import {batch} from './bikes'
 import {angle,clamp} from './motion'
@@ -211,6 +212,10 @@ export function courierTargets(mesh:T.SkinnedMesh){
   const hand=mesh.skeleton.bones.findIndex(b=>b.name==='HandR')
   const open=new T.BufferAttribute(new Float32Array(p.count*3),3)
   const effort=new T.BufferAttribute(new Float32Array(p.count*3),3)
+  const smile=new T.BufferAttribute(new Float32Array(p.count*3),3)
+  const squint=new T.BufferAttribute(new Float32Array(p.count*3),3)
+  const glance=new T.BufferAttribute(new Float32Array(p.count*3),3)
+  const blink=g.morphAttributes.position!.find(a=>a.name==='Blink')!
   const rings=[
     // curled height, centre, relaxed height, centre, length adjustment
     [.805,.274,.746,.273,1],[.794,.274,.748,.278,1],
@@ -220,6 +225,16 @@ export function courierTargets(mesh:T.SkinnedMesh){
   const stagger=[.009,0,.005,.017],smooth=T.MathUtils.smoothstep
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+    const eye=uv.getY(i)===-4
+    if(eye){
+      // The whites stay fixed. Move iris, pupil and catchlight together
+      // along the tilted eye patch, mirrored around the bridge.
+      const red=g.attributes.color.getX(i)
+      if(red<.12||red>.72)glance.setXYZ(i,.0036,Math.sign(x)*.00028,Math.sign(x)*.00136)
+    }
+    if(eye||uv.getY(i)===-1&&y>1.635){
+      squint.setXYZ(i,0,.37*blink.getY(i),.37*blink.getZ(i))
+    }
     if(skinIndex.getX(i)===hand){
       const ring=rings.find(([h,c])=>Math.abs(h-y)<.00001&&Math.abs(x-c)<.012)
       if(ring){
@@ -235,12 +250,19 @@ export function courierTargets(mesh:T.SkinnedMesh){
       const brow=smooth(y,1.656,1.664)*(1-smooth(y,1.669,1.682))*(1-smooth(a,.024,.054))
       const jaw=(1-smooth(y,1.588,1.603))*(1-smooth(a,.028,.068))
       const lip=(1-smooth(Math.abs(y-1.595),.002,.01))*(1-smooth(a,.01,.024))
+      const corner=smooth(a,.004,.021)*(1-smooth(a,.021,.039))*(1-smooth(Math.abs(y-1.595),.003,.022))
+      const cheek=(1-smooth(Math.abs(a-.04),.002,.027))*(1-smooth(Math.abs(y-1.628),.002,.018))
+      smile.setXYZ(i,.0037*Math.sign(x)*corner,(x>0?.0027:.0037)*corner+.0033*cheek+.0016*brow,-.0018*cheek)
+      squint.setY(i,squint.getY(i)-.0028*brow+.0015*cheek)
       effort.setXYZ(i,-Math.sign(x)*.002*brow,-.004*brow-.006*jaw-.002*lip,.002*jaw)
     }
   }
   open.name='Relax fingers'
   effort.name='Exertion'
-  g.morphAttributes.position!.push(open,effort)
+  smile.name='Smile'
+  squint.name='Squint'
+  glance.name='Glance'
+  g.morphAttributes.position!.push(open,effort,smile,squint,glance)
 }
 
 // A single draw attached to the existing shoulder strap at the left hip.
@@ -283,6 +305,7 @@ export function courierMotion(root:T.Group){
   const base=joints.map(b=>b.quaternion.clone()),pelvis=hips.position.clone()
   const target=new T.Vector3(),bent=new T.Vector3()
   const swing=new T.Quaternion(),footRotation=new T.Quaternion()
+  const react=expression()
   let exertion=0,respiration=0
   let facing:number|undefined,lead=0,pace:number|undefined,load=0,sway=0
   // Orient the rig before the sole probes run. The controller and camera
@@ -299,6 +322,7 @@ export function courierMotion(root:T.Group){
   let previous=0,turn=0,look=0,impact=1,airborne=false,active=false
   // Mixer tracks can skip writes on a pause. Restore the unmodified pose first.
   function reset(){
+    values[targets.Smile]=values[targets.Squint]=values[targets.Glance]=0
     values[targets['Relax fingers']]=values[targets['Close grip']]=values[targets.Exertion]=0
     if(active){
       joints.forEach((b,i)=>b.quaternion.copy(base[i]))
@@ -307,7 +331,9 @@ export function courierMotion(root:T.Group){
     active=false
   }
   function update(time:number,dt:number,speed:number,heading:number,cameraYaw:number,phase:number,
-    jump:number,swimming:boolean,climbing:boolean,reduced:boolean,cut:boolean){
+    jump:number,swimming:boolean,climbing:boolean,reduced:boolean,cut:boolean,focus?:CourierFocus){
+    const run=T.MathUtils.smoothstep(speed,2.7,6)
+    const response=react(dt,focus,run,cut||reduced||swimming||climbing||jump>0)
     bag.visible=!swimming
     if(cut||swimming||climbing){previous=heading;impact=1;turn=look=0;airborne=false}
     if(swimming||climbing||reduced||cut)exertion=0
@@ -326,7 +352,7 @@ export function courierMotion(root:T.Group){
     pelvis.copy(hips.position)
     joints.forEach((b,i)=>base[i].copy(b.quaternion))
     active=true
-    const moving=T.MathUtils.smoothstep(speed,0,2.7),run=T.MathUtils.smoothstep(speed,2.7,6)
+    const moving=T.MathUtils.smoothstep(speed,0,2.7)
     if(climbing){
       bag.position.set(-.088,.016,.159)
       bag.rotation.set(-.11,-.31,.13,'YXZ')
@@ -416,7 +442,14 @@ export function courierMotion(root:T.Group){
     })
     spine.rotation.z-=weight*bank
     spine.rotation.x+=weight*(.013*breath*(1-moving)-.114*landing-.09*jump)
-    head.rotation.y-=weight*(look*.52+turn*.16+.083*Math.sin(time*.98)*(1-moving))
+    const idleLook=(look*.52+.083*Math.sin(time*.98)*(1-moving))*(1-response.attention)
+    neck.rotation.y-=response.yaw*.4
+    head.rotation.y-=weight*(idleLook+turn*.16)+response.yaw*.6
+    head.rotation.x+=response.pitch-.044*response.smile-.048*response.squint
+    const lids=1-values[targets.Blink]
+    values[targets.Smile]=response.smile
+    values[targets.Squint]=Math.max(response.squint,.33*response.smile)*lids
+    values[targets.Glance]=clamp((response.eyes-response.yaw)*2.65+steer*.48,-1,1)*lids
     head.rotation.x+=weight*(.058*landing-.018*breath)
     bag.position.set(-.088,.016+weight*.012*moving*Math.cos(step*2),.159+weight*.014*run)
     bag.rotation.set(-.11-.13*sway+weight*(.062*moving*Math.sin(step*2)-.18*jump),-.31-.12*steer,

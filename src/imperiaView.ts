@@ -1,3 +1,4 @@
+import {CourierFocus,eyeExposure} from './courierFocus'
 import {courierMotion} from './courier'
 import {villaApproach,cascioneShops} from './streetApproachArt'
 import {foundation,terrainStep,pavementHeight} from './streetPaving'
@@ -111,7 +112,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   hinterland(scene,tex.stone)
   const fountain=landmarks(scene),wind=beach(scene,tex)
   const car=makeLampo(),walker=models.person('courier'),driver=models.person('courier')
-  const motion=courierMotion(walker.root)
+  const motion=courierMotion(walker.root),focus=new CourierFocus()
   function soleHeight(x:number,z:number){
     const d=lip(x)-z
     if(x>=2464&&x<=2772&&d>=1.07&&d<=30.87)return apronHeight(x-2465,d)+.003
@@ -642,7 +643,9 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     }
     breeze.value=reduced?0:v.tick/60
     foliage.update(p.x,p.z);verges.update(p.x,p.z)
-    promenade?.(v,dt,low,s.dusk,reduced,intensity)
+    const watching=!v.driving&&!v.swimming&&!v.climb&&!reduced
+    if(watching)focus.begin(p,eyeExposure(p.heading,light.direction,weather.cloud,night,intensity,sheltered(p.x,p.z)))
+    promenade?.(v,dt,low,s.dusk,reduced,intensity,watching?focus:undefined)
     residents.update(v,dt,low,s.dusk,reduced,intensity)
     story.update(v,reduced)
     clock.value=v.tick/60;bob(clock.value,lights.late.value);fountain(clock.value,p.x,p.z);wind(clock.value,p.x,p.z,breeze.value)
@@ -777,7 +780,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     else if(v.driving&&Math.abs(c.speed)>.12){
       yaw+=angle(c.heading-yaw)*(1-Math.exp(-dt*7));tilt*=Math.exp(-dt*3)
     }
-    if(!v.driving)motion.update(v.tick/60,dt,p.speed,p.heading,yaw,walker.phase(),jump,!!v.swimming,!!v.climb,reduced,cut)
+    if(!v.driving)motion.update(v.tick/60,dt,p.speed,p.heading,yaw,walker.phase(),jump,!!v.swimming,!!v.climb,reduced,cut,watching?focus:undefined)
     const vertical=camera.aspect<.86,back=(v.driving?f?.back??7.3:4)*(vertical?(f?.air?1.95:1.26):1)
     const cameraPitch=boat?(reduced?0:pitch*.45):pitch
     aim.set(p.x,(boat&&reduced?0:y)+(v.swimming?1.64:f?.air?0:f?.bike&&v.driving?1.08:1.48),p.z)

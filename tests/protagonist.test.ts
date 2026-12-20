@@ -211,3 +211,44 @@ test('Each boot has two crossed lace pairs and keeps the original outsole and sk
     }
   }
 })
+
+test('A greeting moves pupils before the head, keeps the whites still and releases after two seconds',async()=>{
+  const {CourierFocus}=await import('../src/courierFocus')
+  const focus=new CourierFocus()
+  const actor=person(await rig,new Map()),motion=courierMotion(actor.root)
+  const mesh=actor.root.getObjectByName('Jacket') as SkinnedMesh
+  const indices=mesh.morphTargetDictionary!,values=mesh.morphTargetInfluences!
+  const delta=mesh.geometry.morphAttributes.position![indices.Glance]
+  let moved=0,whites=0
+  for(let i=0;i<delta.count;i++){
+    if(mesh.geometry.attributes.uv.getY(i)===-4&&!delta.getX(i))whites++
+    if(!delta.getX(i))continue
+    assert.equal(mesh.geometry.attributes.uv.getY(i),-4)
+    moved++
+  }
+  assert.equal(whites,20)
+  assert.equal(moved,282)
+  let t=0
+  function frame(dt=1/60,reduced=false,closed=false){
+    focus.begin({x:0,z:0,heading:0},.8)
+    focus.notice(4,{x:1.6,z:-2},'greeting')
+    motion.reset()
+    motion.face(dt,0,false)
+    actor.update(dt,0)
+    if(closed)values[indices.Blink]=1
+    motion.update(t+=dt,dt,0,0,0,0,0,false,false,reduced,false,focus)
+    return {eyes:values[indices.Glance],smile:values[indices.Smile],squint:values[indices.Squint]}
+  }
+  const first=frame()
+  assert.ok(first.eyes>.2&&first.smile===0)
+  for(let i=0;i<45;i++)frame()
+  const happy=frame()
+  assert.ok(happy.smile>.8&&happy.squint>.7)
+  assert.deepEqual(frame(0),happy)
+  const blink=frame(1/60,false,true)
+  assert.equal(blink.eyes,0)
+  assert.equal(blink.squint,0)
+  for(let i=0;i<160;i++)frame()
+  assert.ok(frame().smile<.01)
+  assert.deepEqual(frame(1/60,true),{eyes:0,smile:0,squint:0})
+})

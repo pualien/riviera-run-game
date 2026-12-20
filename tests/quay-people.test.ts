@@ -71,3 +71,33 @@ test('Umbrella handles stay in the palm through a walk and disappear after rain'
     assert.equal(root.children.at(-1)!.visible,false)
   }
 })
+
+test('The courier follows a nearby speaker and ignores people behind him',async()=>{
+  const {CourierFocus,eyeExposure,expression}=await import('../src/courierFocus')
+  const {activeSpeaker}=await import('../src/quayLife')
+  const focus=new CourierFocus()
+  focus.begin({x:0,z:0,heading:0})
+  focus.notice(1,{x:.1,z:1},'greeting')
+  assert.equal(focus.id,-1)
+  focus.notice(2,{x:.2,z:-1},'passer')
+  focus.notice(3,{x:-1,z:-2},'speaker')
+  assert.equal(focus.id,3)
+  assert.ok(focus.yaw<0)
+  for(const group of [0,1])for(let n=1;n<3240;n++){
+    const line=quayLine(group,n,n-1)
+    if(line)assert.equal(activeSpeaker(group,n),line.speaker)
+  }
+  assert.equal(activeSpeaker(0,240),-1)
+  const react=expression()
+  for(let i=0;i<45;i++)react(1/60,focus,0,false)
+  assert.ok(react(0,focus,0,false).yaw<-.3)
+  for(let i=0;i<45;i++)react(1/60,focus,1,false)
+  assert.ok(Math.abs(react(0,focus,1,false).yaw)<.01)
+  assert.equal(react(0,focus,0,true).smile,0)
+  const sun={x:-.98,z:.1}
+  assert.ok(eyeExposure(-Math.PI/2,sun,0,0,0,false)>.7)
+  assert.equal(eyeExposure(Math.PI/2,sun,0,0,0,false),0)
+  assert.equal(eyeExposure(-Math.PI/2,sun,0,1,0,false),0)
+  assert.equal(eyeExposure(-Math.PI/2,sun,0,0,1,true),0)
+  assert.ok(eyeExposure(0,sun,1,0,1,false)>.5)
+})

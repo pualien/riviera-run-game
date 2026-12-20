@@ -1,3 +1,4 @@
+import {CourierFocus} from './courierFocus'
 import * as T from 'three'
 import {batch} from './bikes'
 import {courierMotion} from './courier'
@@ -132,7 +133,7 @@ export function diningRoom(shop:Venue,models:Awaited<ReturnType<typeof loadPeopl
   }
   apron.box(linen,.108,.042,.013,-.064,.19,-.197,.003)
   const uniform=apron.add(server.root.getObjectByName('Spine')!,.87,0)
-  const motion=courierMotion(player.root)
+  const motion=courierMotion(player.root),focus=new CourierFocus()
   scene.add(server.root,player.root,new T.HemisphereLight(0xffecc8,0xc3a891,1.6))
   const contact=new T.PlaneGeometry(1.06,.82).rotateX(-Math.PI/2)
   for(const person of [server,player]){
@@ -171,7 +172,10 @@ export function diningRoom(shop:Venue,models:Awaited<ReturnType<typeof loadPeopl
     player.jacket(s.life.outfit==='marine'?'#225d7b':s.life.outfit==='lemon'?'#e6ab32':'')
     motion.reset()
     player.update(dt,v.foot.speed)
-    motion.update(t,dt,v.foot.speed,v.foot.heading,0,player.phase(),0,false,false,reduced,cut)
+    focus.begin({x:r.x,z:r.z,heading:v.foot.heading})
+    focus.notice(0,server.root.position,'greeting')
+    if(served&&t-placed<1.6)focus.notice(1,plateShade.position,'plate',1.12)
+    motion.update(t,dt,v.foot.speed,v.foot.heading,0,player.phase(),0,false,false,reduced,cut,focus)
     camera.aspect=aspect;camera.fov=aspect<.9?68:53;camera.updateProjectionMatrix()
     camera.position.set(r.x*.81+1.16,2.61,r.z+3.31)
     camera.lookAt(r.x*.75+.13,1.21,r.z-1.93)

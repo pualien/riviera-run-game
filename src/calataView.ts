@@ -1,3 +1,4 @@
+import type {CourierFocus} from './courierFocus'
 import {acknowledge,anglers,passing,passingLanes} from './quayPeople'
 import {quaySurface} from './quaySurface'
 import type {Level} from './boatMotion'
@@ -7,7 +8,7 @@ import {fleet} from './fleet'
 import {angler,landingCycle,quayCrew,waiter} from './quayCrew'
 import {conversation,locals,promenadeStyle} from './residents'
 import {houses,frontage,fittings,roofline,sunBlind} from './quayHouses'
-import {meetings,chatPose,chatting,rainGear,shopVisit} from './quayLife'
+import {activeSpeaker,meetings,chatPose,chatting,rainGear,shopVisit} from './quayLife'
 import {furnish,portGlass,shopDoor} from './quayShops'
 import type {districtBounce} from './districtBounce'
 import {vehicleImages} from './vehicleImages'
@@ -484,7 +485,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
     }
     return m
   }
-  return (v:Visit,dt:number,low:boolean,dusk:boolean,reduced:boolean,rain:number)=>{
+  return (v:Visit,dt:number,low:boolean,dusk:boolean,reduced:boolean,rain:number,focus?:CourierFocus)=>{
     const p=person(v)
     root.visible=p.x>2160&&p.x<3080&&p.z>1050&&p.z<1710
     if(!root.visible)return
@@ -520,6 +521,10 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
     for(const guest of guests)if(guest)guest.root.visible=false
     crew(dt,v.tick/60,Math.hypot(p.x-sortingBench.x,p.z-sortingBench.z)<(low?24:48),reduced)
     if(!local(p))return
+    if(focus){
+      for(const fisher of fishers)focus.notice(fisher.x,fisher,'passer',1.57)
+      if(landingCycle(time).interest>.5)focus.notice(70,sortingBench,'work',1.09)
+    }
     if(v.quayWalk!==undefined){
       const q=quayCrossing(v.quayWalk),distance=Math.hypot(p.x-q.x,p.z-q.z)
       if(distance<(low?38:68)){
@@ -572,6 +577,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
       m.root.visible=true
       const step=steer(20+i,b,time,visitor,b.z,true)
       m.root.position.set(b.x,1.235,step.z)
+      focus?.notice((b.greeting?80:60)+i,m.root.position,b.greeting?'greeting':'passer')
       m.root.rotation.y=-step.heading
       m.detail(range)
       m.update(dt,step.speed,b.greeting&&!reduced?'signal':'idle')
@@ -583,6 +589,8 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
         const id=group*3+i,m=walker(40+id,locals[(id*5+2)%locals.length])
         if(!speakers.has(id))speakers.set(id,chatting(m.root))
         const pose=chatPose(group,i,time,reduced)
+        const speaking=activeSpeaker(group,v.tick)===i
+        focus?.notice((speaking?30:40)+id,q,speaking?'speaker':'passer')
         const {turn,weight}=attention(v,q,pose.heading)
         m.root.visible=true
         m.root.position.set(q.x,imperia.height(q.x,q.z)+.035,q.z)
@@ -621,6 +629,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
       const step=steer(i,b,time,visitor,lane)
       const z=Math.min(lip(b.x)-1.4-clearance,step.z,lip(b.x)-4.45*crowd)
       m.root.visible=true;m.root.position.set(b.x,imperia.height(b.x,z)+.035,z)
+      focus?.notice(i,m.root.position,'passer')
       m.root.rotation.y=-step.heading
       m.detail(Math.hypot(p.x-b.x,p.z-z))
       m.update(dt,step.speed,'idle',0,(x,z)=>imperia.height(x,z)+.019)

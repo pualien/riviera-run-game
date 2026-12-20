@@ -38,6 +38,17 @@ try{
       },{x,z,yaw,heading})
       await shot(name)
     }
+    // Stand just outside the east conversation group as the next speaker starts.
+    await page.evaluate(()=>{
+      const v=lf.state.imperia
+      v.tick=0
+      Object.assign(v.foot,{x:2635.8,z:1387.5,heading:-1.65,speed:0})
+      v.car={...v.car}
+      lf.advance(1)
+      v.foot.heading=1.98
+      for(let i=0;i<83;i++)lf.advance(1)
+    })
+    await shot('listening')
     await pose('quay',2622,1386.7,1.5,1.5)
     await pose('back',2615.7,1369.55,Math.PI,Math.PI)
     await pose('portrait',2615.7,1369.55,Math.PI,.32)

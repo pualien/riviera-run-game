@@ -9,11 +9,17 @@ const exchanges=[
   ['Andiamo al mercato?', 'Prima passiamo dal forno.', 'Allora prendo la focaccia!'],
   ['Hai visto le barche?', 'Sono appena rientrate.', 'Andiamo a vedere il pescato.']
 ]
-const turnSeconds=4.5
+const turnSeconds=4.5,slot=60*turnSeconds
+const dialoguePhase=(group:number,tick:number)=>(tick+group*slot)%(slot*12)
+export function activeSpeaker(group:number,tick:number){
+  const phase=dialoguePhase(group,tick)
+  const speaker=Math.floor(phase/slot)
+  return speaker<3&&phase%slot>=37&&phase%slot<210?speaker:-1
+}
 export function quayLine(group:number,tick:number,last:number){
-  const elapsed=tick-last,slot=60*turnSeconds
+  const elapsed=tick-last
   if(elapsed<=0||elapsed>=60)return
-  const phase=(tick+group*slot)%(slot*12)
+  const phase=dialoguePhase(group,tick)
   const speaker=Math.floor(phase/slot)
   const age=phase%slot-37
   if(speaker<3&&age>=0&&age<elapsed)
