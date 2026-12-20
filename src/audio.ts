@@ -1,6 +1,8 @@
+import {harbourMix,quayCue,quayLoops,spatial} from './quayAudio'
+export {spatial} from './quayAudio'
 import {meetings,quayLine} from './quayLife'
 import {fountainSite,marinaBell,theatreCafe} from './neighbourhoods'
-import {lip,serviceTables,servicePose,local,tableService} from './calata'
+import {sortingBench,lip,serviceTables,servicePose,local,tableService} from './calata'
 import {sheltered} from './coastalRain'
 import {selected} from './fleet'
 import {nearDante,trafficPose} from './piazzaTraffic'
@@ -12,13 +14,6 @@ import type {State,Pose} from './types'
 import {nearest} from './roads'
 
 type Point=Pick<Pose,'x'|'z'>
-export function spatial(listener:Point,yaw:number,source:Point,indoors=false){
-  const x=source.x-listener.x,z=source.z-listener.z,d=Math.hypot(x,z)
-  const side=(x*Math.cos(yaw)+z*Math.sin(yaw))/Math.max(1,d)
-  const volume=(indoors?.16:1)*Math.max(0,1-d/34)**2
-  return {d,pan:Math.max(-1,Math.min(1,side)),volume}
-}
-
 export function streetCue(p:Point,tick:number,last:number){
   const elapsed=tick-last
   if(elapsed<=0||elapsed>=60)return
@@ -60,6 +55,8 @@ type Caption=(line:string)=>boolean
 
 export class Sound {
   private radio=new Radio()
+  private quay?:ReturnType<typeof quayLoops>
+  private served?:string
   private ctx?:AudioContext
   private master!:GainNode
   private engine!:GainNode
@@ -177,7 +174,7 @@ export class Sound {
   say(line:string,voiceLevel=0){
     if(voiceLevel&&line)this.speak(line,voiceLevel)
   }
-  update(s:State,volume:number,yaw:number,voices:boolean,caption:Caption,station=0,music=.5,precipitation=0){
+  update(s:State,volume:number,yaw:number,voices:boolean,caption:Caption,station=0,music=.5,precipitation=0,reduced=false){
     const c=this.ctx,t=c?.currentTime??0
     const visit=s.imperia?.active?s.imperia:undefined
     const driving=visit?visit.driving:s.seated
@@ -211,9 +208,51 @@ export class Sound {
         }
       }
     }
+    const room=visit?.career?.room
+    const elapsed=(visit?.tick??0)-this.lastTick
+    if(room?.shop&&c&&volume&&elapsed>0&&elapsed<60){
+      // Interior camera faces the counter, independent of street yaw.
+      const bakery=room.shop==='bakery'
+      const pos=spatial(room,0,{x:bakery?-1.55:1.55,z:-2})
+      if(room.served&&room.served!==this.served){
+        this.grit(.12,510,.16,0)
+        this.crockery(c,0,.92)
+      }else if(visit!.tick%(bakery?697:511)<elapsed){
+        if(bakery){
+          this.grit(.16*pos.volume,730,.42,pos.pan)
+          this.chime(c,pos.pan,pos.volume,[[316,.028,.25],[814,.013,.26],[1230,.012,.29]],.32)
+        }else{
+          this.crockery(c,pos.pan,pos.volume)
+          this.chime(c,pos.pan,pos.volume,[[2400,.016,.39],[3060,.012,.44]],.23)
+        }
+      }
+    }
+    this.served=room?.served
+    const alongQuay=visit&&!inside&&p.x>2431&&p.x<2805&&Math.abs(p.z-lip(p.x))<42
+    if(c&&volume&&alongQuay){
+      this.quay??=quayLoops(c,this.master)
+      this.quay(harbourMix(p,yaw,visit.tick/60,driving,reduced))
+    }else this.quay?.()
     if(visit&&!inside&&local(p)){
       traffic.push(...visit.quayTraffic??[])
-      const elapsed=visit.tick-this.lastTick
+      const event=!reduced&&quayCue(visit.tick,this.lastTick)
+      if(event){
+        const deck=event==='deck'||(event==='latch'&&visit.tick%1920<120)
+        const pos=spatial(p,yaw,deck?{x:2622.5,z:lip(2623)+2.76}:sortingBench)
+        const level=pos.volume*(driving?.36:1)
+        if(event==='order'||event==='reply'){
+          const reply=event==='reply'
+          const text=reply?'Appena sbarcate!':'Sono di oggi le acciughe?'
+          if(!driving&&pos.d<7&&!this.talking&&t>=this.duck&&caption(text)&&voices)
+            this.speak(text,volume*level*.54,true,Number(reply))
+        }else if(c&&volume&&pos.d<26){
+          if(event==='latch')this.chime(c,pos.pan,level,[[847,.031,0],[1832,.014,.032],[513,.024,.094]],.22)
+          else{
+            this.grit(.24*level,event==='lid'?840:460,.22,pos.pan)
+            this.chime(c,pos.pan,level,[[event==='deck'?128:194,.05,0],[378,.025,.034],[745,.012,.078]],.14)
+          }
+        }
+      }
       if(elapsed>0&&elapsed<60){
         if(!driving&&!this.talking&&t>=this.duck){
           for(let i=0;i<meetings.length;i++){
@@ -235,7 +274,7 @@ export class Sound {
         if(c&&volume&&visit.tick%731<elapsed){
           const x=2624+13*Math.sin(visit.tick/178)
           const pos=spatial(p,yaw,{x,z:lip(x)+3})
-          if(pos.d<31)this.gull(c,pos.pan,pos.volume*(driving?.4:1))
+          if(pos.d<31)this.gull(c,pos.pan,pos.volume*(driving?.4:1),Math.floor(visit.tick/731))
         }
       }
       traffic.push({...servicePose(visit.delivery??122),speed:visit.deliverySpeed??0})
@@ -321,7 +360,9 @@ export class Sound {
     const shore=spatial(p,yaw,this.coast)
     const wash=visit?Math.max(0,1-this.coast.d/90)**2*(ride?.boat?1.35:1):0
     const swell=.64+.24*Math.cos(t*1.41)+.12*Math.sin(t*2.35)
-    this.wash.gain.setTargetAtTime(wash*swell*(inside?.035:driving?.12:.23),t,.26)
+    // Quay walls shelter the basin. Fade the open-coast noise under local ripples.
+    const basin=alongQuay?Math.min(1,(p.x-2431)/34,(2805-p.x)/34,(42-Math.abs(p.z-lip(p.x)))/17):0
+    this.wash.gain.setTargetAtTime(wash*swell*(1-.82*basin)*(inside?.035:driving?.12:.23),t,.26)
     this.washPan.pan.setTargetAtTime(shore.pan*.78,t,.22)
     const spray=visit&&nearDante(p)?spatial(p,yaw,fountainSite):undefined
     this.spray.gain.setTargetAtTime((spray?.volume??0)*(driving?.13:.34)*(1+.075*Math.sin((visit?.tick??0)/60*3.1)),t,.15)
@@ -329,7 +370,7 @@ export class Sound {
     const rainfall=visit?precipitation*(sheltered(p.x,p.z)?.22:1):rain(s)
     this.road.gain.setTargetAtTime(v*.011+rainfall*(inside?.032:.173),t,.075)
     const market=visit?false:nearest(p.x,p.z).road==='market'
-    this.wind.gain.setTargetAtTime((inside?.016:market?.036:(ride?.air?.18:.13)+.033*Math.sin(t*1.35))*(t<this.duck?.63:1),t,.18)
+    this.wind.gain.setTargetAtTime((1-.57*basin)*(inside?.016:market?.036:(ride?.air?.18:.13)+.033*Math.sin(t*1.35))*(t<this.duck?.63:1),t,.18)
     const dt=Math.max(0,Math.min(.1,((visit?.tick??s.worldTick)-this.lastTick)/60))
     this.lastTick=visit?.tick??s.worldTick
     if(!driving&&p.speed>.1){
@@ -358,18 +399,22 @@ export class Sound {
       bell.onended=()=>{this.tones.delete(bell);bell.disconnect();gain.disconnect()}
     }
   }
-  private gull(c:AudioContext,side:number,level:number){
+  private gull(c:AudioContext,side:number,level:number,call=0){
     const t=c.currentTime,voice=c.createOscillator(),gain=c.createGain(),pan=c.createStereoPanner()
     voice.type='triangle'
     pan.pan.value=side
     voice.connect(gain).connect(pan).connect(this.master)
-    for(const start of [t,t+.54]){
-      voice.frequency.setValueAtTime(810,start)
-      voice.frequency.exponentialRampToValueAtTime(1370,start+.09)
-      voice.frequency.exponentialRampToValueAtTime(680,start+.43)
+    const pitch=1+.088*Math.sin(call*7.6)
+    for(let i=0;i<(call%3===1?1:2);i++){
+      const start=t+i*(.53+.046*Math.cos(call)),hz=pitch*(i?.89:1)
+      voice.frequency.setValueAtTime(731*hz,start)
+      voice.frequency.exponentialRampToValueAtTime(1290*hz,start+.078)
+      voice.frequency.exponentialRampToValueAtTime(1100*hz,start+.16)
+      voice.frequency.exponentialRampToValueAtTime(1160*hz,start+.21)
+      voice.frequency.exponentialRampToValueAtTime(612*hz,start+.4)
       gain.gain.setValueAtTime(.00001,start)
-      gain.gain.linearRampToValueAtTime(.022*level,start+.08)
-      gain.gain.exponentialRampToValueAtTime(.00001,start+.46)
+      gain.gain.linearRampToValueAtTime((i?.014:.022)*level,start+.08)
+      gain.gain.exponentialRampToValueAtTime(.00001,start+.43)
     }
     this.tones.add(voice)
     voice.onended=()=>{this.tones.delete(voice);voice.disconnect();gain.disconnect();pan.disconnect()}
@@ -417,6 +462,7 @@ export class Sound {
   clear(){
     this.quiet()
     for(const o of this.tones)o.stop()
+    this.quay?.();this.served=undefined
     this.duck=this.stride=this.nextCall=this.nextScooter=this.nextSirenCaption=0
   }
   dispose(){this.quiet();void this.ctx?.close()}
