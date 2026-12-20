@@ -3,12 +3,16 @@ import * as T from 'three'
 // One simulation minute is an hour on the district clock. Keep manual
 // lighting presets stationary. +X is east and the sea lies to the south.
 export function daylight(seconds:number,dusk:boolean,cycle:boolean){
-  if(!cycle)return {east:0,amber:Number(dusk),direction:new T.Vector3(...(dusk?[-1,.18,.16]:[-.84,.93,.54])).normalize()}
+  if(!cycle)return {east:0,amber:Number(dusk),direction:new T.Vector3(...(dusk?[-1,.128,.32]:[-.84,.93,.54])).normalize()}
   const hour=(9+seconds/60)%24
   const phase=(hour-6)*Math.PI/12
-  const altitude=Math.max(0,Math.sin(phase))
-  const direction=new T.Vector3(Math.cos(phase),.15+1.23*altitude,.19+.63*altitude).normalize()
+  const elevation=Math.sin(phase)
+  const altitude=Math.max(0,elevation)
+  // Keep the fill direction above the horizon during the night. Let the
+  // direct light graze the water before the district clock fades it out.
   const amber=1-T.MathUtils.smoothstep(altitude,0,.62)
+  const height=.15+1.23*altitude-amber*(.068+.047*T.MathUtils.smoothstep(-elevation,0,.24))
+  const direction=new T.Vector3(Math.cos(phase),height,.19+.63*altitude+.13*amber).normalize()
   return {east:T.MathUtils.smoothstep(direction.x,-.82,.82),amber,direction}
 }
 

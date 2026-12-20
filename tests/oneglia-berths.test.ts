@@ -86,3 +86,17 @@ test('Catch follows the rolling deck, clears the quay and stays in the hands at 
   assert.deepEqual(landingCycle(0),landingCycle(32))
   assert.deepEqual(landingCycle(2,true),landingCycle(22,true))
 })
+
+test('Fishing boats and bollards still cast shadows when switching detail levels',()=>{
+  const group=new T.Group()
+  fishingBerths(group,lip,swell)
+  for(const name of ['Oneglia fishing boat','Quay bollards']){
+    const objects=group.children.filter(b=>b.name===name)
+    assert.equal(objects.length,10)
+    for(const obj of objects){
+      assert.ok(obj instanceof T.LOD)
+      assert.equal(obj.levels.length,2)
+      assert.ok(obj.levels.every(level=>level.object.castShadow))
+    }
+  }
+})

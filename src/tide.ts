@@ -59,11 +59,13 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
   const field=ripple()
   const mat=new T.ShaderMaterial({
     defines:coast?{LIGURIA:1}:{},
-    uniforms:{beaches:{value:coast?.beaches??null},windForce:coast?.windForce??{value:0},cloudTime:coast?.cloudTime??t,night:coast?.night??{value:0},overcast:coast?.overcast??{value:0},shore:{value:coast?.shore},satellite:{value:coast?.satellite},cloudSheet:{value:coast?.clouds},t,dusk,sun:{value:sun},waves:{value:field},reef:{value:reef}},
+    lights:!!coast,
+    uniforms:{...(coast?T.UniformsUtils.clone(T.UniformsLib.lights):{}),beaches:{value:coast?.beaches??null},windForce:coast?.windForce??{value:0},cloudTime:coast?.cloudTime??t,night:coast?.night??{value:0},overcast:coast?.overcast??{value:0},shore:{value:coast?.shore},satellite:{value:coast?.satellite},cloudSheet:{value:coast?.clouds},t,dusk,sun:{value:sun},waves:{value:field},reef:{value:reef}},
     vertexShader:`
       varying vec3 pt;
       uniform float t;
       #ifdef LIGURIA
+        #include <shadowmap_pars_vertex>
         uniform sampler2D shore,beaches;
         uniform float windForce;
         ${offshoreGLSL}
@@ -82,6 +84,13 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
             pt.y+=sand*fetchInfo.g*exp(-.108*metres)*(.14+.12*windForce)*(cos(front)+.24*cos(2.*front));
           }
         #endif
+        #if defined(LIGURIA) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+          // Sample the displaced surface, including offshore swell.
+          vDirectionalShadowCoord[0]=directionalShadowMatrix[0]*vec4(pt,1.);
+          #if NUM_DIR_LIGHT_SHADOWS == 2
+            vDirectionalShadowCoord[1]=directionalShadowMatrix[1]*vec4(pt,1.);
+          #endif
+        #endif
         gl_Position=projectionMatrix*viewMatrix*vec4(pt,1.);
       }`,
     fragmentShader:`
@@ -91,6 +100,30 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
       uniform vec2 reef;
       uniform sampler2D waves;
       #ifdef LIGURIA
+        #include <common>
+        #include <shadowmap_pars_fragment>
+        #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+          float waterSun(){
+            vec3 edge=abs(vDirectionalShadowCoord[0].xyz-.5)*2.;
+            float fade=smoothstep(.82,.99,max(edge.x,max(edge.y,edge.z)));
+            float nearLight=1.,farLight=1.;
+            if(fade<1.){
+              DirectionalLightShadow s=directionalLightShadows[0];
+              nearLight=getShadow(directionalShadowMap[0],s.shadowMapSize,s.shadowIntensity,
+                s.shadowBias,s.shadowRadius,vDirectionalShadowCoord[0]);
+            }
+            #if NUM_DIR_LIGHT_SHADOWS == 2
+              if(fade>0.){
+                vec3 outer=abs(vDirectionalShadowCoord[1].xyz-.5)*2.;
+                float rim=smoothstep(.82,.99,max(outer.x,max(outer.y,outer.z)));
+                DirectionalLightShadow s=directionalLightShadows[1];
+                if(rim<1.)farLight=mix(getShadow(directionalShadowMap[1],s.shadowMapSize,
+                  s.shadowIntensity,s.shadowBias,s.shadowRadius,vDirectionalShadowCoord[1]),1.,rim);
+              }
+            #endif
+            return mix(nearLight,farLight,fade);
+          }
+        #endif
         uniform sampler2D shore,satellite,cloudSheet,beaches;
         uniform float windForce;
         ${offshoreGLSL}
@@ -179,6 +212,11 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
         float ridgeMask=1.-smoothstep(8.+ridge*28.,21.+ridge*56.,crestHeight);
         reflected=mix(reflected,air*vec3(.39,.45,.37),ridgeMask*.58);
         #endif
+        #if defined(LIGURIA) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+          float sunlight=waterSun();
+          // Occlusion cools the water below the hull, leaving the reflected sky intact.
+          blue*=mix(vec3(.48,.62,.75),vec3(1.),sunlight);
+        #endif
         vec3 col=blue*(1.12-.94*dusk)+fr*reflected*.76;
         // A sparse whitecap breaks the smooth sky response at wave crests.
         float crest=smoothstep(.34,.59,a.b+.67*b.b+.36*c.b);
@@ -192,6 +230,10 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
         float rough=smoothstep(18.,125.,d);
         vec3 glare=mix(vec3(1.,.79,.49),vec3(.38,.14,.054),dusk);
         #ifdef LIGURIA
+          #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+            glare*=sunlight;
+          #endif
+          glare*=mix(vec3(1.),vec3(1.48,1.22,.84),dusk);
           glare*=(1.-overcast*.94)*(1.-smoothstep(.0,.56,night));
         #endif
         // Broaden the hot spot as a pixel spans more than one wavelet.
@@ -237,6 +279,7 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
   const spread=(v:number,near:number)=>coast?v*(96+5160*v**8):v*(near+(550-near)*v**6)
   for(let i=0;i<p.count;i++)p.setXYZ(i,spread(p.getX(i),124),0,spread(p.getZ(i),201))
   const ocean=new T.Mesh(grid,mat)
+  ocean.receiveShadow=!!coast
   ocean.position.y=-1.24
   // Draw last among opaque meshes so the road and hills can reject covered
   // water fragments before the normal and Fresnel calculations.

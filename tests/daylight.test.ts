@@ -60,3 +60,17 @@ test('History resets on a camera cut, resize, time jump or reactivation',async()
   assert.ok(history.begin(camera,42,0))
   history.dispose();target.dispose()
 })
+
+test('Low western sunlight lengthens quay shadows continuously towards sunset',()=>{
+  let previous=0
+  for(const hour of [16,17,17.5,17.9,18,18.5]){
+    const {direction}=daylight((hour-9)*60,false,true)
+    assert.ok(direction.x<0&&direction.z>0&&direction.y>0)
+    const length=Math.hypot(direction.x,direction.z)/direction.y
+    assert.ok(length>previous&&length<32)
+    previous=length
+  }
+  const manual=daylight(0,true,false)
+  assert.deepEqual(manual,daylight(540,true,false))
+  assert.ok(manual.direction.y>.1&&manual.direction.y<.15)
+})

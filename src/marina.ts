@@ -791,6 +791,8 @@ export function fishingBerths(parent:T.Group,lip:(x:number)=>number,level:Level)
     yard.part(0,1.66,-4.05,.36,.19,.36,rubber,pipe)
     yard.part(0,1.78,-4.05,.47,.06,.47,steel,pipe)
     const boat=yard.finish('Oneglia fishing boat',true,68)
+    // Keep silhouettes in both shadow cascades as the berth changes LOD.
+    for(const {object} of boat.levels)object.castShadow=object.receiveShadow=true
     if(x===2623){
       const pickup=new T.Object3D()
       pickup.name='Catch pickup'
@@ -811,7 +813,7 @@ export function fishingBerths(parent:T.Group,lip:(x:number)=>number,level:Level)
       yard.part(0,1.51,0,.5,.1,.5,rubber,pipe)
       yard.part(0,1.39,0,.455,.153,.455,rope,ring,Math.PI/2)
     }
-    yard.finish('Quay bollards')
+    for(const {object} of yard.finish('Quay bollards').levels)object.castShadow=true
   }
   yard.waterline()
   const updateLines=moorings(parent,lines)

@@ -371,7 +371,14 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
       fog.density=.00104+.00028*warmth+cloud*cloud*.0025+marine*.00091
       fog.color.set(0xb7cade).lerp(overcastTint.set(0xb38381),warmth).lerp(overcastTint.set(0x9caec0),cloud)
       sun.intensity=(4.65-2.2*warmth)*(1-cloud*.78)
+      const grazing=1-T.MathUtils.smoothstep(sunDir.y,.04,.32)
       sun.color.set(0xffe6c6).lerp(overcastTint.set(0xff9962),warmth)
+        .lerp(overcastTint.set(0xff743e),grazing)
+      sun.intensity*=1-.29*grazing
+      // Soften the elongated edges of shadows on the quay.
+      sun.shadow.radius*=1+.34*grazing
+      wide.shadow.radius=1.6+.48*grazing
+      fill.color.lerp(overcastTint.set(0x9dbfff),grazing*(1-cloud))
       fill.intensity=.84-.2*warmth+cloud*.31
       scene.environmentIntensity=(.5-.12*warmth)*(1-night*.62)
       if(night){
