@@ -2,7 +2,7 @@ import {landingCycle} from './landing'
 export {landingCycle} from './landing'
 import * as T from 'three'
 import {batch} from './bikes'
-import {lip,sortingBench,serviceTables,tableService} from './calata'
+import {sortingBench,serviceTables,tableService} from './calata'
 import type {loadPeople} from './models'
 import {reach} from './residents'
 
@@ -197,9 +197,9 @@ export function waiter(parent:T.Group,models:Pick<Awaited<ReturnType<typeof load
 
 // Fish in the open gaps between moored hulls. The rod turns about the
 // angler's grip and the line stretches between its tip and a floating cork.
-export function angler(parent:T.Group,models:Pick<Awaited<ReturnType<typeof loadPeople>>,'person'>,shade:T.Material,x:number){
+export function angler(parent:T.Group,models:Pick<Awaited<ReturnType<typeof loadPeople>>,'person'>,shade:T.Material,{x,z}:{x:number,z:number}){
   const stand=new T.Group(),actor=models.person('crew')
-  stand.position.set(x,1.224,lip(x)-1.04)
+  stand.position.set(x,1.224,z)
   stand.rotation.y=Math.PI
   actor.jacket(x>2600?'#ab6033':'#35594c')
   parent.add(stand)
@@ -217,14 +217,16 @@ export function angler(parent:T.Group,models:Pick<Awaited<ReturnType<typeof load
   stand.add(cork,line)
   const up=new T.Vector3(0,1,0),tip=new T.Vector3(),axis=new T.Vector3()
   const left=reach(actor.root,-1),right=reach(actor.root,1)
-  return (time:number,range:number,reduced:boolean)=>{
+  return (time:number,range:number,reduced:boolean,visitorX:number)=>{
     stand.visible=range<62
     if(!stand.visible)return
     const t=reduced?0:time+x
     actor.detail(range)
     actor.update(0,0)
-    actor.root.getObjectByName('Spine')!.rotation.x=-.19
-    actor.root.getObjectByName('Head')!.rotation.x=-.28+.06*Math.sin(t)
+    // A passing visitor catches the angler's eye, then attention returns to the float.
+    const glance=reduced?0:(1-ease(range,1.05,3.2))*Math.tanh(visitorX-x)*ease(Math.sin(t*1.65),-.6,.45)
+    actor.root.getObjectByName('Spine')!.rotation.set(-.19+.07*Math.abs(glance),.14*glance,0)
+    actor.root.getObjectByName('Head')!.rotation.set(-.28+.06*Math.sin(t)+.23*Math.abs(glance),.89*glance,0)
     tackle.rotation.x=.24+.055*Math.sin(t*1.1)
     right(.1,1.04,-.42)
     left(.033,.984+.018*Math.sin(t*3),-.425)

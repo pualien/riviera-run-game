@@ -1,3 +1,4 @@
+import {occupiedByLocal,passLocals} from './quayPeople'
 import {entrance,atCounter,venues} from './quayMenu'
 import {driveCar} from './carHandling'
 import {approachFixtures,gardenBoundary} from './streetApproaches'
@@ -518,6 +519,7 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
       for(let d=.4;d<=2.6;d+=.2){
         const x=p.x+Math.sin(p.heading)*d,z=p.z-Math.cos(p.heading)*d
         if(imperia.tiles.get(tileKey(x,z))?.buildings.some(b=>inside(b[2],x,z)))break
+        if(atPort&&occupiedByLocal(x,z))break
         if(imperia.blocked(x,z)||!inside(imperia.data.boundary,x,z))continue
         if(traffic(x,z)||truck(x,z)||distance({x,z},v.car)<1.17)break
         if(d>.5||v.swimming){
@@ -547,7 +549,7 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
     if(drive){
       for(const side of [-1.65,1.65]){
         const x=p.x+side*Math.cos(p.heading),z=p.z+side*Math.sin(p.heading)
-        if(truck(x,z)||traffic(x,z)||imperia.blocked(x,z)||!inside(imperia.data.boundary,x,z))continue
+        if(truck(x,z)||traffic(x,z)||imperia.blocked(x,z)||!inside(imperia.data.boundary,x,z)||atPort&&occupiedByLocal(x,z))continue
         v.foot={...p,x,z};v.driving=false;return ''
       }
       return 'Move to an open stretch of road'
@@ -582,7 +584,12 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
   }
   if(!p.speed)return ''
   const ds=p.speed/60,bearing=p.heading-(drive?v.slip??0:0),s=Math.sin(bearing),c=Math.cos(bearing)
-  const x=p.x+s*ds,z=p.z-c*ds
+  let x=p.x+s*ds,z=p.z-c*ds
+  if(atPort&&!drive&&!v.swimming){
+    const step=passLocals(p,x,z)
+    x=step.x;z=step.z
+    p.speed=Math.min(p.speed,60*Math.hypot(x-p.x,z-p.z))
+  }
   const front=drive?Math.sign(ds)*(f?.bike?.9:1.75):0
   const water=!drive&&!inside(imperia.data.boundary,x,z)&&inside(imperia.sea,x,z)&&Math.max(Math.abs(x),Math.abs(z))<5050
   const blocked=(xx:number,zz:number)=>truck(xx,zz)||traffic(xx,zz)||imperia.blocked(xx,zz)||!water&&!inside(imperia.data.boundary,xx,zz)

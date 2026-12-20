@@ -1,5 +1,7 @@
 import * as T from 'three'
-import {blocks,lip} from './calata'
+import {meetings} from './quayPeople'
+export {meetings} from './quayPeople'
+import {blocks} from './calata'
 import {reach} from './residents'
 import {umbrella} from './street-life'
 
@@ -17,10 +19,6 @@ export function quayLine(group:number,tick:number,last:number){
   if(speaker<3&&age>=0&&age<elapsed)
     return {speaker,text:exchanges[group][speaker],point:meetings[group][speaker]}
 }
-
-export const meetings=[2565,2637].map(x=>[
-  {x:x-.79,z:lip(x)-2.36},{x:x+.77,z:lip(x)-2.46},{x,z:lip(x)-3.64}
-])
 
 // The centre bays face slightly different directions. Walk normal to each
 // threshold, then turn on the clear strip behind the café chairs.

@@ -1,3 +1,4 @@
+import {acknowledge,anglers,passing,passingLanes} from './quayPeople'
 import {quaySurface} from './quaySurface'
 import type {Level} from './boatMotion'
 import {apronHeight} from './surfaceWeather'
@@ -387,7 +388,8 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
   driver.root.position.set(-.37,.29,0);driver.root.scale.setScalar(.85)
   pickup.root.add(driver.root)
   const crew=quayCrew(root,models,shade)
-  const fishers=[2531,2633,2681].map(x=>({x,update:angler(root,models,shade,x)}))
+  const steer=passing()
+  const fishers=anglers.map(q=>({...q,update:angler(root,models,shade,q)}))
   const servers=serviceTables.map((_,i)=>waiter(root,models,shade,i))
   const scooter=fleet.find(f=>f.id==='scooter')!
   const parked=parking.map(a=>{
@@ -501,7 +503,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
       const {x,z}=serviceTables[i]
       update(dt,v.tick/60,Math.hypot(p.x-x,p.z-z),reduced)
     })
-    for(const {x,update} of fishers)update(v.tick/60,Math.hypot(p.x-x,p.z-lip(x)),reduced)
+    for(const {x,z,update} of fishers)update(v.tick/60,Math.hypot(p.x-x,p.z-z),reduced,p.x)
     bob(v.tick/60)
     const time=v.tick/60,visit=shopVisit(time)
     details(p.x,low,visit)
@@ -562,15 +564,17 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
       m.root.rotation.y-=turn*.22
       if(!reduced)m.root.getObjectByName('Spine')!.rotation.z=-.09*weight*Math.sign(turn)
     }
+    const visitor=v.driving||v.swimming?undefined:p
     for(let i=0;i<terracePaths.length;i++){
       const b=customer(i,v.tick/60),range=Math.hypot(p.x-b.x,p.z-b.z)
       if(range>(low?24:46))continue
       const m=walker(14+shopRoutes.length+i,locals[i+5])
       m.root.visible=true
-      m.root.position.set(b.x,1.235,b.z)
-      m.root.rotation.y=-b.heading
+      const step=steer(20+i,b,time,visitor,b.z,true)
+      m.root.position.set(b.x,1.235,step.z)
+      m.root.rotation.y=-step.heading
       m.detail(range)
-      m.update(dt,b.speed,b.greeting&&!reduced?'signal':'idle')
+      m.update(dt,step.speed,b.greeting&&!reduced?'signal':'idle')
       react(m)
     }
     for(const [group,points] of meetings.entries()){
@@ -603,25 +607,35 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
       if(!inside||visit.depth>1.3)react(m)
     }
     const landing=reduced?0:landingCycle(time).interest
-    for(let i=0;i<14;i++){
-      const b=promenade(i,v.tick/60)
+    const walks=Array.from({length:14},(_,i)=>promenade(i,time))
+    const lanes=passingLanes(walks)
+    for(const [i,b] of walks.entries()){
       if(Math.hypot(p.x-b.x,p.z-b.z)>(low?48:78))continue
       const m=walker(i,promenadeStyle(i))
       const near=attention(v,b,b.heading)
       const avoid=Math.max(0,1-Math.hypot(b.x-v.car.x,b.z-v.car.z)/6)
       const clearance=Math.max(0,2.4-Math.max(0,Math.abs(b.x-sortingBench.x)-1.4))
       const crowd=Math.max(...meetings.map(group=>1-T.MathUtils.smoothstep(Math.abs(b.x-group[2].x),.75,2.4)))
-      const z=Math.min(lip(b.x)-1.4-clearance,b.z+Math.max(near.weight*.75,avoid*2.2)*(1-crowd)-.24*crowd)
+      const traffic=visitor&&near.sourceX===p.x&&near.sourceZ===p.z?0:near.weight
+      const lane=lanes[i]+Math.max(traffic*.75,avoid*2.2)*(1-crowd)-.24*crowd
+      const step=steer(i,b,time,visitor,lane)
+      const z=Math.min(lip(b.x)-1.4-clearance,step.z,lip(b.x)-4.45*crowd)
       m.root.visible=true;m.root.position.set(b.x,imperia.height(b.x,z)+.035,z)
-      m.root.rotation.y=-b.heading
+      m.root.rotation.y=-step.heading
       m.detail(Math.hypot(p.x-b.x,p.z-z))
-      m.update(dt,b.speed,'idle',0,(x,z)=>imperia.height(x,z)+.019)
+      m.update(dt,step.speed,'idle',0,(x,z)=>imperia.height(x,z)+.019)
       react(m)
       // Glance ahead at the working bench. Traffic and the player take priority.
       const ahead=(sortingBench.x-b.x)*b.dir
       const watching=landing*(1-near.weight)*T.MathUtils.smoothstep(ahead,-.45,1.4)*
         (1-T.MathUtils.smoothstep(ahead,3,6))
-      if(watching)m.root.getObjectByName('Head')!.rotation.y-=b.dir*.78*watching
+      if(!reduced){
+        const head=m.root.getObjectByName('Head')!
+        const glance=acknowledge(walks,lanes,i)
+        const free=(1-near.weight)*(1-watching)
+        head.rotation.y-=b.dir*.78*watching+glance.turn*free
+        head.rotation.x=-.04-glance.nod*free
+      }
       cover(m.root,i,time,rain,reduced)
     }
   }
