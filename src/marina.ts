@@ -1,3 +1,4 @@
+import {berthX,fishingYaw,stations} from './berths'
 import {hullPose,type Level} from './boatMotion'
 import * as T from 'three'
 import {roads,side} from './roads'
@@ -660,7 +661,7 @@ export function berthFleet(scene:T.Scene,berths:number[][],level:Level){
 
 // Broad-sterned working boats moored parallel to the Calata Cuneo quay.
 // Local bow points along -Z. The yard bakes this rotation into the vertices.
-const fishingYaw=-Math.PI/2+.069
+
 type Line={boat:T.LOD,post:T.Vector3,cleat:T.Vector3,length:number}
 function moorings(parent:T.Group,lines:Line[]){
   const steps=10
@@ -704,11 +705,10 @@ function moorings(parent:T.Group,lines:Line[]){
 
 export function fishingBerths(parent:T.Group,lip:(x:number)=>number,level:Level){
   const yard=new Yard(parent),lines:Line[]=[],boats:T.LOD[]=[]
-  for(const [i,x] of [2495,2513,2551,2571,2607,2623,2643,2663,2699,2718].entries()){
+  for(const [i,x] of berthX.entries()){
     const color=[0x287d86,0x944333,0x1d4b68,0x33765c][i%4]
     const z=lip(x)+3.6
     yard.pivot(x,z,fishingYaw,1,0)
-    const stations=[[-5.7,.04,1.51],[-4.7,1,1.38],[-3.4,1.55,1.21],[-1,1.76,1.05],[2.5,1.72,.97],[4.9,1.41,.94]]
     const edge=(i:number,side:number,k:number):Point=>{
       const [a,b,c]=stations[i]
       return [side*b*(k===0?.73:1),[-.52,.18,c-.3,c-.11,c][k],a]

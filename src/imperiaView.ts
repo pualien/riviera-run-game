@@ -108,7 +108,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   const closeUp=streetDetails(scene,small)
   const bob=waterfront(scene,level)
   colombo(scene)
-  hinterland(scene)
+  hinterland(scene,tex.stone)
   const fountain=landmarks(scene),wind=beach(scene,tex)
   const car=makeLampo(),walker=models.person('courier'),driver=models.person('courier')
   const motion=courierMotion(walker.root)

@@ -1,3 +1,4 @@
+import {quayEdge} from './berths'
 import type {Level} from './boatMotion'
 import {survey,cathedral} from './imperiaSurvey'
 import {roadLighting,type Lighting} from './rivieraLight'
@@ -370,7 +371,7 @@ export function surface(texture:T.Texture,pools:T.DataTexture,time:{value:number
 
 // A second, coarse mesh keeps the actual ridge lines beyond the street cells.
 // Drop it below the fine mesh so the two never fight on the quays.
-export function hinterland(scene:T.Scene){
+export function hinterland(scene:T.Scene,stoneMap:T.MeshStandardMaterial){
   const grid=new T.PlaneGeometry(10752,10752,224,224).rotateX(-Math.PI/2)
   const pos=grid.attributes.position,tints=[]
   for(let i=0;i<pos.count;i++){
@@ -396,6 +397,31 @@ export function hinterland(scene:T.Scene){
   for(let i=2;i<q.length-8;i+=2){
     const x=q[i],z=q[i+1],u=q[i+2],v=q[i+3]
     const y=imperia.height(x,z),w=imperia.height(u,v)
+    if(x===quayEdge.x&&u===quayEdge.u&&z===quayEdge.z&&v===quayEdge.v){
+      // Use the surveyed edge itself, so the waterline never floats off the quay.
+      const span=Math.hypot(u-x,v-z)
+      const face=new T.PlaneGeometry(span,2.2)
+      const uv=face.attributes.uv
+      for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*span/2.5,uv.getY(j)*2.2/2.5)
+      const masonry=new T.MeshStandardMaterial({map:stoneMap.map,normalMap:stoneMap.normalMap,roughness:.89})
+      masonry.onBeforeCompile=s=>{
+        s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
+          #include <map_fragment>
+          float salt=texture2D(map,vMapUv*vec2(.55,.28)).g;
+          float height=vMapUv.y*2.5-1.-.19*salt-.09*diffuseColor.g;
+          float damp=1.-smoothstep(.06,.53,height);
+          float algae=1.-smoothstep(.015,.22,height);
+          diffuseColor.rgb*=mix(vec3(.81,.8,.76),vec3(.31,.36,.33),damp);
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.52,.75,.49),algae);
+        `)
+      }
+      const wall=new T.Mesh(face,masonry)
+      wall.position.set((x+u)/2,.1,(z+v)/2)
+      wall.rotation.y=Math.atan2(z-v,u-x)
+      wall.receiveShadow=true
+      scene.add(wall)
+      continue
+    }
     vertices.push(x,-1,z,u,-1,v,u,w,v,x,-1,z,u,w,v,x,y,z)
   }
   const geo=new T.BufferGeometry()

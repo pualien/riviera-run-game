@@ -100,3 +100,17 @@ test('Fishing boats and bollards still cast shadows when switching detail levels
     }
   }
 })
+
+test('The quay waterline follows the district edge and the berths leave room for the rebound',async()=>{
+  const {quayEdge,berthX,stations}=await import('../src/berths')
+  const {gunzipSync}=await import('node:zlib')
+  const boundary:number[]=JSON.parse(gunzipSync(readFileSync('public/imperia.bin')).toString()).boundary
+  const {x,z,u,v}=quayEdge
+  assert.ok(boundary.some((a,i)=>i%2===0&&a===x&&boundary[i+1]===z&&boundary[i+2]===u&&boundary[i+3]===v))
+  const radius=Math.max(...stations.map(([a])=>Math.abs(a)))
+  for(const [i,centre] of berthX.entries()){
+    if(i>0)assert.ok(centre-berthX[i-1]>2*(radius+2))
+    const wall=z+(centre-x)*(v-z)/(u-x)
+    assert.ok(lip(centre)+3.6-wall>3.5)
+  }
+})

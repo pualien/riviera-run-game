@@ -1,3 +1,4 @@
+import {berthGLSL} from './berths'
 import {offshoreGLSL} from './seaState'
 import {temporal} from './temporal'
 import {lightMeter} from './meter'
@@ -83,6 +84,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,sea:{
     uniform float windForce;
     ${offshoreGLSL}
     ${wavesGLSL}
+    ${berthGLSL}
     float zAt(vec2 uv){
       return -proj[3][2]/(2.*texture2D(zTex,uv).r-1.+proj[2][2]);
     }
@@ -181,6 +183,8 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,sea:{
         vec2 slope=swellNormal(world.xz,time)+chop*(1.-basin*.51*(1.-windForce));
         vec2 coast=texture2D(shore,seaUV(world.xz)).rg;
         slope+=fetchGain(coast,windForce)*offshoreSlope(world.xz,time);
+        float localWave=basin*(1.-smoothstep(16.,38.,length(p)));
+        if(localWave>0.)slope+=localWave*rebound(world.xz,berthDistances(world.xz),time,windForce);
         n=normalize(mat3(worldView)*vec3(slope.x,1.,slope.y));
         vec3 reflectionColor=reflection(p,n,col);
         float glancing=pow(1.-clamp(dot(n,-ray),0.,1.),2.);

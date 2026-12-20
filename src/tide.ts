@@ -1,3 +1,4 @@
+import {berthGLSL} from './berths'
 import {offshoreGLSL} from './seaState'
 import * as T from 'three'
 
@@ -130,6 +131,9 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
         uniform float night,overcast,cloudTime;
       #endif
       ${wavesGLSL}
+      #ifdef LIGURIA
+        ${berthGLSL}
+      #endif
       void main(){
         vec3 ray=normalize(pt-cameraPosition);
         vec2 p=pt.xz;
@@ -155,6 +159,12 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
           slope+=seaState*offshoreSlope(p,t);
           float harbour=onegliaBasin(p);
           slope*=1.-harbour*.38*(1.-windForce);
+          float localWave=harbour*(1.-smoothstep(16.,38.,d));
+          vec4 edge=vec4(50.,50.,0.,0.);
+          if(localWave>0.){
+            edge=berthDistances(p);
+            slope+=localWave*rebound(p,edge,t,windForce);
+          }
           float steep=sand*exposed*exp(-.108*shoreDist);
           vec2 shoreGradient=vec2(dFdx(shoreDist),dFdy(shoreDist));
           vec2 dx=dFdx(p),dy=dFdy(p);
@@ -180,6 +190,19 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
           float caustic=pow(max(0.,1.-abs(a.r+b.g*.76+c.b*.38)*7.),3.);
           // The deep berths hide the bright sandy bottom seen at the beaches.
           blue=mix(blue,vec3(.006,.078,.099)+vec3(.001,.036,.022)*shallow,harbour);
+          if(localWave>0.){
+            // Refract into a submerged stone footing and the painted lower
+            // hull. Absorption hides the deeper basin at grazing angles.
+            vec3 through=refract(ray,normal,1./1.333);
+            vec2 shift=through.xz*(.52/max(.35,-through.y));
+            float stone=edge.x+dot(shift,wallNormal);
+            float keel=edge.y+dot(shift,edge.zw);
+            float light=localWave*smoothstep(.15,.83,-ray.y)*(1.-.75*dusk);
+            float ledge=1.-smoothstep(.15,.85,stone+.27*b.b+.14*c.b);
+            vec3 blocks=vec3(.093,.25,.185)*(.69+.58*b.b+.52*c.b+.64*caustic);
+            blue=mix(blue,blocks,light*ledge);
+            blue=mix(blue,vec3(.074,.05,.04),light*(1.-smoothstep(-.25,.18,keel)));
+          }
           blue+=vec3(.034,.12,.083)*caustic*(1.-.91*harbour)*shallow*max(0.,-ray.y)*(1.-dusk)
             *(1.-smoothstep(12.,45.,d));
         #endif
@@ -250,6 +273,21 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
           float rush=(1.-smoothstep(.26,2.35,run-.58*sin(t*1.42)))*(.22+.78*lace);
           float foam=(breakers+rush*mix(.09,.94,sand)*(.29+.71*exposed))*(1.-smoothstep(80.,225.,d));
           col=mix(col,mix(vec3(.68,.81,.8),vec3(.28,.155,.13),dusk),clamp(foam,0.,.93));
+          if(localWave>0.){
+            // Thin broken tongues at the wall and smaller patches along
+            // the hulls, strongest just after a crest reaches the masonry.
+            vec2 phase=phaseAt(p,t);
+            float pulse=.5+.36*sin(phase.x-.48)+.14*sin(phase.y);
+            float fleck=textureLod(waves,p*1.17+.12*b.rg+vec2(.041,-.084)*t,log2(max(1.,150.*max(length(dx),length(dy))))).b-.5;
+            float froth=.64*b.b+.71*c.b+.29*a.g+.61*fleck;
+            float band=.16+.39*pulse+.12*windForce;
+            float wall=1.-smoothstep(.025,band+.09,abs(edge.x)+froth*.41);
+            float hull=1.-smoothstep(.012,.06+band*.43,abs(edge.y)+froth*.23);
+            float bubbles=smoothstep(-.14,.11,froth+.14*pulse-.029);
+            float cover=localWave*max(wall,.56*hull)*bubbles*(.47+.46*pulse);
+            vec3 laceColor=mix(vec3(.48,.66,.64),vec3(.13,.095,.105),dusk);
+            col=mix(col,laceColor*(1.-.42*overcast),cover);
+          }
           col=mix(col,air,.88*smoothstep(90.,1380.,d));
           col=mix(col,col*vec3(.035,.07,.19)+vec3(.002,.005,.015),night);
         #else
