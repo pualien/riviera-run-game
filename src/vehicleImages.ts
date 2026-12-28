@@ -45,6 +45,7 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
     glass.material.envMapIntensity=1.28
     glass.material.roughness=.085
   }
+  const cabin=root.getObjectByName('Cockpit')?.parent?.userData.cabinDimensions
   const plate=registration(model?'IM'+String(100+model.charCodeAt(0)*3+model.length)+'RR':pickup?'IS482LF':'IS316LF')
   const badge=paint(512,80,g=>{
     g.font='bold italic 66px Arial';g.fillStyle='white'
@@ -54,15 +55,17 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
   const enamel=repeatScan('enamel'),rubber=repeatScan('rubber')
   function detail(name:string,declaration:string,chunk:string,code:string){
     const mesh=root.getObjectByName(name) as T.Mesh<T.BufferGeometry,T.Material>
-    const tread=name==='Road wheels'&&(blue||port)?sidewall(port):null
+    const tread=name==='Road wheels'?sidewall(port):null
     if(tread)mesh.material.addEventListener('dispose',()=>tread.dispose())
     if(name==='Coachwork')mesh.material.addEventListener('dispose',()=>{plate.dispose();badge.dispose()})
     mesh.material.customProgramCacheKey=()=>name+(port?'-porto':blue?'-marina':'-imperia')
-    mesh.material.onBeforeCompile=s=>{
-      if(name==='Coachwork'&&(port||blue)){
+    const finish=mesh.material.onBeforeCompile.bind(mesh.material)
+    mesh.material.onBeforeCompile=(s,renderer)=>{
+      if(name==='Coachwork'){
         s.uniforms.streetLightField={value:survey.light.texture}
         s.fragmentShader=streetReflection+s.fragmentShader.replace('#include <lights_physical_fragment>',`
           #include <lights_physical_fragment>
+          ${port||blue?'':'float paintMask=vSurface.z*(1.-dust*.7)*(1.-wear);'}
           // Keep the lacquer off rubber trim, handles, lamps and cargo.
           material.clearcoat*=paintMask;
           material.clearcoatRoughness=mix(material.clearcoatRoughness,.063,rain*paintMask);
@@ -80,21 +83,25 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
         s.fragmentShader=eye+s.fragmentShader
       }
       if(tread){
-        Object.assign(s.uniforms,{letters:{value:tread},bead:{value:port?.194:.215},sideRadius:{value:port?.254:.25}})
+        Object.assign(s.uniforms,{letters:{value:tread},bead:{value:pickup?.194:cabin?.waist===.913?.18:.215},sideRadius:{value:pickup?.275:.25}})
         s.fragmentShader='uniform sampler2D letters; uniform float bead,sideRadius;\n'+s.fragmentShader.replace('#include <metalnessmap_fragment>',`
           #include <metalnessmap_fragment>
           metalnessFactor=radius>bead?.015:(diffuseColor.r>.035?.69:.1);`)
       }
       if(name==='Glazing'){
         s.uniforms.streetLightField={value:survey.light.texture}
+        const rise=cabin?cabin.height-cabin.waist-.074:1
+        const run=cabin?cabin.wind-cabin.nose:0
+        s.uniforms.wiperPlane={value:new T.Vector3(cabin?cabin.waist+.05:0,Math.hypot(run,rise)/rise,cabin?.wind??0)}
         s.uniforms.wiped={value:root.getObjectByName('Windshield wipers')?1:0}
       }
       Object.assign(s.uniforms,{badge:{value:badge},skyPhoto:{value:clouds},evening:lights.late,enamel:{value:enamel},rubber:{value:rubber},registration:{value:plate},
-        plateY:{value:new T.Vector2(pickup?.421:.351,pickup?.824:.662)},rain:lights.wet})
+        plateY:{value:new T.Vector2(pickup?.421:.351,cabin?cabin.waist-.192:pickup?.824:.662)},rain:lights.wet})
       s.vertexShader='varying vec3 part;\n'+s.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         part=position;`)
       s.fragmentShader='varying vec3 part;\n'+declaration+'\n'+s.fragmentShader.replace(chunk,chunk+'\n'+code)
+      finish(s,renderer)
     }
   }
   detail('Coachwork','uniform sampler2D enamel, registration, badge; uniform vec2 plateY; uniform float rain, evening;',
@@ -146,17 +153,8 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
       diffuseColor.rgb=ink;
       roughnessFactor=.48;
     }`)
-  detail('Road wheels','uniform sampler2D rubber; uniform float rain;','#include <roughnessmap_fragment>',blue||port?tyreFinish:`
-    if(length(part.yz)>.218 && diffuseColor.r<.05){
-      float grain=texture2D(rubber,part.yz*.31+vec2(.127,.371)).r;
-      float ring=abs(part.x);
-      float groove=abs(fract(ring*23.)-.5);
-      float cut=abs(fract(atan(part.z,part.y)*9.5493-ring*9.)-.5);
-      float tread=(1.-smoothstep(.06,.14,min(groove,cut)))*(1.-smoothstep(.08,.1,ring));
-      diffuseColor.rgb*=max(.15,grain*1.72-.65*tread);
-      roughnessFactor=mix(grain,.39,rain);
-    }`)
-  detail('Glazing',streetReflection+'uniform sampler2D enamel,skyPhoto; uniform float rain,evening,wiped;','#include <lights_physical_fragment>',`
+  detail('Road wheels','uniform sampler2D rubber; uniform float rain;','#include <roughnessmap_fragment>',tyreFinish)
+  detail('Glazing',streetReflection+'uniform sampler2D enamel,skyPhoto; uniform float rain,evening,wiped; uniform vec3 wiperPlane;','#include <lights_physical_fragment>',`
     float film=texture2D(enamel,part.xy*.32+part.z*.16).r;
     material.roughness+=.14*film*(1.-rain);
     vec3 eye=normalize(vViewPosition);
@@ -174,8 +172,8 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
     float pixels=length(fwidth(pane));
     if(rain>.0&&pixels<.032){
       float wetGlass=rain;
-      if(wiped>.5&&part.z<-.39&&abs(part.x)<.85-(part.y-.89)*.43){
-        vec2 q=vec2(part.x+.704,(part.y-.904)*1.99);
+      if(wiped>.5&&part.z<wiperPlane.z&&abs(part.x)<.85-(part.y-.89)*.43){
+        vec2 q=vec2(part.x+.704,(part.y-wiperPlane.x)*wiperPlane.y);
         if(q.x>.68)q.x-=.68;
         float cleared=smoothstep(.115,.16,length(q))*(1.-smoothstep(.555,.58,length(q)))*step(.046,q.y)*step(.01,q.x);
         wetGlass*=1.-cleared*.96;

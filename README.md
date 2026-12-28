@@ -28,6 +28,10 @@ Open **Pause → Story & city** or choose **Story & city** from Jobs. Lina’s f
 
 Open **Pause → Vehicles** to choose from 24 vehicles or return to the original Lampo. Switching clears free-roam routes. Finish or cancel a loaded job before switching. Use **W/S** to accelerate and brake, **A/D** to steer, or the on-screen controls. Stop and press **E** to leave a car, motorbike or bicycle.
 
+Press **V** in any vehicle to switch between the chase camera and first-person view. On touch screens use **Settings → Camera → First-person vehicle view**. Drag to look around and use **C** or the crosshair to face forward. The camera preference persists between sessions.
+
+A hard front impact can crack the windshield, disable a headlight and pull the steering off center. Each vehicle keeps its own damage when you switch. Visit **Service** at either garage to repair your current vehicle or another damaged vehicle in storage.
+
 Boats launch off Borgo Marina. Planes start in flight and keep moving, while helicopters can hover. Use **Q / Z** or **Climb / Descend** to change height above terrain. Land on clear ground. Stop a boat near a turquoise buoy to dock. Press **E** or tap **Back to road** to return to the Lampo on a nearby road. Map travel also returns boats and aircraft to the road.
 
 With the production preview running, use `node tests/fleet.mjs` to check vehicle selection, movement, steering, save restoration and the touch menu in Chrome.

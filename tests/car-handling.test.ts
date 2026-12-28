@@ -70,3 +70,16 @@ test('On a wet bend the Lampo loses steering response before the dry car',()=>{
   }
   assert.ok(turn(true)>0&&turn(true)<turn(false))
 })
+
+test('A damaged front corner pulls the car sideways until the alignment is repaired',()=>{
+  const v=visit()
+  v.car.speed=12
+  v.career={cash:0,done:0,owned:[],damage:{lampo:44},speeding:0,crush:{lampo:[1,0,0,0]}}
+  const original=v.car.heading
+  driveCar(v,idle,undefined,0,false,flat)
+  assert.ok(v.car.heading>original)
+  delete v.career.crush
+  const repaired=v.car.heading
+  driveCar(v,idle,undefined,0,false,flat)
+  assert.equal(v.car.heading,repaired)
+})

@@ -5,7 +5,7 @@ import {approachFixtures,gardenBoundary} from './streetApproaches'
 import {pavementHeight} from './streetPaving'
 import {pierAt} from './dante'
 import {advanceTrial,nearbyFrame,collect,trackedTin} from './sunday'
-import {career,damage,depot,handoff,impact,jobPrompt,pursuit,type Career} from './imperiaCareer'
+import {career,damage,depot,handoff,impact,jobPrompt,pursuit,type Career,type Crush} from './imperiaCareer'
 import {cityTraffic,type Driver} from './cityTraffic'
 import {advanceTraffic,nearDante,trafficPose,carGap,type Motorist} from './piazzaTraffic'
 import {selected,type Vehicle} from './fleet'
@@ -23,7 +23,7 @@ export type XY={x:number,z:number}
 export type Stop=XY&{name:string}
 type Body=XY&{speed:number,heading:number}
 export type Visit={
-  career?:Career,braking?:boolean,brakeLock?:boolean,driveLock?:boolean,slip?:number,impact?:number,altitude?:number,vertical?:number,
+  career?:Career,braking?:boolean,brakeLock?:boolean,driveLock?:boolean,slip?:number,impact?:number,hit?:{before?:Crush,side:number,force:number,direction:number,x:number,z:number,heading:number},altitude?:number,vertical?:number,
   swimming?:boolean,jump?:number,heldJump?:boolean,climb?:{start:XY,end:XY,tick:number},
   horn?:XY&{tick:number},quayWalk?:number,quayTraffic?:QuayDriver[],motorists?:Driver[],traffic?:Motorist[],vehicle?:string,delivery?:number,deliverySpeed?:number,active:boolean,tick:number,car:Body,foot:Body,driving:boolean,travel:number,steer:number,goal?:Stop}
 type Street=[number,number,string,number,number[]]
@@ -350,7 +350,7 @@ export function loadImperia(){
 }
 function resetMotion(v:Visit){
   v.slip=0;v.altitude=v.vertical=v.jump=0;v.swimming=v.heldJump=v.brakeLock=v.driveLock=false
-  delete v.climb
+  delete v.climb;delete v.impact;delete v.hit
   if(v.career){delete v.career.room;v.career.speeding=0}
 }
 export function travel(v:Visit,stop:XY & {name?:string}){
@@ -432,15 +432,21 @@ function cruise(v:Visit,f:Vehicle,i:Input){
     }
     if(!next||next===240)v.vertical=0
   }
-  const target=plane&&(v.altitude??0)>0?(gas>0?f.speed:gas<0||i.hard?15:28):i.hard?0:gas<0?-5:gas*f.speed
+  const top=f.speed*(1-damage(v)*.003)
+  const target=plane&&(v.altitude??0)>0?(gas>0?top:gas<0||i.hard?15:28):i.hard?0:gas<0?-5:gas*top
   p.speed=approach(p.speed,target,(i.hard?16:gas>0?f.accel:f.boat?5:12)/60)
   v.steer=approach(v.steer,i.steer,.035*f.turn)
   p.heading+=v.steer*(f.boat?clamp(p.speed/5,-1,1):plane?.65:1.25)*f.turn/60
   const x=p.x+Math.sin(p.heading)*p.speed/60,z=p.z-Math.cos(p.heading)*p.speed/60
   const edge=Math.max(Math.abs(x),Math.abs(z))>5050
   if(edge||f.air&&(v.altitude??0)<2&&(!inside(imperia.data.boundary,x,z)||imperia.blocked(x,z))||f.boat&&(!inside(imperia.sea,x,z)||inside(imperia.data.boundary,x,z))){
-    if(plane)p.heading+=Math.PI
-    else p.speed=0
+    // Boundaries are navigation limits. Only physical obstacles cause damage.
+    const collision=!edge&&moving&&Math.abs(p.speed)>=4?impact(v):''
+    if(plane){
+      p.heading+=Math.PI
+      if(collision)p.speed=Math.abs(p.speed)
+    }else if(!collision)p.speed=0
+    if(collision)return collision
     if(!moving)return ''
     return edge?'Map edge · Turn back':f.air?'Obstruction · Climb or turn':'Shore · Reverse to turn'
   }
@@ -593,8 +599,12 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
   const front=drive?Math.sign(ds)*(f?.bike?.9:1.75):0
   const water=!drive&&!inside(imperia.data.boundary,x,z)&&inside(imperia.sea,x,z)&&Math.max(Math.abs(x),Math.abs(z))<5050
   const blocked=(xx:number,zz:number)=>truck(xx,zz)||traffic(xx,zz)||imperia.blocked(xx,zz)||!water&&!inside(imperia.data.boundary,xx,zz)
+  const cornerBlocked=(cx:number,cz:number,side:number)=>{
+    const k=side*(f?.bike?.32:.78)
+    return blocked(cx+s*front+c*k,cz-c*front+s*k)
+  }
   const carClear=(cx:number,cz:number)=>!blocked(cx,cz)&&(!atPort||serviceDistance({x:cx,z:cz},v.delivery!)>=1.08&&!v.quayTraffic!.some(a=>quayGap({x:cx,z:cz},a)<1.08))&&
-    !(f?.bike?[-.32,.32]:[-.78,.78]).some(k=>blocked(cx+s*front+c*k,cz-c*front+s*k))
+    !cornerBlocked(cx,cz,-1)&&!cornerBlocked(cx,cz,1)
   if(drive&&atPort&&v.quayWalk!==undefined){
     const pedestrian=quayCrossing(v.quayWalk)
     const dx=pedestrian.x-x,dz=pedestrian.z-z
@@ -605,8 +615,9 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
     }
   }
   if(drive&&!carClear(x,z)){
-    const slideX=carClear(x,p.z)&&Math.abs(c)*Math.abs(p.speed)<7
-    const slideZ=carClear(p.x,z)&&Math.abs(s)*Math.abs(p.speed)<7
+    const clearX=carClear(x,p.z),clearZ=carClear(p.x,z)
+    const slideX=clearX&&Math.abs(c)*Math.abs(p.speed)<7
+    const slideZ=clearZ&&Math.abs(s)*Math.abs(p.speed)<7
     if(slideX||slideZ){
       if(slideX){p.x=x;p.heading+=clamp(angle((p.speed*s>=0?Math.PI/2:-Math.PI/2)-p.heading),-.06,.06)}
       else{p.z=z;p.heading+=clamp(angle((p.speed*c>=0?0:Math.PI)-p.heading),-.06,.06)}
@@ -614,7 +625,10 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
       v.travel+=Math.abs(ds)*.5
       return ''
     }
-    return impact(v)
+    // A glancing impact loses the normal component of velocity. When
+    // both projections fail the obstacle blocks the whole path.
+    const normal=clearX===clearZ?1:Math.abs(clearX?c:s)
+    return impact(v,Number(cornerBlocked(x,z,1))-Number(cornerBlocked(x,z,-1)),normal)
   }
   if(!drive&&(blocked(x,z)||distance({x,z},v.car)<1.17)){
     p.speed=0;return ''

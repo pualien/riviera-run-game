@@ -28,10 +28,16 @@ export function driveCar(v:Visit,i:Input,f:Vehicle|undefined,target:number,wet:b
     }
     grip*=1-.09*iron*film
   }
+  // Bent tie rods introduce toe at the struck wheel. The effective
+  // steering bias is smaller than the visible toe because the other tire
+  // resists it. Equal damage on both sides cancels the pull.
+  const crush=v.career?.crush?.[v.vehicle??'lampo']
+  const left=Math.max(0,(crush?.[0]??0)-.63),right=Math.max(0,(crush?.[1]??0)-.63)
+  grip*=1-.19*(left+right)
   const braking=!!v.braking
   const steerLimit=Math.min(.55,Math.atan(25/Math.max(1,speed*speed)))
   v.steer=approach(v.steer,i.steer*steerLimit*turn,.044*turn)
-  const curvature=Math.tan(v.steer)/wheelbase
+  const curvature=Math.tan(v.steer+(left-right)*.026)/wheelbase
   const lateral=speed*speed*Math.abs(curvature)
   // Share the contact patch between lateral force and acceleration/braking.
   // Reserve some steering authority under braking for keyboard control.

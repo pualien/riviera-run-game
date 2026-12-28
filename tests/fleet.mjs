@@ -22,7 +22,25 @@ try{
     await ready()
     await click('start')
     await step(2)
+    if(touch){
+      await click('pause')
+      await click('settings')
+      await page.locator('[data-setting="cockpit"]').tap()
+      await click('close')
+      await click('resume')
+      await step(1)
+      assert.ok(await page.locator('#app.first-person').count())
+      await shot('mobile-driver')
+    }else{
+      await page.keyboard.press('v')
+      await step(1)
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('last-ferry/preferences')).cockpit),true)
+      await shot('driver')
+      await page.keyboard.press('v')
+      await step(1)
+    }
     const menu=async()=>{await click('pause');await click('im-fleet')}
+    const start=await page.evaluate(()=>({...lf.state.imperia.car}))
     await menu()
     const ids=await page.locator('.fleet button').evaluateAll(bs=>bs.map(b=>b.dataset.action.slice(8)))
     assert.equal(new Set(ids).size,24)
@@ -30,6 +48,10 @@ try{
     await shot(touch?'mobile':'vehicles')
     for(const id of touch?['utility']:ids){
       await click('im-ride-'+id)
+      // Each land vehicle needs the same clear approach. Chaining right
+      // turns across selections drives the third car into the beachfront.
+      if(ids.indexOf(id)<8||['road','mtb','town','cargo'].includes(id))
+        await page.evaluate(start=>Object.assign(lf.state.imperia.car,start),start)
       await step(1)
       assert.equal(await page.evaluate(()=>lf.state.imperia.vehicle),id)
       await page.keyboard.down('d')
@@ -42,6 +64,15 @@ try{
       console.log(id,speed)
       assert.ok(speed>0)
       await shot(touch?'mobile-flight':id)
+      if(!touch){
+        await page.keyboard.press('v')
+        await step(1)
+        assert.ok(await page.locator('#app.first-person').count())
+        await shot('seat-'+id)
+        await page.keyboard.press('v')
+        await step(1)
+        assert.equal(await page.locator('#app.first-person').count(),0)
+      }
       await menu()
     }
     await page.reload()

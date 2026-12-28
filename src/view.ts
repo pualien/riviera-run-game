@@ -66,7 +66,7 @@ export async function makeView(canvas:HTMLCanvasElement){
       resize(1)
     },
     get yaw(){return yaw},get scale(){return scale},
-    render(s:State,dt:number,look:{x:number,y:number,center:boolean},weather:CoastalWeather,reduced=false,night=0,cycle=false){
+    render(s:State,dt:number,look:{x:number,y:number,center:boolean,cockpit?:boolean},weather:CoastalWeather,reduced=false,night=0,cycle=false){
       const shop=s.imperia?.career?.room?.shop
       if(shop){
         if(!dining.has(shop))dining.set(shop,diningRoom(shop,m,map,contactMat))

@@ -13,11 +13,12 @@ type Host = {
   recover():void
   radio():void
   horn():void
+  toggleCockpit():void
 }
 
 const codes = new Set([
   'KeyQ','KeyZ','KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
-  'ShiftLeft','ShiftRight','Space','KeyE','KeyI','KeyJ','KeyK','KeyL','KeyC','KeyR','KeyH','KeyM','KeyB','KeyG',
+  'ShiftLeft','ShiftRight','Space','KeyE','KeyI','KeyJ','KeyK','KeyL','KeyC','KeyV','KeyR','KeyH','KeyM','KeyB','KeyG',
 ])
 const clamp = (v:number) => Math.min(1, Math.max(-1, v))
 
@@ -57,6 +58,7 @@ export class Controls {
       if (event.code === 'KeyM') this.ui.map()
       if (event.code === 'KeyB') this.ui.radio()
       if (event.code === 'KeyG') this.ui.horn()
+      if (event.code === 'KeyV') this.ui.toggleCockpit()
       if (event.code === 'KeyC') this.center = true
       if (event.code === 'KeyR') this.heldSince = performance.now()
     })
@@ -159,7 +161,7 @@ export class Controls {
     const result = {
       x:(this.dx * .005 + keysX * 2.4 * dt) * sensitivity,
       y:(this.dy * .004 + keysY * 1.4 * dt) * sensitivity * (invert ? -1 : 1),
-      center:this.center,
+      center:this.center,cockpit:this.ui.settings.cockpit,
     }
     this.center = false
     this.dx = this.dy = 0

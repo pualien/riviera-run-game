@@ -1,3 +1,4 @@
+import {crush,damage} from './imperiaCareer'
 import {pavingGLSL} from './streetPaving'
 import {sandRelief} from './surfaceWeather'
 import {selected} from './fleet'
@@ -154,9 +155,8 @@ export function coachwork(scene:T.Scene,root:T.Group,walker:T.Object3D,marker:T.
   function finishCar(root:T.Group){
     const shell=root.getObjectByName('Coachwork') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
     const glass=root.getObjectByName('Glazing') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
-    const coat=new T.MeshPhysicalMaterial({vertexColors:true,side:T.DoubleSide,roughness:.27,metalness:.31,
-      clearcoat:.88,clearcoatRoughness:.137,envMapIntensity:1.04})
-    shell.material.dispose();shell.material=coat
+    const coat=shell.material
+    coat.envMapIntensity=1.04
     glass.material.roughness=.064;glass.material.envMapIntensity=1.48
     glass.material.opacity=.44
     return {coat,glass}
@@ -175,7 +175,10 @@ export function coachwork(scene:T.Scene,root:T.Group,walker:T.Object3D,marker:T.
     },
     update(v:Visit,dusk:boolean,rain:boolean,ultra:boolean,level:number){
       const f=selected(v)
-      lamps.update(root,!!f?.bike,v.driving&&dusk&&!f?.air&&!f?.boat&&!f?.pedal)
+      const zones=crush(v)
+      const beam=zones?Number(zones[1]<=.58)-Number(zones[0]<=.58):0
+      const failed=zones&&zones[0]>.58&&zones[1]>.58
+      lamps.update(root,!!f?.bike,v.driving&&dusk&&!f?.air&&!f?.boat&&!f?.pedal&&!failed&&damage(v)<100,beam)
       if(f&&f.category!=='Cars')return
       if(!camera||!probe||!v.driving)return
       const moving=Math.abs(v.car.speed)>.15

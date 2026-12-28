@@ -18,7 +18,7 @@ import './style.css'
 const defaults = {
   muted:false, station:0, music:.5, volume:.65, voices:true, captions:true, opaque:true, large:false,
   reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
-  sensitivity:1, invert:false, guide:false, left:false, wet:false, showers:false, dusk:false, cycle:false, weather:true, ultra:false, diagnostics:false,
+  sensitivity:1, cockpit:false, invert:false, guide:false, left:false, wet:false, showers:false, dusk:false, cycle:false, weather:true, ultra:false, diagnostics:false,
 }
 export type Settings = typeof defaults
 type Actions = Record<'start'|'pause'|'resume'|'save'|'retry'|'discard'|'recover'|'horn', () => void>
@@ -142,6 +142,11 @@ export class UI {
       }
     })
   }
+  toggleCockpit(){
+    this.settings.cockpit=!this.settings.cockpit
+    this.apply()
+    this.input.recenter()
+  }
   private appearance() {
     for (const key of ['large','left','reduced','opaque'] as const) this.root.classList.toggle(key,this.settings[key])
   }
@@ -253,7 +258,7 @@ export class UI {
           <dl>${[
             ['Move · steer','WASD / arrows or pad'],['Run','Shift or pad edge'],
             ['Accelerate','W / ↑ or Drive'],['Brake','S / ↓ or Brake'],['Firm brake','Space'],['Jump · climb','Space or Jump'],['Jobs & garage','F or Jobs'],['Altitude','Q / Z or Climb / Descend'],
-            ['Interact','E or action button'],['Look','Drag or I / J / K / L'],['Recenter','C or crosshair'],
+            ['Interact','E or action button'],['Look','Drag or I / J / K / L'],['Recenter','C or crosshair'],['First-person view','V in any vehicle'],
             ['Radio','B or Pause → Radio'],['Horn','G'],['Recover','Hold R for 1 s or Pause'],['Local map','M'],['Guidance','H'],['Pause · back','Escape'],
           ].map(([label,key])=>`<dt>${label}</dt><dd>${key}</dd>`).join('')}</dl>
           `
@@ -273,7 +278,7 @@ export class UI {
     const groups:Record<string,[keyof Settings,string][]> = {
       'Sound & captions':[['muted','Mute sound'],['volume','Sound volume'],['music','Radio volume'],['voices','Local synthetic voices'],['captions','Captions'],['opaque','Opaque captions']],
       'Accessibility':[['large','Larger text'],['reduced','Reduced motion'],['guide','Route guidance'],['left','Left-handed controls']],
-      'Camera':[['sensitivity','Look sensitivity'],['invert','Invert vertical look']],
+      'Camera':[['cockpit','First-person vehicle view (V)'],['sensitivity','Look sensitivity'],['invert','Invert vertical look']],
       Imperia:[['cycle','Automatic time and weather (overrides manual settings)'],['wet','Wet streets'],['showers','Rain showers'],['dusk','Dusk']],
       'Performance':[['diagnostics','Show performance']],
     }
@@ -375,20 +380,28 @@ export class UI {
       c.room={x:0,z:2};v.foot.speed=0;v.foot.heading=0
       return notice('Walk up to the desk · Open Service')
     }
-    if(key.startsWith('buy-')||key==='repair'){
+    if(key.startsWith('buy-')||key==='repair'||key.startsWith('repair-')){
       const model=fleet.find(item=>item.id===key.slice(4))
       if(key==='repair'||model)service(v,model)
+      else {
+        const other=fleet.find(item=>item.id===key.slice(7))
+        if(other)service(v,undefined,other.id)
+      }
       this.actions.save()
       key='counter'
     }
     if(key==='counter'&&c.room){
       const cost=repairCost(v)
+      const otherRepairs=fleet.filter(item=>item.id!==f?.id&&damage(v,item.id)).map(item=>{
+        const fee=repairCost(v,item.id)
+        return '<button data-action="im-repair-'+item.id+'" '+(fee>c.cash?'disabled':'')+'>Repair '+item.name+' · €'+fee+'</button>'
+      }).join('')
       const list=fleet.filter(item=>item.category==='Cars').map(item=>{
         const owned=c.owned.includes(item.id)
         return '<button data-action="im-buy-'+item.id+'" '+(owned||c.cash<price(item)?'disabled':'')+'>'+item.name+' · '+(owned?'Owned':'€'+price(item))+'</button>'
       }).join('')
       this.activity({title:'Officina · €'+c.cash,body:'<p>Emi · “I can fix your ride or get you your own car. Pick it up under Vehicles.”</p>'+
-        '<button data-action="im-repair" '+(!damage(v)||cost>c.cash?'disabled':'')+'>Repair '+(f?.name??'Lampo')+' · €'+cost+'</button><h3>Cars · €45 bonus per job</h3>'+list+button('im-leave','Leave garage')})
+        '<button data-action="im-repair" '+(!damage(v)||cost>c.cash?'disabled':'')+'>Repair '+(f?.name??'Lampo')+' · €'+cost+'</button>'+otherRepairs+'<h3>Cars · €45 bonus per job</h3>'+list+button('im-leave','Leave garage')})
       return
     }
     if(key==='leave'){delete c.room;v.foot.speed=0;return play()}
@@ -586,6 +599,7 @@ export class UI {
       this.input.clear()
       this.root.classList.toggle('driving',v.driving)
     }
+    this.root.classList.toggle('first-person',v.driving&&this.settings.cockpit)
     renderMap(get('im-map').querySelector('canvas')!,v)
     const f=selected(v)
     const c=career(v),j=c.job,room=c.room,weather=conditions(t)

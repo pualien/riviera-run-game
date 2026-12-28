@@ -5,7 +5,11 @@ import {imperia,person,sights,trafficLights,type Stop,type Visit,type XY} from '
 import {distance} from './motion'
 
 export type Job={chapter?:Chapter,kind:'delivery'|'taxi',client:string,pickup:Stop,end:Stop,loaded:boolean,fee:number}
+// Front left, front right, rear left, rear right in chassis space.
+export type Crush=[number,number,number,number]
+export const crush=(v:Visit)=>v.career?.crush?.[v.vehicle??'lampo']
 export type Career={
+  crush?:Record<string,Crush>,
   cash:number,done:number,owned:string[],damage:Record<string,number>,job?:Job,
   speeding:number,patrol?:{trail:XY[],car:XY & {heading:number},close:number,away:number},
   room?:Room,album?:Album
@@ -16,14 +20,18 @@ export function career(v:Visit):Career{
 export const depots=[{name:'Borgo Marina',x:809,z:2594},{name:'Calata Cuneo',x:2644,z:1375}]
 export const depot=(v:Visit)=>depots.find(d=>distance(d,person(v))<11)
 export const price=(f:Vehicle)=>f.air?900:f.boat?450:f.pedal?60:f.bike?150:200+f.slot*50
-export const damage=(v:Visit)=>career(v).damage[v.vehicle??'lampo']??0
-export const repairCost=(v:Visit)=>album(v).properties.includes(0)?0:Math.ceil(damage(v)*.65)
-export function service(v:Visit,f?:Vehicle){
-  const c=career(v),cost=f?price(f):repairCost(v)
+export const damage=(v:Visit,id=v.vehicle??'lampo')=>career(v).damage[id]??0
+export const repairCost=(v:Visit,id?:string)=>album(v).properties.includes(0)?0:Math.ceil(damage(v,id)*.65)
+export function service(v:Visit,f?:Vehicle,id=v.vehicle??'lampo'){
+  const c=career(v),cost=f?price(f):repairCost(v,id)
   if(!c.room||c.room.shop||c.cash<cost||f&&c.owned.includes(f.id))return false
   c.cash-=cost
   if(f)c.owned.push(f.id)
-  else c.damage[v.vehicle??'lampo']=0
+  else {
+    c.damage[id]=0
+    if(c.crush)delete c.crush[id]
+    if(id===(v.vehicle??'lampo')){delete v.impact;delete v.hit}
+  }
   return true
 }
 function stop(index:number){
@@ -69,13 +77,33 @@ export function handoff(v:Visit){
   return 'Job complete · +€'+pay+(c.done===1?' · Story unlocked':' · Balance €'+c.cash)
 }
 
-export function impact(v:Visit){
-  const speed=Math.abs(v.car.speed)
-  v.car.speed=speed>4?-v.car.speed*.16:0
+// Render compression over the first 100 ms. The career always stores the
+// final deformation so pausing or saving on the impact tick loses no damage.
+export function visibleCrush(v:Visit){
+  const final=crush(v),before=v.hit?.before,age=v.tick-(v.impact??-90)
+  if(!final||!before||age>=6||age<0)return final
+  const rest=(1-(age+1)/7)**2
+  return final.map((value,i)=>value-(value-before[i])*rest) as Crush
+}
+
+export function impact(v:Visit,side=0,normal=1){
+  const axle=v.car.speed<0?2:0
+  const speed=Math.abs(v.car.speed)*normal
+  v.car.speed=speed>4?-Math.sign(v.car.speed)*speed*.16:0
   v.slip=0
   if(speed<4)return ''
   const id=v.vehicle??'lampo'
-  career(v).damage[id]=Math.min(100,damage(v)+Math.round(speed*1.45))
+  const c=career(v),prior=damage(v)/100
+  const zones=c.crush??={}
+  const before:Crush=zones[id]??[prior,prior,prior,prior]
+  const next:Crush=[...before]
+  const force=Math.min(1,(speed-2)/28)
+  next[axle]=Math.min(1,next[axle]+force*(1-Math.max(0,side)*.9))
+  next[axle+1]=Math.min(1,next[axle+1]+force*(1+Math.min(0,side)*.9))
+  zones[id]=next
+  c.damage[id]=Math.min(100,damage(v)+Math.round(speed*1.45))
+  const {x,z,heading}=v.car
+  v.hit={before,side,force,direction:axle?-1:1,x,z,heading}
   v.impact=v.tick
   return 'Impact · '+damage(v)+'% damage'
 }

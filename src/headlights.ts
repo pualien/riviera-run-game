@@ -25,7 +25,7 @@ export function headlights(scene:T.Scene,small:boolean,height=ground){
   lamp.shadow.bias=-.0002
   lamp.shadow.radius=1.6
   scene.add(lamp,lamp.target)
-  function update(car:T.Object3D,trike:boolean,active:boolean){
+  function update(car:T.Object3D,trike:boolean,active:boolean,beam=0){
     lamp.visible=active
     if(!active)return
     const {x,y,z}=car.position
@@ -33,8 +33,8 @@ export function headlights(scene:T.Scene,small:boolean,height=ground){
     const nose=trike?1.64:2.33
     const grade=(height(x+dx,z+dz)-height(x-dx,z-dz))*.5
     lamp.position.set(x+dx*nose,y+(trike?.79:.86)+nose*grade,z+dz*nose)
-    lamp.target.position.set(x+dx*13,y+13*grade+.31,z+dz*13)
-    lamp.intensity=trike?119:190
+    lamp.target.position.set(x+dx*13-dz*beam*1.35,y+13*grade+.31,z+dz*13+dx*beam*1.35)
+    lamp.intensity=trike?119:beam?95:190
   }
   return {update,dispose(){cookie.dispose();lamp.dispose()}}
 }

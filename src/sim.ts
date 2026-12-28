@@ -349,7 +349,9 @@ export class Simulation {
     this.look = i.yaw
     if(s.imperia?.active){
       const v=s.imperia,driving=v.driving
+      const previousTick=v.tick
       const msg=move(v,i,press)
+      if(v.tick!==previousTick&&v.impact===v.tick)events.push('impact')
       if(msg||this.recoverHeld){this.notice=msg||'Back on the road';this.recoverHeld=false;events.push('shore','save')}
       if(v.driving!==driving)events.push(v.driving?'entered':'exited','save')
       if(v.tick%900===0)events.push('save')

@@ -1,6 +1,7 @@
 import {selected} from './fleet'
-import {damage} from './imperiaCareer'
-import {makeCar,makeLampo} from './motorpool'
+import {crush,damage} from './imperiaCareer'
+import {buildRide} from './fleetView'
+import {makeLampo} from './motorpool'
 import * as T from 'three'
 import {paint} from './surfaces'
 import type {loadPeople} from './models'
@@ -21,7 +22,7 @@ export function officina(models:Awaited<ReturnType<typeof loadPeople>>,footprint
   // Keep the walkable service aisle clear. The west bay is outside the
   // room's movement limits and shows the active car and its saved damage during repair.
   const lampo=makeLampo()
-  let bayCar:ReturnType<typeof makeCar>|undefined
+  let bayCar:ReturnType<typeof buildRide>|undefined
   let bayVehicle=''
   const shadow=new T.Mesh(new T.PlaneGeometry(3.2,5.4).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({map:footprint,transparent:true,depthWrite:false}))
@@ -73,24 +74,20 @@ export function officina(models:Awaited<ReturnType<typeof loadPeople>>,footprint
   return {scene,camera,update(v:Visit,dt:number,aspect:number){
     const room=v.career!.room!
     const f=selected(v)
-    const id=f?.category==='Cars'?f.id:'lampo'
+    const id=f&&!f.air&&!f.boat?f.id:'lampo'
     if(id!==bayVehicle){
       bayVehicle=id
-      if(bayCar){
-        bayCar.root.removeFromParent()
-        bayCar.root.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();o.material.dispose()}})
-        bayCar=undefined
-      }
+      bayCar?.dispose()
+      bayCar=undefined
       if(id!=='lampo'&&f){
-        bayCar=makeCar(f.id==='trail'?'pickup':f.id==='rosso'?'coupe':'sedan',f.color)
-        if(f.id==='mini')bayCar.root.scale.set(.87,1,.71)
+        bayCar=buildRide(f)
         bayMount.add(bayCar.root)
       }
       lampo.root.visible=id==='lampo'
     }
     const wear=damage(v)/100
-    if(bayCar)bayCar.update(0,0,false,wear,false,v.tick)
-    else lampo.update(0,0,false,wear,false,v.tick)
+    if(bayCar)bayCar.animate(v,false)
+    else lampo.update(0,0,false,wear,false,v.tick,undefined,crush(v))
     player.root.position.set(room.x,0,room.z);player.root.rotation.y=-v.foot.heading
     player.update(dt,v.foot.speed);emi.update(dt,0)
     camera.aspect=aspect;camera.fov=aspect<.9?68:52;camera.updateProjectionMatrix()
@@ -98,6 +95,6 @@ export function officina(models:Awaited<ReturnType<typeof loadPeople>>,footprint
     camera.lookAt(room.x*(room.x<0?1.12:.65),1,room.z-1.6)
   },dispose(){
     lampo.root.traverse(m=>{if(m instanceof T.Mesh){m.geometry.dispose();m.material.dispose()}})
-    bayCar?.root.traverse(m=>{if(m instanceof T.Mesh){m.geometry.dispose();m.material.dispose()}})
+    bayCar?.dispose()
     cube.dispose();mats.forEach(m=>m.dispose());sign.dispose();panel.geometry.dispose();panel.material.dispose()}}
 }

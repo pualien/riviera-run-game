@@ -1,3 +1,5 @@
+import {firstPerson} from './firstPerson'
+import {impactFragments} from './impactFragments'
 import {quayReflections} from './quayReflections'
 import {lampoDriver} from './lampo'
 import {CourierFocus,eyeExposure} from './courierFocus'
@@ -45,7 +47,7 @@ import {docks,roofLevel,imperia,person,size,tileKey,inside,type Visit} from './i
 import {cartography,outline} from './imperiaMap'
 import {makeLampo} from './motorpool'
 import {rearView} from './lampo'
-import {damage} from './imperiaCareer'
+import {visibleCrush,damage} from './imperiaCareer'
 import type {loadPeople} from './models'
 import type {State} from './types'
 
@@ -220,6 +222,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   let heave=0
   vehicleImages(car.root,false,lights,tex.clouds)
   const height=(x:number,z:number)=>imperia.height(x,z)
+  const fragments=impactFragments(scene,height)
   // Avoid repeating a single photo at the same brightness on every block.
   for(const mat of [photo,balcony,dante,plaster,stores]){
     mat.onBeforeCompile=s=>{
@@ -611,6 +614,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   const chunks=new Map<number,ReturnType<typeof chunk>>()
   const quayLight=quayReflections(scene,renderer,walker.root,marker)
   let promenade:ReturnType<typeof calata>|undefined
+  let station:ReturnType<typeof firstPerson>|undefined
   let lastCar:Visit['car']|undefined
   let wide=0,framing=false
   let armLength=0,yaw=0,tilt=0,idle=0,lastDrive=false
@@ -622,7 +626,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   }
   function build(key:number,i:number,j:number){chunks.set(key,chunk(i,j))}
   const aim=new T.Vector3(),arm=new T.Vector3()
-  function view(s:State,dt:number,look:{x:number,y:number,center:boolean},low:boolean,reset:boolean,ultra:boolean,weather:CoastalWeather,reduced=false,night=0,cycle=false){
+  function view(s:State,dt:number,look:{x:number,y:number,center:boolean,cockpit?:boolean},low:boolean,reset:boolean,ultra:boolean,weather:CoastalWeather,reduced=false,night=0,cycle=false){
     const v=s.imperia!,p=person(v),c=v.car
     const intensity=weather.rain
     windForce.value=seaWind(v.tick,intensity)
@@ -654,8 +658,15 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     story.update(v,reduced)
     clock.value=v.tick/60;bob(clock.value,lights.late.value);fountain(clock.value,p.x,p.z);wind(clock.value,p.x,p.z,breeze.value)
     const f=selected(v)
-    if(ride?.root.name!==f?.name){
+    const seated=!!look.cockpit&&v.driving
+    const changing=ride?.root.name!==f?.name
+    if(station&&(!seated||changing)){
+      station.dispose()
+      station=undefined
+    }
+    if(changing){
       // Detach shared parts before disposing a previous selection.
+      mirrors?.select(car.body)
       car.body.add(driver.root)
       driver.root.position.set(-.37,.13,0)
       driver.root.scale.setScalar(.85)
@@ -671,6 +682,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       }
       if(ride?.body&&f){
         vehicleImages(ride.root,f.id==='trail',lights,tex.clouds,f.name)
+        mirrors?.select(ride.body)
         ride.body.add(driver.root)
         ride.root.add(roadShadow)
       }
@@ -710,11 +722,12 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       }
       heave=lastCar!==c||reduced?average:heave+(average-heave)*(1-Math.exp(-dt*12))
       const wear=damage(v)/100
-      car.update(v.travel,v.steer,v.driving&&!!v.braking,wear,s.dusk,v.tick,offsets)
+      car.update(v.travel,v.steer,v.driving&&!!v.braking,wear,s.dusk,v.tick,offsets,visibleCrush(v),c.speed)
       car.body.position.y=heave-.038*wear
-      car.wipe?.(dt,intensity>.06&&v.driving&&!sheltered(c.x,c.z),reduced,wear>=.63)
     }
-    rider.root.visible=!!f?.bike&&v.driving
+    const cabin=ride?.cabin??(!ride?car:undefined)
+    cabin?.wipe?.(dt,intensity>.06&&v.driving&&!sheltered(c.x,c.z),reduced,cabin.windshieldBroken)
+    rider.root.visible=!!f?.bike&&v.driving&&!seated
     if(rider.root.visible){
       rider.jacket(fabrics[s.life.outfit])
       rider.root.position.set(0,f?.pedal?.45:.31,.16)
@@ -740,11 +753,15 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       lastSpeed=c.speed
     }
     const sprung=ride?.body??car.body
-    const rebound=reduced?0:Math.max(0,1-(v.tick-(v.impact??-90))/32)
-    sprung.rotation.set(bodyPitch+Math.sin(v.tick*.46)*rebound*.065,0,bodyRoll+(v.slip??0)*.085)
+    fragments.update(v,!!f?.bike,reduced||!!f?.boat||!!f?.air)
+    const age=v.tick-(v.impact??-90)
+    const rebound=reduced?0:Math.sin(age*.37)*Math.max(0,1-age/32)*(v.hit?.force??0)
+    sprung.rotation.set(bodyPitch-rebound*(v.hit?.direction??1)*.088,0,
+      bodyRoll+(v.slip??0)*.085-rebound*(v.hit?.side??0)*.071)
     passenger.root.visible=!!v.career?.job?.loaded&&v.career.job.kind==='taxi'
     if(passenger.root.visible)passenger.update(dt,0,'seated')
-    driver.root.visible=v.driving
+    const insideCar=seated&&!!cabin
+    driver.root.visible=v.driving&&!seated
     if(v.driving){driver.jacket(fabrics[s.life.outfit]);driver.update(dt,0,'seated');wheelPose(!f)}
     const onLand=!v.swimming&&!v.climb&&!boat&&!lift
     const groundY=onLand&&!v.driving?soleHeight(p.x,p.z):y+.04
@@ -803,7 +820,15 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     }else camera.position.y=Math.max(camera.position.y,(boat?0:height(camera.position.x,camera.position.z))+.55)
     aim.y+=tilt*2-.18
     if(v.driving)aim.addScaledVector(new T.Vector3(Math.sin(yaw),cameraPitch,-Math.cos(yaw)),3)
-    camera.lookAt(aim);camera.far=4900;camera.fov=vertical?68+wide*.7:58+wide;camera.updateProjectionMatrix()
+    camera.far=4900
+    if(seated){
+      station??=firstPerson(mount,ride?.root??car.root,cabin?.body,f)
+      station.update(camera,v,fabrics[s.life.outfit],angle(yaw-c.heading),tilt,reduced)
+    }else{
+      camera.fov=vertical?68+wide*.7:58+wide
+      camera.lookAt(aim)
+    }
+    camera.updateProjectionMatrix()
     const wet=weather.film>0,time=v.tick/60
     const shelteredView=sheltered(p.x,p.z)||sheltered(camera.position.x,camera.position.z)
     lights.wet.value=tex.wet.value=cycle?weather.film:moisture(v.tick,wet)
@@ -814,7 +839,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     const illumination=warmth+night+light.east*.45+weather.cloud*.53
     reflections.update(v,s.dusk,wet,ultra,illumination)
     quayLight.update(p,ultra&&!low&&!v.driving,illumination,wet)
-    mirrors?.update(camera,v.tick,!f&&ultra&&!low)
+    const bikeMirror=seated&&f?.category==='Motorbikes'
+    mirrors?.update(camera,v.tick,(!f&&ultra||insideCar||bikeMirror)&&!low,bikeMirror)
     rain.update(time,reduced||shelteredView?0:intensity,s.dusk,low,ultra)
     // On touch, turning toward the first signal can otherwise compile two
     // programs and upload the retaining wall in the same driving frame.
@@ -830,10 +856,10 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       part.geometry.dispose();part.material.dispose()
     }
     for(const cell of chunks.values())cell.dispose()
-    beaches.dispose();afloat.dispose()
+    station?.dispose();fragments.dispose();beaches.dispose();afloat.dispose()
     chunks.clear();foliage.dispose();verges.dispose()
     story.dispose();rain.dispose();bounce.dispose();car.body.add(driver.root);car.root.add(roadShadow)
     footprint.dispose();roadShadow.geometry.dispose();roadShadow.material.dispose()
-    ride?.dispose();mirrors?.dispose();reflections.dispose();quayLight.dispose()
+    mirrors?.dispose();ride?.dispose();reflections.dispose();quayLight.dispose()
   },reset(){lastDrive=!lastDrive}}
 }
