@@ -198,22 +198,35 @@ export function waiter(parent:T.Group,models:Pick<Awaited<ReturnType<typeof load
 // Fish in the open gaps between moored hulls. The rod turns about the
 // angler's grip and the line stretches between its tip and a floating cork.
 export function angler(parent:T.Group,models:Pick<Awaited<ReturnType<typeof loadPeople>>,'person'>,shade:T.Material,{x,z}:{x:number,z:number}){
-  const stand=new T.Group(),actor=models.person('crew')
+  const stand=new T.Group(),actor=models.person(x===2633?'angler':'crew')
   stand.position.set(x,1.224,z)
   stand.rotation.y=Math.PI
-  actor.jacket(x>2600?'#ab6033':'#35594c')
+  if(x!==2633)actor.jacket(x>2600?'#ab6033':'#35594c')
   parent.add(stand)
   const contact=new T.Mesh(new T.PlaneGeometry(1.35,1).rotateX(-Math.PI/2),shade)
   contact.position.y=.008
   stand.add(actor.root,contact)
   const rod=batch(),pole=new T.Vector3(0,0,-3.3)
-  rod.rail(0x263336,.021,new T.Vector3(0,0,.25),pole)
-  rod.rail(0xb28950,.035,new T.Vector3(0,0,.24),new T.Vector3(0,0,-.18))
-  rod.append(new T.CylinderGeometry(.062,.062,.07,10).rotateZ(Math.PI/2),0x637780,0,-.065,0)
+  // Local -Z follows the blank. Keep the guides, handle and reel in
+  // the same batch so they swing with the existing wrist constraint.
+  rod.append(new T.CylinderGeometry(.003,.014,3.12,8).rotateX(-Math.PI/2),0x263336,0,0,-1.74)
+  rod.rail(0xb28950,.019,new T.Vector3(0,0,.24),new T.Vector3(0,0,-.18))
+  const steel=0x9ca9ad,graphite=0x253139
+  for(const z of [-.18,.23])rod.append(new T.CylinderGeometry(.021,.021,.024,8).rotateX(Math.PI/2),graphite,0,0,z)
+  for(const z of [-.52,-1.29,-1.97,-2.53,-2.96,-3.3]){
+    const radius=.019+.004*z
+    rod.append(new T.TorusGeometry(radius,.002,4,8),steel,0,-radius*1.52,z)
+  }
+  rod.rail(graphite,.009,new T.Vector3(),new T.Vector3(0,-.06,0))
+  rod.append(new T.CylinderGeometry(.041,.041,.049,12).rotateZ(Math.PI/2),graphite,0,-.069,0)
+  for(const x of [-.026,.026])rod.append(new T.CylinderGeometry(.044,.044,.005,12).rotateZ(Math.PI/2),steel,x,-.069,0)
+  rod.rail(steel,.005,new T.Vector3(-.03,-.069,0),new T.Vector3(-.05,-.094,-.032))
+  rod.rail(graphite,.011,new T.Vector3(-.05,-.094,-.032),new T.Vector3(-.079,-.094,-.032))
+  pole.y=-.009
   const tackle=rod.add(stand)
   tackle.position.set(.1,1.04,-.42)
   const cork=new T.Mesh(new T.SphereGeometry(.055,8,6),new T.MeshStandardMaterial({color:0xe75d28}))
-  const line=new T.Mesh(new T.CylinderGeometry(.005,.005,1,4),new T.MeshBasicMaterial({color:0xc2b79f}))
+  const line=new T.Mesh(new T.CylinderGeometry(.0018,.0018,1,4),new T.MeshBasicMaterial({color:0xc2b79f}))
   stand.add(cork,line)
   const up=new T.Vector3(0,1,0),tip=new T.Vector3(),axis=new T.Vector3()
   const left=reach(actor.root,-1),right=reach(actor.root,1)

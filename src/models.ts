@@ -1,3 +1,4 @@
+import {anglerMaterial,weatheredAngler} from './angler'
 import {tailor,courierSurface,courierTargets} from './courier'
 import {residents,residentHair,gait,type Resident} from './residents'
 import {scan,perturb} from './surfaces'
@@ -9,7 +10,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 type Prop='case'|'board'|'handcart'|'mooring'
 type Ground=(x:number,z:number)=>number
-type Style='courier'|'walker'|'crew'|'vendor'|Name|Resident
+type Style='courier'|'walker'|'crew'|'vendor'|'angler'|Name|Resident
 type Action='idle'|'carry'|'seated'|'enter'|'exit'|'handoff'|'signal'|'lift'
 const clamp=T.MathUtils.clamp
 const TAU=Math.PI*2
@@ -191,7 +192,7 @@ function vehicle(root:T.Group,index:number){
   return {root,seat,shelf,update,paint}
 }
 
-function deckCap(){
+function deckCap(angler=false){
   // Soft tapered crown, sewn band and sun visor merged into one draw.
   const crown=new T.SphereGeometry(1,20,10,0,TAU,0,Math.PI*.56)
     .scale(.123,.14,.145).translate(0,.122,.017)
@@ -203,8 +204,12 @@ function deckCap(){
     .rotateX(Math.PI/2).scale(1,1,1.16).translate(0,.139,.017)
   const emblem=new T.CylinderGeometry(.026,.026,.008,12)
     .rotateX(Math.PI/2).translate(0,.171,-.12)
-  const sections=[crown,band,brim,piping,emblem]
-  const colors=['#1b3646','#132636','#153147','#ce9e52','#ce9e52']
+  const sections=angler?[crown,band,brim,piping]:[crown,band,brim,piping,emblem]
+  if(angler){
+    brim.translate(0,-.108,.106).scale(.91,1,.76).rotateX(.1).translate(0,.111,-.105)
+    crown.scale(1.02,1,1.015)
+  }
+  const colors=angler?['#293346','#19202a','#293444','#927656']:['#1b3646','#132636','#153147','#ce9e52','#ce9e52']
   sections.forEach((g,i)=>{
     const col=new T.Color(colors[i])
     const buffer=new Float32Array(g.attributes.position.count*3)
@@ -368,9 +373,10 @@ export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:
   const existing=wardrobe.get(style)
   if(existing)mesh.geometry=existing
   else{
-    dye(mesh,style)
+    dye(mesh,style==='angler'?'crew':style)
     if(style==='courier')mesh.geometry=mesh.geometry.clone()
     portrait(mesh.geometry,style)
+    if(style==='angler')weatheredAngler(mesh)
     if(style==='courier')tailor(mesh.geometry)
     if(style==='Teo'||style==='courier')receivingHand(mesh)
     blinkTarget(mesh.geometry,residents[style as Resident]?.base??style)
@@ -385,7 +391,18 @@ export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:
     root.scale.set(local.width,local.height,local.width)
     residentHair(part(root,'Head'),style as Resident)
   }
-  if(style==='crew')part(root,'Head').add(deckCap())
+  if(style==='crew'||style==='angler'){
+    const cap=deckCap(style==='angler')
+    if(style==='angler'){
+      cap.scale.set(.84,.72,.92)
+      cap.position.y=.038
+      cap.rotation.x=.014
+      cap.name='Oilskin cap'
+      const uv=cap.geometry.attributes.uv
+      for(let i=0;i<uv.count;i++)uv.setXY(i,.52+.46*uv.getX(i),.52+.46*uv.getY(i))
+    }
+    part(root,'Head').add(cap)
+  }
   if(style in cast){
     root.name=style
     headwear(part(root,'Head'),style as Name)
@@ -588,13 +605,14 @@ export function crowdDetail(indices:Uint16Array){
 
 export async function loadPeople(){
   const textures=new T.TextureLoader()
-  const [courier,fabric,linenNR,far,face,profile,wear]=await Promise.all([
+  const [courier,fabric,linenNR,far,face,profile,wear,anglerAtlas]=await Promise.all([
     new GLTFLoader().loadAsync('./models/courier.glb'),
     textures.loadAsync('./models/linen.webp'),textures.loadAsync('./models/linen-nr.webp'),
     new T.FileLoader().setResponseType('arraybuffer').loadAsync('./models/courier-far.bin'),
     textures.loadAsync('./models/courier-face.webp').catch(()=>null),
     textures.loadAsync('./models/courier-profile.webp').catch(()=>null),
-    textures.loadAsync('./models/courier-wear.webp').catch(()=>null)
+    textures.loadAsync('./models/courier-wear.webp').catch(()=>null),
+    textures.loadAsync('./models/angler.webp').catch(()=>null)
   ])
   const jacket=part(courier.scene,'Jacket') as T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>
   fabric.colorSpace=T.SRGBColorSpace
@@ -655,9 +673,17 @@ export async function loadPeople(){
   const detail=crowdDetail(new Uint16Array(far as ArrayBuffer))
   if(face)face.colorSpace=T.SRGBColorSpace
   if(profile)profile.colorSpace=T.SRGBColorSpace
+  const fisher=anglerAtlas?anglerMaterial(jacket.material,anglerAtlas):null
   const player=courierSurface(jacket.material,face,profile,wear)
   return {coatWet:player.damp,quayLight,person:(style?:Style)=>{
     const actor=person(courier,wardrobe,style,detail)
+    if(style==='angler'&&fisher){
+      const cap=part(actor.root,'Oilskin cap') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+      cap.material.map=anglerAtlas
+      cap.material.color.setScalar(14)
+      const coat=part(actor.root,'Jacket') as T.SkinnedMesh
+      coat.material=fisher
+    }
     if(!style||style==='courier')(part(actor.root,'Jacket') as T.SkinnedMesh).material=player.mat
     return actor
   }}

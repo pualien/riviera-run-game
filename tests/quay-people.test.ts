@@ -101,3 +101,20 @@ test('The courier follows a nearby speaker and ignores people behind him',async(
   assert.equal(eyeExposure(-Math.PI/2,sun,0,0,1,true),0)
   assert.ok(eyeExposure(0,sun,1,0,1,false)>.5)
 })
+
+test('Central angler keeps his own face, cap and grip without changing deckhands',async()=>{
+  const rig=await new GLTFLoader().parseAsync(Uint8Array.from(readFileSync('public/models/courier.glb')).buffer,'')
+  const wardrobe=new Map()
+  const crew=person(rig,wardrobe,'crew')
+  const original=crew.root.getObjectByName('Jacket') as import('three').SkinnedMesh
+  const rest=original.geometry.attributes.position.array.slice()
+  const fisher=person(rig,wardrobe,'angler')
+  const jacket=fisher.root.getObjectByName('Jacket') as import('three').SkinnedMesh
+  assert.ok(fisher.root.getObjectByName('Oilskin cap'))
+  assert.ok(!crew.root.getObjectByName('Oilskin cap'))
+  assert.notDeepEqual(jacket.geometry.attributes.position.array,rest)
+  assert.deepEqual(original.geometry.attributes.position.array,rest)
+  assert.deepEqual(jacket.geometry.attributes.skinWeight.array,original.geometry.attributes.skinWeight.array)
+  assert.ok(jacket.morphTargetDictionary?.Blink!==undefined)
+  assert.ok(fisher.hand.position.equals(crew.hand.position))
+})
