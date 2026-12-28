@@ -1,3 +1,4 @@
+import {lensFinish,sidewall,tyreFinish} from './portOptics'
 import {survey} from './imperiaSurvey'
 import {streetReflection} from './streetLight'
 import * as T from 'three'
@@ -53,6 +54,8 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
   const enamel=repeatScan('enamel'),rubber=repeatScan('rubber')
   function detail(name:string,declaration:string,chunk:string,code:string){
     const mesh=root.getObjectByName(name) as T.Mesh<T.BufferGeometry,T.Material>
+    const tread=name==='Road wheels'&&(blue||port)?sidewall(port):null
+    if(tread)mesh.material.addEventListener('dispose',()=>tread.dispose())
     if(name==='Coachwork')mesh.material.addEventListener('dispose',()=>{plate.dispose();badge.dispose()})
     mesh.material.customProgramCacheKey=()=>name+(port?'-porto':blue?'-marina':'-imperia')
     mesh.material.onBeforeCompile=s=>{
@@ -68,6 +71,19 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
           float glint=pow(1.-clamp(dot(toEye,normal),0.,1.),3.);
           totalEmissiveRadiance+=localReflection(reflected)*paintMask*(.084+.32*glint)*(1.-evening*.86);
         `)
+      }
+      if(name==='Signal lenses'&&(port||blue)){
+        const eye='varying vec3 lampEye;\n'
+        s.vertexShader=eye+s.vertexShader.replace('#include <project_vertex>',`
+          #include <project_vertex>
+          lampEye=-mvPosition.xyz*mat3(modelViewMatrix);`)
+        s.fragmentShader=eye+s.fragmentShader
+      }
+      if(tread){
+        Object.assign(s.uniforms,{letters:{value:tread},bead:{value:port?.194:.215},sideRadius:{value:port?.254:.25}})
+        s.fragmentShader='uniform sampler2D letters; uniform float bead,sideRadius;\n'+s.fragmentShader.replace('#include <metalnessmap_fragment>',`
+          #include <metalnessmap_fragment>
+          metalnessFactor=radius>bead?.015:(diffuseColor.r>.035?.69:.1);`)
       }
       if(name==='Glazing'){
         s.uniforms.streetLightField={value:survey.light.texture}
@@ -95,6 +111,16 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
     vec3 enamelColor=${blue?'vec3(.0152,.0685,.1845)':'vec3(.7913,.6724,.4735)'};
     float paintMask=1.-smoothstep(.012,.065,length(vColor.rgb-enamelColor));
     paintMask*=1.-dust*.7;
+    // The amber indicators and reverse lenses share the metal body draw.
+    float ax=abs(part.x);
+    if(abs(part.z)>2.064&&ax>.42&&part.y>.54&&part.y<.89&&vColor.r>.37&&vColor.g>.11){
+      vec2 cell=part.xy*vec2(128.,92.);
+      float closeLens=1.-smoothstep(.24,1.,max(fwidth(cell.x),fwidth(cell.y)));
+      vec2 facet=fract(cell)-.5;
+      float prism=1.-smoothstep(.07,.62,length(facet));
+      diffuseColor.rgb*=.79+closeLens*(.55*prism+.12*sin(part.y*370.));
+      roughnessFactor=.195;
+    }
     `:''}
     ${port?`
     // Salt spray gathers under the pressed rails, with chips near latches.
@@ -120,7 +146,7 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
       diffuseColor.rgb=ink;
       roughnessFactor=.48;
     }`)
-  detail('Road wheels','uniform sampler2D rubber; uniform float rain;','#include <roughnessmap_fragment>',`
+  detail('Road wheels','uniform sampler2D rubber; uniform float rain;','#include <roughnessmap_fragment>',blue||port?tyreFinish:`
     if(length(part.yz)>.218 && diffuseColor.r<.05){
       float grain=texture2D(rubber,part.yz*.31+vec2(.127,.371)).r;
       float ring=abs(part.x);
@@ -166,7 +192,7 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
       float line=abs(fract(part.y*23.)-.5);
       material.diffuseColor*=1.-.45*(1.-smoothstep(.012,.065,line))*(1.-smoothstep(.09,.5,fwidth(part.y)*23.));
     }`)
-  detail('Signal lenses','','#include <color_fragment>',`
+  detail('Signal lenses','','#include <color_fragment>',blue||port?lensFinish(port):`
     vec2 cell=part.xy*vec2(54.,86.);
     vec2 rib=abs(fract(cell)-.5);
     float fade=1.-smoothstep(.25,1.,max(fwidth(cell.x),fwidth(cell.y)));

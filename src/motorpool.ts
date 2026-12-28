@@ -66,35 +66,68 @@ export function runningGear(utility:boolean,sport:boolean,port?:'steel'|'alloy')
   profile.push([r,.082],[r-.009,.097],[r-.026,.111],[r-.056,.119],[hub,.102])
   band(profile,0x242629)
   band([[hub+.017,.108],[hub+.021,.113],[hub+.025,.112]],0x303133)
-  band([[hub-.025,.093],[hub-.019,.11],[hub-.005,.111],[hub,.102],[hub,-.09],[0,-.09]],utility?seal:alloy)
-  band([[0,.031],[hub-.022,.031],[hub-.022,.058],[0,.058]],0x302f2e)
-  band([[.068,.059],[hub-.035,.059]],0x797775)
-  if(port==='steel'){
-    band([[0,.095],[.068,.095],[.108,.081],[.158,.085],[hub,.106]],0xc5bfae)
-    for(let i=0;i<10;i++){
-      const angle=i*Math.PI/5
-      p.append(new T.CircleGeometry(.019,8).rotateY(Math.PI/2),dark,.089,.133*Math.cos(angle),.133*Math.sin(angle))
-    }
-  }
-  const spokes=port==='steel'?0:utility?8:5
-  for(let i=0;i<spokes;i++){
-    const a=2*Math.PI*i/spokes
-    for(const sign of sport&&port!=='alloy'?[-1,1]:[0]){
-      const arm=new T.BoxGeometry(.033,hub-.046,port==='alloy'?.068:sport?.022:.038)
-      if(port==='alloy'){
-        const pos=arm.attributes.position
-        for(let j=0;j<pos.count;j++)pos.setZ(j,pos.getZ(j)*(1-2.7*pos.getY(j)))
-        arm.computeVertexNormals()
+  if(port){
+    const steel=port==='steel',rim=steel?0xaca898:0xbabfc4
+    band([[0,-.077],[hub-.019,-.077],[hub-.019,.091]],0x26282a)
+    // Rolled bead, centre bore and raised mould lines on the sidewall.
+    band([[hub-.025,.093],[hub-.016,.111],[hub-.011,.114],[hub-.006,.11],[hub,.102]],rim)
+    band([[hub+.008,.106],[hub+.012,.112],[hub+.016,.109]],0x303235)
+    band([[r-.054,.119],[r-.051,.121],[r-.048,.118]],0x343538)
+    band([[r-.044,.118],[r-.042,.12],[r-.039,.116]],0x292a2c)
+    if(steel){
+      band([[0,.094],[.063,.096],[.077,.104],[.091,.102],[.107,.079],[.143,.075],
+        [.155,.081],[.162,.097],[.174,.105],[hub,.106]],rim)
+      for(let i=0;i<10;i++){
+        const a=i*Math.PI/5
+        const bowl=new T.LatheGeometry([[0,.081],[.015,.081],[.018,.088],[.021,.088],[.024,.08]]
+          .map(([r,x])=>new T.Vector2(r,x)),12).rotateZ(-Math.PI/2)
+        p.append(bowl,0x72685a,0,.129*Math.cos(a),.129*Math.sin(a))
+        p.append(new T.CircleGeometry(.015,12).rotateY(Math.PI/2),dark,.082,.129*Math.cos(a),.129*Math.sin(a))
       }
-      arm.rotateX(sign*.225).translate(.084,hub*.5,sign*.013).rotateX(a)
-      p.append(arm,utility?0x929087:alloy)
+    }else{
+      // Dished spokes with a polished chamfer and the vented rotor behind.
+      band([[0,.062],[.074,.063],[.169,.063],[.175,.06]],0x64666a)
+      band([[.167,.064],[.17,.064]],0x979797)
+      for(let i=0;i<5;i++){
+        const arm=new RoundedBoxGeometry(.039,.162,.076,1,.011)
+        const pos=arm.attributes.position
+        for(let j=0;j<pos.count;j++){
+          const t=pos.getY(j)/.081
+          pos.setZ(j,pos.getZ(j)*(.71-.19*t+.24*t*t))
+          pos.setX(j,pos.getX(j)+.012*(1-t*t))
+        }
+        arm.computeVertexNormals()
+        p.append(arm.translate(.085,.116,0).rotateX(i*Math.PI*.4),rim)
+      }
+      for(let j=0;j<25;j++){
+        const a=j*Math.PI*2/25
+        p.append(new T.CircleGeometry(.004,6).rotateY(Math.PI/2),dark,.064,.148*Math.cos(a),.148*Math.sin(a))
+      }
     }
+    band([[0,.115],[.029,.115],[.034,.112],[.058,.112],[.067,.105],[.07,.083]],rim)
+    band([[0,.119],[.024,.119],[.028,.116],[.029,.11]],steel?seal:0x334457)
+    band([[.023,.119],[.025,.12],[.027,.118]],alloy)
+    p.rail(seal,.004,v(.106,-hub+.017,.023),v(.124,-hub+.023,.023))
+  }else{
+    band([[hub-.025,.093],[hub-.019,.11],[hub-.005,.111],[hub,.102],[hub,-.09],[0,-.09]],utility?seal:alloy)
+    band([[0,.031],[hub-.022,.031],[hub-.022,.058],[0,.058]],0x302f2e)
+    band([[.068,.059],[hub-.035,.059]],0x797775)
+    const spokes=utility?8:5
+    for(let i=0;i<spokes;i++){
+      const a=2*Math.PI*i/spokes
+      for(const sign of sport?[-1,1]:[0]){
+        const arm=new T.BoxGeometry(.033,hub-.046,sport?.022:.038)
+        arm.rotateX(sign*.225).translate(.084,hub*.5,sign*.013).rotateX(a)
+        p.append(arm,utility?0x929087:alloy)
+      }
+    }
+    p.rail(utility?dark:alloy,.062,v(.06,0,0),v(.111,0,0))
+    p.rail(dark,.029,v(.111,0,0),v(.116,0,0))
   }
-  p.rail(utility?dark:alloy,.062,v(.06,0,0),v(.111,0,0))
-  p.rail(dark,.029,v(.111,0,0),v(.116,0,0))
   for(let i=0;i<5;i++){
-    const a=i*Math.PI*.4
-    p.append(new T.CylinderGeometry(.009,.01,.012,6).rotateZ(Math.PI/2),0x535454,.115,.045*Math.cos(a),.045*Math.sin(a))
+    const a=i*Math.PI*.4,y=.045*Math.cos(a),z=.045*Math.sin(a)
+    if(port)p.append(new T.CircleGeometry(.014,12).rotateY(Math.PI/2),dark,.113,y,z)
+    p.append(new T.CylinderGeometry(.009,.01,.012,6).rotateZ(Math.PI/2),port?0x87888a:0x535454,.115,y,z)
   }
   const unit=p.add(new T.Group(),.52)
   unit.material.side=T.DoubleSide
@@ -514,9 +547,11 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
     if(coastal){
       p.box(alloy,.313,.141,.04,s*.598,headY,-2.066,.015)
       for(const x of [.524,.669])lamp.box(0xff0000,.133,.105,.03,s*x,headY,-2.092,.019)
-      for(let j=0;j<10;j++)p.box(0xb3b6ad,.003,.097,.004,s*(.467+j*.029),headY,-2.108)
+      for(const line of [-1,1])p.box(seal,.314,.008,.015,s*.598,headY+line*.06,-2.096)
+      p.box(dark,.008,.115,.016,s*.597,headY,-2.097)
       p.box(0xf19a3a,.078,.115,.033,s*.776,headY,-2.068,.009)
-      p.box(0xcb6727,.26,.036,.027,s*.613,tailY+.049,2.088)
+      p.box(0xae4015,.276,.031,.027,s*.609,tailY+.056,2.087,.006)
+      p.box(0x5b1211,.007,.092,.012,s*.609,tailY,2.096)
     }else if(sport){
       for(const x of [.538,.681]){
         p.append(new T.CylinderGeometry(.067,.067,.042,16).rotateX(Math.PI/2),alloy,s*x,headY,-2.063)
@@ -528,15 +563,15 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
     }
     if(!utility){
       // Individual reflector cells under a rolled metal surround.
-      for(let j=-3;j<=3;j++)p.box(0x671719,.005,.085,.007,s*(.61+j*.034),tailY,2.095)
+      if(!coastal)for(let j=-3;j<=3;j++)p.box(0x671719,.005,.085,.007,s*(.61+j*.034),tailY,2.095)
       for(const row of [-1,1])p.box(alloy,.364,.007,.012,s*.613,tailY+row*.061,2.082)
       for(let j=0;j<4;j++)p.box(seal,.013,.055,.026,s*(.51+j*.077),sill+.051,-2.116)
     }
-    p.box(0xef9436,.051,.108,.033,s*.776,headY,-2.068)
+    if(!coastal)p.box(0xef9436,.051,.108,.033,s*.776,headY,-2.068)
     p.box(dark,utility?.207:.385,utility?.29:.153,.051,s*(utility?.701:.613),tailY,2.047,.024)
     lamp.box(0x00ff00,utility?.164:.321,utility?.151:.09,.038,s*(utility?.701:.613),tailY,2.074,.015)
-    p.box(0xf89742,utility?.153:.044,utility?.044:.09,.021,s*(utility?.701:.773),tailY+(utility?.103:0),2.085)
-    p.box(cream,utility?.153:.041,utility?.041:.076,.024,s*(utility?.701:.449),tailY-(utility?.102:0),2.085)
+    p.box(0xf89742,utility?.153:.044,utility?.044:.09,.021,s*(utility?.701:.773),tailY+(utility?.103:0),2.085,coastal?.008:0)
+    p.box(cream,utility?.153:.041,utility?.041:.076,.024,s*(utility?.701:.449),tailY-(utility?.102:0),2.085,coastal?.008:0)
     p.box(0xa83022,.196,.034,.023,s*.667,sill+.087,2.108)
     if(sport||s<0){
       p.append(new T.CylinderGeometry(.063,.063,.193,14).rotateX(Math.PI/2),alloy,s*.561,sill-.003,1.987)

@@ -78,3 +78,29 @@ test('Quay capture skips low quality and publishes only a completed local enviro
   assert.equal(glass.envMap,null)
   probe.dispose()
 })
+
+test('Calata brake lamps intensify independently of the headlights',()=>{
+  for(const car of [quayCoupe(),portTruck()]){
+    const lens=car.root.getObjectByName('Signal lenses') as T.Mesh
+    const {color,position}=lens.geometry.attributes
+    const sample=(lights:boolean,braking:boolean)=>{
+      if('body' in car)car.update(2,.3,braking,0,lights,12)
+      else car.update(2,.3,braking,lights,12)
+      let front=0,rear=0
+      for(let i=0;i<position.count;i++){
+        if(Math.abs(position.getX(i))<.3)continue
+        if(position.getZ(i)<0)front=Math.max(front,color.getY(i))
+        else rear=Math.max(rear,color.getX(i))
+      }
+      return {front,rear}
+    }
+    const off=sample(false,false),dayBrake=sample(false,true)
+    const running=sample(true,false),nightBrake=sample(true,true)
+    assert.ok(off.front<running.front)
+    assert.equal(dayBrake.front,off.front)
+    assert.equal(nightBrake.front,running.front)
+    assert.ok(off.rear<running.rear&&running.rear<nightBrake.rear)
+    assert.equal(dayBrake.rear,nightBrake.rear)
+    assert.deepEqual(sample(false,false),off)
+  }
+})
