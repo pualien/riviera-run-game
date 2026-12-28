@@ -32,6 +32,18 @@ function registration(number:string){
 // The original batched parts have no UVs. Keep their draw calls and lamp states.
 export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds:T.Texture,model?:string){
   const port=root.name==='Porto',blue=model==='Marina'
+  if(port||blue){
+    const shell=root.getObjectByName('Coachwork') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+    const glass=root.getObjectByName('Glazing') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+    const original=shell.material
+    shell.material=new T.MeshPhysicalMaterial({
+      vertexColors:true,side:original.side,roughness:blue?.235:.39,metalness:blue?.38:.16,
+      clearcoat:blue?.92:.46,clearcoatRoughness:blue?.105:.24,envMapIntensity:blue?1.18:.81
+    })
+    original.dispose()
+    glass.material.envMapIntensity=1.28
+    glass.material.roughness=.085
+  }
   const plate=registration(model?'IM'+String(100+model.charCodeAt(0)*3+model.length)+'RR':pickup?'IS482LF':'IS316LF')
   const badge=paint(512,80,g=>{
     g.font='bold italic 66px Arial';g.fillStyle='white'
@@ -44,6 +56,19 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
     if(name==='Coachwork')mesh.material.addEventListener('dispose',()=>{plate.dispose();badge.dispose()})
     mesh.material.customProgramCacheKey=()=>name+(port?'-porto':blue?'-marina':'-imperia')
     mesh.material.onBeforeCompile=s=>{
+      if(name==='Coachwork'&&(port||blue)){
+        s.uniforms.streetLightField={value:survey.light.texture}
+        s.fragmentShader=streetReflection+s.fragmentShader.replace('#include <lights_physical_fragment>',`
+          #include <lights_physical_fragment>
+          // Keep the lacquer off rubber trim, handles, lamps and cargo.
+          material.clearcoat*=paintMask;
+          material.clearcoatRoughness=mix(material.clearcoatRoughness,.063,rain*paintMask);
+          vec3 toEye=normalize(vViewPosition);
+          vec3 reflected=inverseTransformDirection(reflect(-toEye,normal),viewMatrix);
+          float glint=pow(1.-clamp(dot(toEye,normal),0.,1.),3.);
+          totalEmissiveRadiance+=localReflection(reflected)*paintMask*(.084+.32*glint)*(1.-evening*.86);
+        `)
+      }
       if(name==='Glazing'){
         s.uniforms.streetLightField={value:survey.light.texture}
         s.uniforms.wiped={value:root.getObjectByName('Windshield wipers')?1:0}
@@ -56,7 +81,7 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
       s.fragmentShader='varying vec3 part;\n'+declaration+'\n'+s.fragmentShader.replace(chunk,chunk+'\n'+code)
     }
   }
-  detail('Coachwork','uniform sampler2D enamel, registration, badge, skyPhoto; uniform vec2 plateY; uniform float rain, evening;',
+  detail('Coachwork','uniform sampler2D enamel, registration, badge; uniform vec2 plateY; uniform float rain, evening;',
     '#include <roughnessmap_fragment>',`
     vec2 uvBody=vec2(part.x+part.z*.63,part.y-part.z*.34);
     float scuff=texture2D(enamel,uvBody*.68).r;
@@ -66,14 +91,10 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
     // Separate rubber, metal and paint finishes within the batched shell.
     float trim=1.-smoothstep(.012,.054,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));
     roughnessFactor=mix(roughnessFactor*.78,.64,trim);
-    ${blue?`
-    vec3 nPaint=normalize(vNormal),viewPaint=normalize(vViewPosition);
-    vec3 reflected=inverseTransformDirection(reflect(-viewPaint,nPaint),viewMatrix);
-    vec2 horizon=vec2(.722+atan(reflected.x,-reflected.z)*.159155,asin(clamp(reflected.y,0.,.999))*.63662);
-    float bluePaint=smoothstep(.04,.12,diffuseColor.b-diffuseColor.r);
-    float glint=pow(1.-clamp(dot(viewPaint,nPaint),0.,1.),3.);
-    diffuseColor.rgb+=texture2D(skyPhoto,horizon).rgb*bluePaint*(.051+.32*glint)
-        *smoothstep(.0,.25,reflected.y)*(1.-evening*.86);
+    ${blue||port?`
+    vec3 enamelColor=${blue?'vec3(.0152,.0685,.1845)':'vec3(.7913,.6724,.4735)'};
+    float paintMask=1.-smoothstep(.012,.065,length(vColor.rgb-enamelColor));
+    paintMask*=1.-dust*.7;
     `:''}
     ${port?`
     // Salt spray gathers under the pressed rails, with chips near latches.
@@ -85,6 +106,7 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
     float oxide=gate*lip*salt;
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.21,.066,.018),oxide*.87);
     roughnessFactor=mix(roughnessFactor,.83,oxide);
+    paintMask*=1.-oxide;
     `:''}
     vec2 badgeUV=vec2(part.x,part.y-plateY.y-.112)/vec2(.332,.05)+.5;
     float chrome=texture2D(badge,badgeUV).a;
@@ -117,7 +139,7 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
     vec3 cloud=texture2D(skyPhoto,skyUV).rgb*mix(vec3(.82,.94,1.),vec3(.42,.21,.23),evening);
     float fresnel=pow(1.-clamp(dot(eye,normal),0.,1.),3.);
     totalEmissiveRadiance+=localReflection(ray)*(.23+.52*fresnel)*(1.-evening*.87);
-    diffuseColor.a=mix(.52,.92,fresnel);
+    diffuseColor.a=mix(${blue||port?'.43':'.52'},.92,fresnel);
     totalEmissiveRadiance+=cloud*(.057+.35*fresnel)*smoothstep(.0,.32,ray.y);
     
     // Resolve beads only at close range. The swept sectors follow the two

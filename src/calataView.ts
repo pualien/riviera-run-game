@@ -371,7 +371,7 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
   }
 }
 
-export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material,lights:Lighting,bounce:ReturnType<typeof districtBounce>,level:Level){
+export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material,lights:Lighting,bounce:ReturnType<typeof districtBounce>,level:Level,reflect:(root:T.Group)=>void){
   const root=new T.Group()
   scene.add(root)
   const details=architecture(root,tex,lights)
@@ -384,6 +384,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
   const shadow=new T.Mesh(new T.PlaneGeometry(3.2,5.4).rotateX(-Math.PI/2),shade)
   shadow.position.y=.045
   vehicleImages(pickup.root,true,lights,tex.clouds)
+  reflect(pickup.root)
   pickup.root.add(shadow)
   root.add(pickup.root)
   const driver=models.person('crew')
@@ -407,7 +408,10 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
   function roadUser(index:number,bike:boolean){
     const rider=models.person(locals[index+2])
     const car=bike?undefined:index?quayCoupe():makeCar('sedan',0xe9daac)
-    if(car&&index)vehicleImages(car.root,false,lights,tex.clouds,'Marina')
+    if(car&&index){
+      vehicleImages(car.root,false,lights,tex.clouds,'Marina')
+      reflect(car.root)
+    }
     const moto=bike?streetScooter({...scooter,color:index===1?0xb5382e:0xf9cb5b}):undefined
     const vehicle=car?.root??moto!.root
     const contact=new T.Mesh(new T.PlaneGeometry(bike?1.35:3.2,bike?2.45:5.4).rotateX(-Math.PI/2),shade)

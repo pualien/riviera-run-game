@@ -1,3 +1,4 @@
+import {coachPanel} from './coachPanel'
 import * as T from 'three'
 import {batch} from './bikes'
 import {runningGear,lenses} from './motorpool'
@@ -19,17 +20,17 @@ export function portTruck(){
   }
   // Forward control cab. The seat sits above the front axle.
   p.box(seal,1.34,.23,3.98,0,.427,0)
-  p.box(ivory,1.79,.435,1.658,0,.994,-1.222,.055)
+  p.append(coachPanel(1.79,.435,1.658,.098,0,-.021),ivory,0,.994,-1.222)
   p.box(ivory,1.742,.547,.284,0,.736,-1.912,.043)
   p.box(ivory,1.747,.51,.359,0,.71,-.587,.04)
-  p.box(ivory,1.666,.098,1.26,0,1.988,-1.01,.047)
+  p.append(coachPanel(1.666,.108,1.26,.051,.041,0),ivory,0,1.988,-1.01)
   p.box(seal,1.636,.119,.32,0,1.202,-1.841,.034)
   p.box(seal,1.548,.085,.93,0,1.172,-1.02)
   p.box(ivory,1.68,.78,.073,0,1.58,-.428,.03)
   const base=(s:number)=>v(s*.851,1.207,-2.015)
   const top=(s:number)=>v(s*.782,1.952,-1.607)
   pane(base(-1),base(1),top(1),top(-1))
-  p.box(seal,1.81,.232,.185,0,.449,-2.025,.046)
+  p.append(coachPanel(1.81,.232,.185,.075,0,-.006),seal,0,.449,-2.025)
   p.box(seal,.645,.084,.026,0,.316,-2.083,.011)
   p.box(seal,1.56,.087,.108,0,.298,-2.014,.02)
   for(let i=0;i<3;i++)p.box(seal,.815,.029,.028,0,.71+i*.058,-2.058)
@@ -49,6 +50,7 @@ export function portTruck(){
     p.rail(ivory,.052,base(s),top(s))
     p.rail(ivory,.071,rear,upper)
     p.rail(ivory,.036,top(s),upper)
+    p.box(steel,.009,.012,1.15,s*.896,.947,-1.194)
     p.box(edge,.019,.016,1.17,s*.897,.968,-1.194)
     p.box(seal,.024,.067,.196,s*.891,1.105,-.711,.01)
     p.box(edge,.012,.648,.012,s*.896,.865,-.526)

@@ -1,3 +1,4 @@
+import {quayReflections} from './quayReflections'
 import {lampoDriver} from './lampo'
 import {CourierFocus,eyeExposure} from './courierFocus'
 import {courierMotion} from './courier'
@@ -608,6 +609,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     }}
   }
   const chunks=new Map<number,ReturnType<typeof chunk>>()
+  const quayLight=quayReflections(scene,renderer,walker.root,marker)
   let promenade:ReturnType<typeof calata>|undefined
   let lastCar:Visit['car']|undefined
   let wide=0,framing=false
@@ -633,7 +635,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     survey.light.move(p.x,p.z)
     closeUp.update(p,chunks.values(),s.dusk)
     if(!promenade&&p.x>2160&&p.x<3080&&p.z>1050&&p.z<1710){
-      promenade=calata(scene,tex,models,shade,lights,bounce,level)
+      promenade=calata(scene,tex,models,shade,lights,bounce,level,quayLight.register)
       const pots:Plant[]=[]
       for(const [i,[x,z,u,w]] of blocks.entries()){
         if(u-x<8)continue
@@ -809,7 +811,9 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     lights.car.value.set(c.x,c.z,cos,sin)
     sky(time,s.dusk,camera.position,low,weather.cloud,ultra,night,light,reduced)
     rain.update(time,0,s.dusk,low,ultra)
-    reflections.update(v,s.dusk,wet,ultra,warmth+night+light.east*.45+weather.cloud*.53)
+    const illumination=warmth+night+light.east*.45+weather.cloud*.53
+    reflections.update(v,s.dusk,wet,ultra,illumination)
+    quayLight.update(p,ultra&&!low&&!v.driving,illumination,wet)
     mirrors?.update(camera,v.tick,!f&&ultra&&!low)
     rain.update(time,reduced||shelteredView?0:intensity,s.dusk,low,ultra)
     // On touch, turning toward the first signal can otherwise compile two
@@ -830,6 +834,6 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     chunks.clear();foliage.dispose();verges.dispose()
     story.dispose();rain.dispose();bounce.dispose();car.body.add(driver.root);car.root.add(roadShadow)
     footprint.dispose();roadShadow.geometry.dispose();roadShadow.material.dispose()
-    ride?.dispose();mirrors?.dispose();reflections.dispose()
+    ride?.dispose();mirrors?.dispose();reflections.dispose();quayLight.dispose()
   },reset(){lastDrive=!lastDrive}}
 }

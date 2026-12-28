@@ -1,3 +1,4 @@
+import {coachPanel} from './coachPanel'
 import {cabin,wipers,lampoWheel} from './lampo'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -191,17 +192,18 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
 
   // Loft the lower panels between the curved arch lips, pinching the front
   // and rear corners into the bumpers. The load bed remains open from above.
-  const stations=lampo?[-2.03,-2,-1.96,-1.92,-1.81]:[-2.03,-1.92]
+  const cambered=lampo||coastal
+  const stations=cambered?[-2.03,-2,-1.96,-1.92,-1.81]:[-2.03,-1.92]
   for(const z of [-1.31,1.31]){
     for(let i=0;i<=20;i++)stations.push(z-arch*Math.cos(i*Math.PI/20))
     if(z<0)stations.push(-.76,0,.53,.76)
   }
-  if(lampo){
+  if(cambered){
     stations.push(1.81,1.96,2,nose,back)
     for(let i=1;i<12;i++)if(i!==6)stations.push(-.76+i*1.52/12)
   }
   stations.push(1.92,2.03)
-  if(lampo)stations.sort((a,b)=>a-b)
+  if(cambered)stations.sort((a,b)=>a-b)
   const heightAt=(z:number)=>waist-Math.max(0,-z+nose)*(sport?.124:.071)-Math.max(0,z-1.81)*.12
   const widthAt=(z:number)=>.907-.37*Math.max(0,Math.abs(z)-1.856)
   const section=(z:number,side:number)=>{
@@ -235,10 +237,11 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
     p.append(skin,paint)
   }
   const crown=(z:number,t:number)=>{
-    const rise=.032*Math.min(1,Math.abs(z-(z<0?nose:back))*4)
-    return v((widthAt(z)-.082)*t,heightAt(z)+rise*(1-t*t),z)
+    const rise=(coastal?.046:.032)*Math.min(1,Math.abs(z-(z<0?nose:back))*4)
+    const shoulder=coastal?.014*Math.exp(-(((Math.abs(t)-.72)/.18)**2)):0
+    return v((widthAt(z)-.082)*t,heightAt(z)+(rise+shoulder)*(1-t*t),z)
   }
-  if(lampo)for(const front of [true,false]){
+  if(cambered)for(const front of [true,false]){
     const rows=stations.filter(z=>front?z<=nose:z>=back)
     const deck=new T.BufferGeometry().setFromPoints(rows.flatMap(z=>
       Array.from({length:13},(_,j)=>crown(z,j/6-1))))
@@ -250,6 +253,16 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
     deck.setIndex(indices)
     deck.computeVertexNormals()
     p.append(deck,paint)
+    if(coastal){
+      // Roll the stamped lid down over the radiused front and rear panels.
+      const end=front?rows[0]:rows[rows.length-1]
+      const rim=(t:number)=>crown(end,t)
+      const bottom=(t:number)=>v(rim(t).x,heightAt(end)-.091,end)
+      for(let j=0;j<12;j++){
+        const a=j/6-1,b=(j+1)/6-1
+        quad(p,paint,rim(a),rim(b),bottom(b),bottom(a))
+      }
+    }
     if(front)for(const side of sides){
       const seam=(z:number)=>crown(z,side*5/6).add(v(0,.002,0))
       for(let j=1;j<rows.length;j++)p.rail(seal,.004,seam(rows[j-1]),seam(rows[j]))
@@ -267,7 +280,7 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
         quad(p,lip,left[0],right[0],edge(right[0]),edge(left[0]))
       }
     }
-    if(!lampo&&(!pickup||b<=.53)){
+    if(!cambered&&(!pickup||b<=.53)){
       const deck=(z:number,side:number)=>section(z,side).at(-1)!
       quad(p,paint,deck(a,-1),deck(b,-1),deck(b,1),deck(a,1))
     }
@@ -277,7 +290,8 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
   p.box(paint,1.794,.41,1.76,0,sill+.21,0)
   for(const s of sides){
     const z=s*2.03,h=heightAt(z)
-    p.box(paint,1.69,h-sill,.155,0,(h+sill)*.5,z-s*.075,.041)
+    if(coastal)p.append(coachPanel(1.69,h-sill,.155,.073,0,s*.012),paint,0,(h+sill)*.5,z-s*.075)
+    else p.box(paint,1.69,h-sill,.155,0,(h+sill)*.5,z-s*.075,.041)
     p.box(utility?seal:paint,1.755,.161,.152,0,sill+.088,z,.054)
     p.box(army?dark:alloy,1.632,.026,.045,0,sill+.124,z+s*.068)
     p.box(dark,1.794,.061,.099,s*.018,sill+.02,z-.008*s)
@@ -338,7 +352,7 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
     }
   }
   // Cambered roof skin with rolled edges and rubber channels at both sides.
-  const cap=new RoundedBoxGeometry(topHalf*2+.077,.118,gutter-wind+.132,3,.058)
+  const cap=coastal?coachPanel(topHalf*2+.077,.118,gutter-wind+.132,.057,.024,0):new RoundedBoxGeometry(topHalf*2+.077,.118,gutter-wind+.132,3,.058)
   const pos=cap.attributes.position,normal=cap.attributes.normal
   for(let i=0;i<pos.count;i++){
     const x=pos.getX(i),z=pos.getZ(i),depth=gutter-wind+.132
@@ -357,7 +371,7 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
     if(!lampo)p.rail(dark,.012,wipe(s*.37,.04),wipe(s*.37+.09,.15))
     if(!lampo)p.rail(seal,.014,wipe(s*.37-.235,.105),wipe(s*.37+.32,.19))
     // Hood seams follow the fall toward the nose.
-    if(!lampo)p.rail(seal,.006,v(s*.59,heightAt(-1.93)+.002,-1.93),v(s*.68,waist+.002,nose))
+    if(!cambered)p.rail(seal,.006,v(s*.59,heightAt(-1.93)+.002,-1.93),v(s*.68,waist+.002,nose))
   }
   const {x:hubX,y:hubY,z:hubZ,radius}=lampo?lampoWheel:{x:-.386,y:waist+.145,z:-.585,radius:.164}
   p.append(new T.TorusGeometry(radius,lampo?.013:.019,7,28).rotateX(-.39),dark,hubX,hubY,hubZ)
