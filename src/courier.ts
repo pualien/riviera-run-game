@@ -20,11 +20,11 @@ export function tailor(g:T.BufferGeometry){
       const front=smooth(-z,.04,.113),side=smooth(a,.046,.09)
       const tip=1-smooth(y,1.687,1.772),top=smooth(y,1.68,1.78)
       const wave=Math.sin(x*104+z*28)*.003+Math.cos(x*185)*.002
-      const lift=front*(.008+wave+.007*smooth(x,-.045,.047))*tip
+      const lift=front*(.002+wave+.011*smooth(x,-.045,.047))*tip
       const part=smooth(y,1.691,1.775)
       const comb=.004*part*Math.sin(36*z+12*x)
       p.setXYZ(i,x*(1-.074*side*tip)-top*.006+comb,y+lift-.013*part,
-        z*(1-.084*tip*(1-front))+.006*front*tip)
+        z*(1-.084*tip*(1-front))+.012*front*tip-.006*part*front)
       light=.67+.48*top+.13*Math.sin(x*330+y*107+z*85)
     }else if(region===2&&Math.abs(r-lace.r)<.003&&Math.abs(green-lace.g)<.003){
       // Four braided cords per boot, seven cross sections of six vertices.
@@ -45,7 +45,7 @@ export function tailor(g:T.BufferGeometry){
       light=.86+.19*arch
     }else if(region===4){
       // Soft shadow under the upper lid, leaving the corneal glint clear.
-      light=r>.7?1:1-.32*smooth(y,1.65,1.655)
+      light=r>.7?1:1-.18*smooth(r,.12,.55)-.4*smooth(y,1.65,1.655)
     }else if(region===1&&y>1.49&&z>0){
       const nape=smooth(y,1.552,1.599)*smooth(z,.01,.054)
       const collar=1-smooth(y,1.514,1.546)
@@ -63,6 +63,10 @@ export function tailor(g:T.BufferGeometry){
       const corner=smooth(a,.008,.023)*(1-smooth(a,.023,.032))*(1-smooth(Math.abs(y-1.595),.002,.013))
       p.setXYZ(i,x*(1+.039*jaw+.021*cheek),p.getY(i)-.004*chin*jaw+corner*(x<0?.0015:.0006),
         z-.004*chin*jaw-.0025*cheek)
+      // Broaden the chin and soften the break from nose bridge to tip.
+      const tip=smooth(-z,.12,.143)*(1-smooth(a,.006,.02))
+      p.setZ(i,p.getZ(i)+.004*tip)
+      p.setX(i,p.getX(i)*(1+.084*jaw*(1-smooth(y,1.563,1.586))))
       const orbit=1-smooth(Math.abs(y-1.651),.003,.014)
       light*=1-.09*orbit*smooth(a,.01,.024)*(1-smooth(a,.043,.058))
     }else if(region<=0){
@@ -91,11 +95,19 @@ export function tailor(g:T.BufferGeometry){
 
 // Rest coordinates keep beard grain, washed canvas and rain stains attached
 // to the same point on the moving skin. Reuse the existing linen samplers.
-export function courierSurface(source:T.MeshStandardMaterial){
+export function courierSurface(source:T.MeshStandardMaterial,face:T.Texture|null,profile:T.Texture|null){
   const mat=source.clone(),damp={value:0}
-  mat.customProgramCacheKey=()=> 'courier-canvas'
+  mat.customProgramCacheKey=()=>`courier-canvas-${!!face}-${!!profile}`
   mat.onBeforeCompile=(s,r)=>{
     source.onBeforeCompile(s,r)
+    if(profile){
+      s.uniforms.profileLF={value:profile}
+      s.fragmentShader='uniform sampler2D profileLF;\n'+s.fragmentShader
+    }
+    if(face){
+      s.uniforms.portraitLF={value:face}
+      s.fragmentShader='uniform sampler2D portraitLF;\n'+s.fragmentShader
+    }
     s.uniforms.coatWet=damp
     const surface='varying vec3 restPoint; varying float panel;\n'
     s.vertexShader=surface+'attribute float garment;\n'+s.vertexShader.replace('#include <begin_vertex>',`
@@ -163,6 +175,24 @@ export function courierSurface(source:T.MeshStandardMaterial){
         float brow=(1.-smoothstep(.001,.013,abs(site.y-1.664)))*smoothstep(.008,.02,ax);
         diffuseColor.rgb*=1.-.17*brow;
         roughnessFactor=.54+.17*beard-.135*nose-.088*lowerLip;
+        ${face?`
+        // Register the frontal albedo to the chin, lip seam, nostrils and
+        // pupils in bind space. Fade to procedural stubble around the jaw.
+        float h=site.y;
+        float v=h<1.595?.712+(1.595-h)*4.65:
+                h<1.618?.582+(1.618-h)*5.65:
+                h<1.651?.38+(1.651-h)*6.12:.38+(1.651-h)*4.72;
+        float u=.516-.009*smoothstep(1.619,1.66,h)-site.x*4.78;
+        vec3 pigment=texture2D(portraitLF,vec2(u,1.-v)).rgb;
+        float coverage=smoothstep(.058,.098,-site.z)*(1.-smoothstep(.049,.071,ax));
+        coverage*=smoothstep(1.545,1.561,h)*(1.-smoothstep(1.696,1.712,h));
+        // Keep the animated lids and the actual eyeballs free of baked eyes.
+        float socket=length(vec2((ax-.032)/.019,(h-1.651)/.006));
+        coverage*=smoothstep(1.,1.55,socket);
+        coverage*=smoothstep(.035,.17,diffuseColor.r);
+        diffuseColor.rgb=mix(diffuseColor.rgb,pigment*vec3(.79,.76,.71),coverage*.89);
+        relief=.00012*coverage*fineLF*(pigment.g-.2);
+        `:''}
       }else if(skinLF>.5&&site.y>1.536&&site.z>.018){
         float hairline=1.573+.024*abs(site.x)*12.+.004*grain;
         float fade=smoothstep(hairline-.024,hairline+.018,site.y);
@@ -193,7 +223,29 @@ export function courierSurface(source:T.MeshStandardMaterial){
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.016,.01,.006),eyelet);
         diffuseColor.rgb+=vec3(.32,.204,.082)*brass;
         roughnessFactor=mix(roughnessFactor,.31,brass);
-      }`).replace('#include <clearcoat_normal_fragment_begin>',`
+      }
+      ${profile?`
+      // The side reference spans both temples. Stop before its eye and
+      // blend into the frontal projection, even when the head turns.
+      if(skinLF>.5&&site.y>1.54&&ax>.048){
+        float sideWeight=smoothstep(.048,.074,ax)*smoothstep(-.105,-.069,site.z);
+        sideWeight*=1.-smoothstep(.004,.036,site.z);
+        sideWeight*=smoothstep(1.548,1.574,site.y);
+        float ear=length(vec2((site.z+.009)/.023,(site.y-1.628)/.035));
+        sideWeight*=.15+.85*smoothstep(.72,1.22,ear);
+        vec2 sideUV=vec2(.376-3.78*site.z,.47+4.4*(site.y-1.628));
+        vec3 temple=texture2D(profileLF,sideUV).rgb;
+        diffuseColor.rgb=mix(diffuseColor.rgb,temple*vec3(.78,.75,.72),.87*sideWeight);
+      }else if(abs(regionLF-3.)<.25){
+        // Keep the sample within the curls above and behind the ear.
+        float crown=smoothstep(1.65,1.77,site.y);
+        vec2 curls=vec2(.194-.84*site.z+.92*site.x*crown,.44+.42*crown-.56*site.z);
+        curls+=.013*sin(49.*site.xy+28.*site.z);
+        vec3 locks=texture2D(profileLF,curls).rgb;
+        diffuseColor.rgb=diffuseColor.rgb*.51+locks*.76;
+      }
+      `:''}
+      `).replace('#include <clearcoat_normal_fragment_begin>',`
       // Add the relief gradient to the linen normal after skinning.
       vec3 dxLF=dFdx(-vViewPosition),dyLF=dFdy(-vViewPosition);
       vec3 alongLF=cross(dyLF,normal),acrossLF=cross(normal,dxLF);
