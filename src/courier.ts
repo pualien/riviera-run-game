@@ -10,7 +10,8 @@ export function tailor(g:T.BufferGeometry){
   const smooth=T.MathUtils.smoothstep
   const fabric=new Uint8Array(p.count)
   const lace=new T.Color('#977c5a')
-  let laceVertex=0
+  const radial=new T.Vector3(),normal=new T.Vector3()
+  let laceVertex=0,hairVertex=0
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i),region=-uv.getY(i),a=Math.abs(x)
     const r=color.getX(i),green=color.getY(i)
@@ -25,7 +26,23 @@ export function tailor(g:T.BufferGeometry){
       const comb=.004*part*Math.sin(36*z+12*x)
       p.setXYZ(i,x*(1-.074*side*tip)-top*.006+comb,y+lift-.013*part,
         z*(1-.084*tip*(1-front))+.012*front*tip-.006*part*front)
-      light=.67+.48*top+.13*Math.sin(x*330+y*107+z*85)
+      // The scalp grid precedes the seven-row, three-vertex locks in
+      // scripts/courier.mjs. Carry a lateral fibre coordinate along each lock.
+      const k=hairVertex++-14*36
+      if(k>=0){
+        const lock=Math.floor(k/21),u=Math.floor(k%21/3)/6
+        uv.setX(i,lock*.618+(k%3-1)*.11+.018*Math.sin(u*5+lock))
+      }
+      const sweep=front*smooth(y,1.67,1.745)
+      const curl=Math.sin(58*(y-1.69)+21*x)
+      p.setX(i,p.getX(i)+sweep*(.009+.008*curl))
+      p.setY(i,p.getY(i)+sweep*(.001-.004*Math.sin(x*59))-.006*smooth(y,1.77,1.80))
+      p.setZ(i,p.getZ(i)+sweep*(.006*curl-.005))
+      // Blend the ridge facets towards the ellipsoid of the scalp.
+      radial.set(x*1.35,y-1.677,(z+.009)*.84).normalize()
+      normal.fromBufferAttribute(g.attributes.normal,i).lerp(radial,.71).normalize()
+      g.attributes.normal.setXYZ(i,normal.x,normal.y,normal.z)
+      light=.57+.38*top
     }else if(region===2&&Math.abs(r-lace.r)<.003&&Math.abs(green-lace.g)<.003){
       // Four braided cords per boot, seven cross sections of six vertices.
       // Bend the existing tubes into pairs of crossed laces on the vamp.
@@ -44,6 +61,12 @@ export function tailor(g:T.BufferGeometry){
       p.setZ(i,z-oldZ+depth+curve-(over?.006:.003)*arch)
       light=.86+.19*arch
     }else if(region===4){
+      // Widen the iris and its limbal ring around the pupil, preserving
+      // the eye plane so the glancing morph still tracks the cornea.
+      if(r<.12||r>.72){
+        const dx=(a-.032)*.16
+        p.setXYZ(i,x+Math.sign(x)*dx,y-.00038+.08*(y-1.6521),z+.38*dx)
+      }
       // Soft shadow under the upper lid, leaving the corneal glint clear.
       light=r>.7?1:1-.18*smooth(r,.12,.55)-.4*smooth(y,1.65,1.655)
     }else if(region===1&&y>1.49&&z>0){
@@ -63,6 +86,8 @@ export function tailor(g:T.BufferGeometry){
       const corner=smooth(a,.008,.023)*(1-smooth(a,.023,.032))*(1-smooth(Math.abs(y-1.595),.002,.013))
       p.setXYZ(i,x*(1+.039*jaw+.021*cheek),p.getY(i)-.004*chin*jaw+corner*(x<0?.0015:.0006),
         z-.004*chin*jaw-.0025*cheek)
+      // Recess the brow ridge into its textured arch.
+      if(y>1.66&&y<1.673&&z<-.089&&r<.12)p.setZ(i,z+.006)
       // Broaden the chin and soften the break from nose bridge to tip.
       const tip=smooth(-z,.12,.143)*(1-smooth(a,.006,.02))
       p.setZ(i,p.getZ(i)+.004*tip)
@@ -95,11 +120,15 @@ export function tailor(g:T.BufferGeometry){
 
 // Rest coordinates keep beard grain, washed canvas and rain stains attached
 // to the same point on the moving skin. Reuse the existing linen samplers.
-export function courierSurface(source:T.MeshStandardMaterial,face:T.Texture|null,profile:T.Texture|null){
+export function courierSurface(source:T.MeshStandardMaterial,face:T.Texture|null,profile:T.Texture|null,wear:T.Texture|null){
   const mat=source.clone(),damp={value:0}
-  mat.customProgramCacheKey=()=>`courier-canvas-${!!face}-${!!profile}`
+  mat.customProgramCacheKey=()=>`courier-canvas-${!!face}-${!!profile}-${!!wear}`
   mat.onBeforeCompile=(s,r)=>{
     source.onBeforeCompile(s,r)
+    if(wear){
+      s.uniforms.wearLF={value:wear}
+      s.fragmentShader='uniform sampler2D wearLF;\n'+s.fragmentShader
+    }
     if(profile){
       s.uniforms.profileLF={value:profile}
       s.fragmentShader='uniform sampler2D profileLF;\n'+s.fragmentShader
@@ -198,11 +227,26 @@ export function courierSurface(source:T.MeshStandardMaterial,face:T.Texture|null
         float fade=smoothstep(hairline-.024,hairline+.018,site.y);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.019,.012)*(.72+grain),fade*.87);
       }else if(abs(regionLF-3.)<.25){
-        float strand=site.x+.31*site.y+.21*site.z+.005*sin(68.*site.z+32.*site.y);
+        float strand=.044*vMapUv.x+.001*sin(68.*site.z+32.*site.y);
         float fibre=sin(2140.*strand+.68*sin(381.*strand))*fineLF;
         float roots=1.-smoothstep(1.62,1.758,site.y);
         diffuseColor.rgb*=(.86+.44*grain+.15*fibre)*(1.-.26*roots);
         roughnessFactor=.58+.09*roots-.07*fibre-.21*coatWet;
+      }else if(regionLF>3.5){
+        vec2 iris=vec2(ax-.032,site.y-1.65172);
+        float radius=length(iris);
+        float lid=smoothstep(.001,.004,iris.y);
+        float corner=smoothstep(.006,.014,abs(iris.x));
+        if(diffuseColor.r<.12){
+          float rays=sin(39.*atan(iris.y,iris.x)+grain*3.);
+          float rim=1.-smoothstep(.0041,.0055,radius);
+          float ring=smoothstep(.0026,.0034,radius)*rim;
+          diffuseColor.rgb=vec3(.012,.008,.006)+vec3(.103,.051,.017)*ring*(.92+.25*rays*fineLF);
+          roughnessFactor=.18;
+        }else if(diffuseColor.r<.72){
+          diffuseColor.rgb*=mix(vec3(.82,.83,.88),vec3(.58,.4,.36),corner);
+        }
+        diffuseColor.rgb*=1.-.49*lid;
       }else if(abs(regionLF-2.)<.25){
         float sole=1.-smoothstep(.029,.034,site.y);
         float welt=1.-smoothstep(.002,.005,abs(site.y-.037));
@@ -224,6 +268,24 @@ export function courierSurface(source:T.MeshStandardMaterial,face:T.Texture|null
         diffuseColor.rgb+=vec3(.32,.204,.082)*brass;
         roughnessFactor=mix(roughnessFactor,.31,brass);
       }
+      ${wear?`
+      // Mirror within each atlas tile. Use the uncorrected red channel as
+      // a detail mask so wardrobe dyes and wet darkening remain intact.
+      bool bootLF=abs(regionLF-2.)<.25;
+      if((panel>.5||bootLF)&&widthLF<.015){
+        vec2 plane=bootLF?vec2(site.x+.61*site.y,site.z-.58*site.y):
+                         site.xy+site.z*vec2(.65,-.42);
+        vec2 tile=bootLF?vec2(0.,0.):vec2(step(1.5,panel),.5);
+        vec2 local=abs(fract(plane*1.76+.27)*2.-1.);
+        float value=texture2D(wearLF,tile+.015+.47*local).r;
+        float mean=bootLF?.27:(panel<1.5?.66:.335);
+        float detail=clamp((value-mean)*2.65,-.46,.65)*(1.-smoothstep(.004,.015,widthLF));
+        diffuseColor.rgb*=1.+detail;
+        diffuseColor.rgb+=vec3(.043,.029,.019)*max(0.,detail);
+        relief+=detail*.00034;
+        roughnessFactor=clamp(roughnessFactor+.1*detail,.22,1.);
+      }
+      `:''}
       ${profile?`
       // The side reference spans both temples. Stop before its eye and
       // blend into the frontal projection, even when the head turns.
@@ -237,12 +299,10 @@ export function courierSurface(source:T.MeshStandardMaterial,face:T.Texture|null
         vec3 temple=texture2D(profileLF,sideUV).rgb;
         diffuseColor.rgb=mix(diffuseColor.rgb,temple*vec3(.78,.75,.72),.87*sideWeight);
       }else if(abs(regionLF-3.)<.25){
-        // Keep the sample within the curls above and behind the ear.
-        float crown=smoothstep(1.65,1.77,site.y);
-        vec2 curls=vec2(.194-.84*site.z+.92*site.x*crown,.44+.42*crown-.56*site.z);
-        curls+=.013*sin(49.*site.xy+28.*site.z);
+        // Sample along the locks rather than across the head.
+        vec2 curls=vec2(.26+1.32*(site.y-1.68),.79+.092*sin(vMapUv.x*6.28));
         vec3 locks=texture2D(profileLF,curls).rgb;
-        diffuseColor.rgb=diffuseColor.rgb*.51+locks*.76;
+        diffuseColor.rgb=diffuseColor.rgb*.61+locks*.67;
       }
       `:''}
       `).replace('#include <clearcoat_normal_fragment_begin>',`

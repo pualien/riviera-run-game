@@ -582,12 +582,13 @@ export function crowdDetail(indices:Uint16Array){
 
 export async function loadPeople(){
   const textures=new T.TextureLoader()
-  const [courier,fabric,linenNR,far,face,profile]=await Promise.all([
+  const [courier,fabric,linenNR,far,face,profile,wear]=await Promise.all([
     new GLTFLoader().loadAsync('./models/courier.glb'),
     textures.loadAsync('./models/linen.webp'),textures.loadAsync('./models/linen-nr.webp'),
     new T.FileLoader().setResponseType('arraybuffer').loadAsync('./models/courier-far.bin'),
     textures.loadAsync('./models/courier-face.webp').catch(()=>null),
-    textures.loadAsync('./models/courier-profile.webp').catch(()=>null)
+    textures.loadAsync('./models/courier-profile.webp').catch(()=>null),
+    textures.loadAsync('./models/courier-wear.webp').catch(()=>null)
   ])
   const jacket=part(courier.scene,'Jacket') as T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>
   fabric.colorSpace=T.SRGBColorSpace
@@ -648,7 +649,7 @@ export async function loadPeople(){
   const detail=crowdDetail(new Uint16Array(far as ArrayBuffer))
   if(face)face.colorSpace=T.SRGBColorSpace
   if(profile)profile.colorSpace=T.SRGBColorSpace
-  const player=courierSurface(jacket.material,face,profile)
+  const player=courierSurface(jacket.material,face,profile,wear)
   return {coatWet:player.damp,quayLight,person:(style?:Style)=>{
     const actor=person(courier,wardrobe,style,detail)
     if(!style||style==='courier')(part(actor.root,'Jacket') as T.SkinnedMesh).material=player.mat

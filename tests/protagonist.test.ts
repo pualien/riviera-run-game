@@ -252,3 +252,25 @@ test('A greeting moves pupils before the head, keeps the whites still and releas
   assert.ok(frame().smile<.01)
   assert.deepEqual(frame(1/60,true),{eyes:0,smile:0,squint:0})
 })
+
+test('Courier locks follow the scalp and both eyes close on the lid line',async()=>{
+  const actor=person(await rig,new Map())
+  const mesh=actor.root.getObjectByName('Jacket') as SkinnedMesh
+  const {position,normal,uv}=mesh.geometry.attributes
+  const blink=mesh.geometry.morphAttributes.position![mesh.morphTargetDictionary!.Blink]
+  const eyes=new Set<number>()
+  let locks=0
+  for(let i=0;i<position.count;i++){
+    if(uv.getY(i)===-3&&uv.getX(i)!==0){
+      assert.ok(Math.abs(new Vector3().fromBufferAttribute(normal,i).length()-1)<1e-5)
+      locks++
+    }
+    if(uv.getY(i)!==-4)continue
+    const x=position.getX(i)
+    eyes.add(Math.sign(x))
+    const closed=1.649+(Math.abs(x)-.032)*.0785
+    assert.ok(Math.abs(position.getY(i)+blink.getY(i)-closed)<1e-6)
+  }
+  assert.equal(eyes.size,2)
+  assert.ok(locks>2000)
+})
