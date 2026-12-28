@@ -526,6 +526,12 @@ export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:
       head.rotation.y=.23*Math.sin(seconds*.89*shift)+.067*Math.sin(seconds*2.7)
       head.rotation.x=(style==='Lina'?-.16:-.055)+.055*Math.cos(seconds*2.24*shift)
     }
+    // Bring both hands around the wheel in the seated pose. Release the
+    // left grip before handing control back to the walking overlay.
+    if(style==='courier'){
+      const seated=action==='seated'?1:action==='enter'?progress:action==='exit'?1-progress:0
+      mesh.morphTargetInfluences![mesh.morphTargetDictionary!['Close grip']]=.86*T.MathUtils.smoothstep(seated,.55,.95)
+    }
     // Cancel wrist rotation on the suspended case so gravity still reads.
     if(action==='carry'){
       hand.parent!.getWorldQuaternion(q)

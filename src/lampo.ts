@@ -120,3 +120,30 @@ export function rearView(scene:T.Scene,mount:T.Group,body:T.Group,renderer:T.Web
     }
   }
 }
+
+// In body coordinates, measured with the driver at (-.37,.13,0), scale .85.
+export const lampoWheel={x:-.386,y:.964,z:-.404,radius:.164}
+
+export function lampoDriver(root:T.Group){
+  const joints=['Spine','Neck','ArmL','ArmR','ForearmL','ForearmR'].map(name=>root.getObjectByName(name)!)
+  const [spine,neck,left,right,elbowL,elbowR]=joints
+  const rest=joints.map(b=>b.quaternion.clone())
+  let posed=false
+  return (active:boolean)=>{
+    if(!active){
+      if(posed)joints.forEach((b,i)=>b.quaternion.copy(rest[i]))
+      posed=false
+      return
+    }
+    if(!posed)joints.forEach((b,i)=>rest[i].copy(b.quaternion))
+    posed=true
+    // Seated clip, with separate reaches to the nine and three o'clock
+    // grips. Counter the forward lean at the neck to keep the horizon level.
+    spine.rotation.x=.11
+    neck.rotation.x=-.11
+    left.rotation.set(.988,-.126,.084)
+    right.rotation.set(.959,.157,-.084)
+    elbowL.rotation.x=1.124
+    elbowR.rotation.x=1.215
+  }
+}

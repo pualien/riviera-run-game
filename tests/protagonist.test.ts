@@ -1,3 +1,4 @@
+import {lampoDriver,lampoWheel} from '../src/lampo'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -82,7 +83,9 @@ test('Free fingers relax at rest, tense on a sprint and release the overlay for 
     const {position,skinIndex}=mesh.geometry.attributes
     assert.equal(mesh.skeleton.bones[skinIndex.getX(i)].name,'HandR')
     fingers[Math.round((position.getZ(i)+.033)/.02)] += 7
-    for(let k=1;k<7;k++)assert.equal(delta.getY(i+k),delta.getY(i))
+    // Sections rotate as the digit flexes. Their centres stay on the
+    // same finger even when the outside edge moves farther than the pad.
+    for(let k=1;k<7;k++)assert.ok(Math.abs(delta.getY(i+k)-delta.getY(i))<.021)
     i+=6
   }
   assert.deepEqual(fingers,[42,42,42,42])
@@ -273,4 +276,54 @@ test('Courier locks follow the scalp and both eyes close on the lid line',async(
   }
   assert.equal(eyes.size,2)
   assert.ok(locks>2000)
+})
+
+test('Both hands have rounded tips and release the driving pose before handoff',async()=>{
+  const actor=person(await rig,new Map())
+  const mesh=actor.root.getObjectByName('Jacket') as SkinnedMesh
+  const {position,uv,skinIndex}=mesh.geometry.attributes
+  const ids=mesh.morphTargetDictionary!,values=mesh.morphTargetInfluences!
+  for(const side of ['L','R']){
+    const hand=mesh.skeleton.bones.findIndex(b=>b.name==='Hand'+side)
+    const delta=mesh.geometry.morphAttributes.position![ids[side==='R'?'Relax fingers':'Close grip']]
+    let count=0
+    for(let i=0;i<position.count;i++){
+      if(!delta.getY(i))continue
+      assert.equal(skinIndex.getX(i),hand)
+      const height=(k:number)=>position.getY(k)+(side==='R'?delta.getY(k):0)
+      if(count%6===0){
+        const tip=Array.from({length:7},(_,k)=>height(i+k))
+        assert.ok(Math.max(...tip)-Math.min(...tip)>.002)
+        assert.ok(uv.getX(i+(side==='R'?7:10))>.8)
+      }
+      count++
+      i+=6
+    }
+    assert.equal(count,24)
+  }
+  actor.update(.016,0,'seated')
+  assert.ok(values[ids['Close grip']]>.8)
+  actor.update(.016,0,'handoff',.5)
+  assert.equal(values[ids['Close grip']],0)
+})
+
+test('Lampo driver reaches the rim with both hands and releases the pose in other vehicles',async()=>{
+  const actor=person(await rig,new Map()),root=actor.root
+  root.position.set(-.37,.13,0)
+  root.scale.setScalar(.85)
+  const pose=lampoDriver(root)
+  actor.update(0,0,'seated')
+  const rest=root.getObjectByName('ArmL')!.quaternion.clone()
+  for(let i=0;i<5;i++){
+    actor.update(.016,0,'seated')
+    pose(true)
+    for(const side of [-1,1]){
+      const wrist=root.getObjectByName(side===1?'HandR':'HandL')!
+      const grip=wrist.localToWorld(new Vector3(side*.012,-.066,-.012))
+      const {x,y,z,radius}=lampoWheel
+      assert.ok(grip.distanceTo(new Vector3(x+side*radius,y,z))<.003)
+    }
+  }
+  pose(false)
+  assert.ok(root.getObjectByName('ArmL')!.quaternion.equals(rest))
 })

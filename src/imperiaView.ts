@@ -1,3 +1,4 @@
+import {lampoDriver} from './lampo'
 import {CourierFocus,eyeExposure} from './courierFocus'
 import {courierMotion} from './courier'
 import {villaApproach,cascioneShops} from './streetApproachArt'
@@ -112,6 +113,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   hinterland(scene,tex.stone)
   const fountain=landmarks(scene),wind=beach(scene,tex)
   const car=makeLampo(),walker=models.person('courier'),driver=models.person('courier')
+  const wheelPose=lampoDriver(driver.root)
   const motion=courierMotion(walker.root),focus=new CourierFocus()
   function soleHeight(x:number,z:number){
     const d=lip(x)-z
@@ -741,7 +743,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     passenger.root.visible=!!v.career?.job?.loaded&&v.career.job.kind==='taxi'
     if(passenger.root.visible)passenger.update(dt,0,'seated')
     driver.root.visible=v.driving
-    if(v.driving){driver.jacket(fabrics[s.life.outfit]);driver.update(dt,0,'seated')}
+    if(v.driving){driver.jacket(fabrics[s.life.outfit]);driver.update(dt,0,'seated');wheelPose(!f)}
     const onLand=!v.swimming&&!v.climb&&!boat&&!lift
     const groundY=onLand&&!v.driving?soleHeight(p.x,p.z):y+.04
     const cut=reset||lastCar!==v.car||lastDrive!==v.driving||look.center

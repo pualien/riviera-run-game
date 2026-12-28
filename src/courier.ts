@@ -69,6 +69,12 @@ export function tailor(g:T.BufferGeometry){
       }
       // Soft shadow under the upper lid, leaving the corneal glint clear.
       light=r>.7?1:1-.18*smooth(r,.12,.55)-.4*smooth(y,1.65,1.655)
+    }else if(region===1&&y>.89&&y<1.07&&a>.19){
+      // A fuller extensor mass towards the elbow, tapering to the watch.
+      const muscle=smooth(y,.91,.989)*(1-smooth(y,1.005,1.055))
+      const centre=.278-.16*(y-.93)
+      p.setX(i,x+Math.sign(x)*muscle*((a-centre)*.13+.002))
+      p.setZ(i,z+muscle*(.13*z+.003))
     }else if(region===1&&y>1.49&&z>0){
       const nape=smooth(y,1.552,1.599)*smooth(z,.01,.054)
       const collar=1-smooth(y,1.514,1.546)
@@ -104,6 +110,17 @@ export function tailor(g:T.BufferGeometry){
         const opening=(1-smooth(a,0,.104))*smooth(-z,.03,.095)*smooth(y,1.46,1.508)
         p.setY(i,y-.032*opening)
         p.setZ(i,z*(1-.26*lining)-.005*opening)
+      }
+      if(fabric[i]===1){
+        const shoulder=smooth(y,1.22,1.39)*(1-smooth(y,1.40,1.48))*smooth(a,.14,.26)
+        const waist=(1-smooth(Math.abs(y-1.13),.01,.16))*(1-smooth(a,.155,.194))
+        p.setX(i,p.getX(i)+Math.sign(x)*(.014*shoulder-.008*waist*smooth(a,.08,.16)))
+        p.setY(i,p.getY(i)+.009*shoulder)
+      }else if(fabric[i]===2&&y<.56){
+        const calf=1-smooth(Math.abs(y-.384),.014,.125)
+        const ankle=1-smooth(Math.abs(y-.243),.012,.098)
+        p.setX(i,x+(x-Math.sign(x)*.102)*(.045*calf-.088*ankle))
+        p.setZ(i,z+.009*calf-.064*ankle*z)
       }
       // Contact darkening beneath the strap, the shoulder seam and the cuffs.
       const strap=Math.abs(x-(y-1.31)*.686)
@@ -182,6 +199,16 @@ export function courierSurface(source:T.MeshStandardMaterial,face:T.Texture|null
           diffuseColor.rgb*=1.+.14*fold-.29*seam+.39*stitch;
           roughnessFactor=clamp(roughnessFactor-.045*fold,.29,1.);
         }
+      }else if(skinLF>.5&&site.y<1.07){
+        float wrist=1.-smoothstep(.001,.006,abs(site.y-.875));
+        float joint=1.-smoothstep(.002,.009,abs(site.y-.804));
+        float tendon=sin(313.*site.z+32.*site.y)*smoothstep(.286,.31,ax);
+        float nail=smoothstep(.42,.59,vMapUv.x);
+        diffuseColor.rgb*=vec3(.94,.88,.86)*(.92+.19*grain-.09*wrist+.039*tendon);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.99,.88,.84),joint);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.56,.29,.21),.82*nail);
+        roughnessFactor=.58-.21*nail;
+        relief=.00044*nail+.00032*tendon-.00025*wrist;
       }else if(skinLF>.5&&site.y>1.54&&site.z<-.018){
         float jaw=site.y-.037*pow(ax*12.,2.)-.014*smoothstep(.047,.075,ax);
         float beard=1.-smoothstep(1.582,1.606,jaw+.006*(grain-.28));
@@ -317,24 +344,68 @@ export function courierSurface(source:T.MeshStandardMaterial,face:T.Texture|null
   return {mat,damp}
 }
 
-// The original mesh holds a case. Unroll the right fingertips in bind
-// space for free walking only, leaving the grip socket and palm intact.
+// Six seven-sided sections per digit in scripts/courier.mjs, tip to palm.
+// Keep the right hand's extra root section and both thumbs on the bind rig.
+// Dimensions are in millimetres. Rotate each section across the finger,
+// otherwise the tips collapse into blades as the hand uncurls.
+function shapeDigits(mesh:T.SkinnedMesh,open:T.BufferAttribute){
+  const g=mesh.geometry,{position,skinIndex,uv,normal}=g.attributes
+  const close=g.morphAttributes.position!.find(a=>a.name==='Close grip')!
+  const relaxed=[
+    [284,744,-.62,2.6],[286,747,-.58,6.6],[292,758,-.44,7.8],
+    [299,777,-.23,8.7],[302,799,.04,9.6],[296,822,.22,9.8]
+  ]
+  const curled=[
+    [274,805,-3.04,2.6],[274,794,-2.76,6.6],[281,786,-2.18,7.8],
+    [294,782,-1.54,8.7],[307,787,-.66,9.6],[311,805,.13,9.8]
+  ]
+  for(const side of [-1,1]){
+    const right=side>0
+    const bone=mesh.skeleton.bones.findIndex(b=>b.name===(right?'HandR':'HandL'))
+    const target=right?open:close
+    for(let i=0;i<position.count;i++){
+      if(skinIndex.getX(i)!==bone)continue
+      const finger=Math.round((position.getZ(i)+.033)/.02)
+      if(finger<0||finger>3)continue
+      const offset=[9,0,5,17][finger]
+      if(Math.abs(position.getY(i)*1000-(right?805:746+offset))>.01||
+         Math.abs(position.getX(i)*1000-(right?277:-270))>.01)continue
+      for(let j=0;j<6;j++){
+        const [x,y,angle,r]=relaxed[j],[cx,cy,bend]=curled[j]
+        const weight=1-j/5,scale=[.96,1,.95,.83][finger]
+        for(let k=0;k<7;k++){
+          const index=i+j*7+k,t=k*Math.PI*2/7,c=side*Math.cos(t),s=Math.sin(t)
+          const radial=r*scale*c
+          const z=-33+20*finger+r*scale*s
+          const freeX=side*(x+radial*Math.cos(angle))
+          const freeY=y+radial*Math.sin(angle)+offset*weight
+          const freeZ=z+(finger-1.5)*1.6*weight
+          const heldX=side*(cx+radial*Math.cos(bend))
+          const heldY=cy+radial*Math.sin(bend)
+          const factor=side*.001
+          if(right)position.setXYZ(index,heldX*.001,heldY*.001,z*.001)
+          else position.setXYZ(index,freeX*.001,freeY*.001,freeZ*.001)
+          target.setXYZ(index,(freeX-heldX)*factor,(freeY-heldY)*factor,(freeZ-z)*factor)
+          normal.setXYZ(index,side*c*Math.cos(angle),c*Math.sin(angle),s)
+          // Reserve the unused U channel of bare skin for the nail bed.
+          uv.setX(index,j<3?Math.max(0,c)*[.36,1,.56][j]:0)
+        }
+      }
+      i+=41
+    }
+  }
+}
+
 export function courierTargets(mesh:T.SkinnedMesh){
-  const g=mesh.geometry,{position:p,skinIndex,uv}=g.attributes
-  const hand=mesh.skeleton.bones.findIndex(b=>b.name==='HandR')
+  const g=mesh.geometry,{position:p,uv}=g.attributes
   const open=new T.BufferAttribute(new Float32Array(p.count*3),3)
   const effort=new T.BufferAttribute(new Float32Array(p.count*3),3)
   const smile=new T.BufferAttribute(new Float32Array(p.count*3),3)
   const squint=new T.BufferAttribute(new Float32Array(p.count*3),3)
   const glance=new T.BufferAttribute(new Float32Array(p.count*3),3)
   const blink=g.morphAttributes.position!.find(a=>a.name==='Blink')!
-  const rings=[
-    // curled height, centre, relaxed height, centre, length adjustment
-    [.805,.274,.746,.273,1],[.794,.274,.748,.278,1],
-    [.786,.281,.754,.288,.93],[.782,.294,.765,.298,.76],
-    [.787,.307,.779,.303,.55],[.805,.311,.801,.303,.22]
-  ]
-  const stagger=[.009,0,.005,.017],smooth=T.MathUtils.smoothstep
+  shapeDigits(mesh,open)
+  const smooth=T.MathUtils.smoothstep
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
     const eye=uv.getY(i)===-4
@@ -347,17 +418,7 @@ export function courierTargets(mesh:T.SkinnedMesh){
     if(eye||uv.getY(i)===-1&&y>1.635){
       squint.setXYZ(i,0,.37*blink.getY(i),.37*blink.getZ(i))
     }
-    if(skinIndex.getX(i)===hand){
-      const ring=rings.find(([h,c])=>Math.abs(h-y)<.00001&&Math.abs(x-c)<.012)
-      if(ring){
-        // The widest knuckles overlap in Z. All seven vertices of a ring
-        // belong to the same digit, identified by its first (zero-angle) point.
-        const finger=Math.round((z+.033)/.02)
-        const [,,height,c,weight]=ring
-        for(let k=0;k<7;k++)open.setXYZ(i+k,c-ring[1],height+stagger[finger]*weight-y,(finger-1.5)*.002*weight)
-        i+=6
-      }
-    }else if(uv.getY(i)===-1&&y>1.53&&z<-.065){
+    if(uv.getY(i)===-1&&y>1.53&&z<-.065){
       const a=Math.abs(x)
       const brow=smooth(y,1.656,1.664)*(1-smooth(y,1.669,1.682))*(1-smooth(a,.024,.054))
       const jaw=(1-smooth(y,1.588,1.603))*(1-smooth(a,.028,.068))

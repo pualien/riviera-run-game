@@ -1,4 +1,4 @@
-import {cabin,wipers} from './lampo'
+import {cabin,wipers,lampoWheel} from './lampo'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {batch} from './bikes'
@@ -347,12 +347,12 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false){
     // Hood seams follow the fall toward the nose.
     if(!lampo)p.rail(seal,.006,v(s*.59,heightAt(-1.93)+.002,-1.93),v(s*.68,waist+.002,nose))
   }
-  const hubY=waist+.145
-  p.append(new T.TorusGeometry(.164,.019,7,28).rotateX(-.39),dark,-.386,hubY,-.585)
-  p.rail(seal,.042,v(-.386,hubY,-.58),v(-.386,waist+.035,-.875))
+  const {x:hubX,y:hubY,z:hubZ,radius}=lampo?lampoWheel:{x:-.386,y:waist+.145,z:-.585,radius:.164}
+  p.append(new T.TorusGeometry(radius,lampo?.013:.019,7,28).rotateX(-.39),dark,hubX,hubY,hubZ)
+  p.rail(seal,.042,v(hubX,hubY,hubZ+.005),v(-.386,waist+.035,-.875))
   for(let i=0;i<3;i++){
     const a=i*2*Math.PI/3
-    p.rail(alloy,.014,v(-.386,hubY,-.585),v(-.386+.156*Math.sin(a),hubY+.144*Math.cos(a),-.585-.059*Math.cos(a)))
+    p.rail(alloy,.014,v(hubX,hubY,hubZ),v(hubX+.156*Math.sin(a),hubY+.144*Math.cos(a),hubZ-.059*Math.cos(a)))
   }
   p.box(dark,.245,.068,.059,0,height-.142,wind+.061,.024)
   p.rail(seal,.014,v(0,height-.132,wind+.061),v(0,height-.052,wind+.061))
