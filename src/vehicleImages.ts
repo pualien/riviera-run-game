@@ -31,6 +31,7 @@ function registration(number:string){
 // Project in model space before suspension, steering and instance transforms.
 // The original batched parts have no UVs. Keep their draw calls and lamp states.
 export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds:T.Texture,model?:string){
+  const port=root.name==='Porto',blue=model==='Marina'
   const plate=registration(model?'IM'+String(100+model.charCodeAt(0)*3+model.length)+'RR':pickup?'IS482LF':'IS316LF')
   const badge=paint(512,80,g=>{
     g.font='bold italic 66px Arial';g.fillStyle='white'
@@ -41,7 +42,7 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
   function detail(name:string,declaration:string,chunk:string,code:string){
     const mesh=root.getObjectByName(name) as T.Mesh<T.BufferGeometry,T.Material>
     if(name==='Coachwork')mesh.material.addEventListener('dispose',()=>{plate.dispose();badge.dispose()})
-    mesh.material.customProgramCacheKey=()=>name+'-imperia'
+    mesh.material.customProgramCacheKey=()=>name+(port?'-porto':blue?'-marina':'-imperia')
     mesh.material.onBeforeCompile=s=>{
       if(name==='Glazing'){
         s.uniforms.streetLightField={value:survey.light.texture}
@@ -55,7 +56,7 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
       s.fragmentShader='varying vec3 part;\n'+declaration+'\n'+s.fragmentShader.replace(chunk,chunk+'\n'+code)
     }
   }
-  detail('Coachwork','uniform sampler2D enamel, registration, badge; uniform vec2 plateY; uniform float rain;',
+  detail('Coachwork','uniform sampler2D enamel, registration, badge, skyPhoto; uniform vec2 plateY; uniform float rain, evening;',
     '#include <roughnessmap_fragment>',`
     vec2 uvBody=vec2(part.x+part.z*.63,part.y-part.z*.34);
     float scuff=texture2D(enamel,uvBody*.68).r;
@@ -65,6 +66,26 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
     // Separate rubber, metal and paint finishes within the batched shell.
     float trim=1.-smoothstep(.012,.054,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));
     roughnessFactor=mix(roughnessFactor*.78,.64,trim);
+    ${blue?`
+    vec3 nPaint=normalize(vNormal),viewPaint=normalize(vViewPosition);
+    vec3 reflected=inverseTransformDirection(reflect(-viewPaint,nPaint),viewMatrix);
+    vec2 horizon=vec2(.722+atan(reflected.x,-reflected.z)*.159155,asin(clamp(reflected.y,0.,.999))*.63662);
+    float bluePaint=smoothstep(.04,.12,diffuseColor.b-diffuseColor.r);
+    float glint=pow(1.-clamp(dot(viewPaint,nPaint),0.,1.),3.);
+    diffuseColor.rgb+=texture2D(skyPhoto,horizon).rgb*bluePaint*(.051+.32*glint)
+        *smoothstep(.0,.25,reflected.y)*(1.-evening*.86);
+    `:''}
+    ${port?`
+    // Salt spray gathers under the pressed rails, with chips near latches.
+    float metalEdge=min(abs(part.y-.914),abs(part.y-1.304));
+    float lip=1.-smoothstep(.006,.054,metalEdge);
+    float gate=step(-.32,part.z)*step(.855,part.y)*step(1.33,part.y);
+    float spots=texture2D(enamel,uvBody*4.3).r;
+    float salt=smoothstep(.22,.49,.63*spots+.37*scuff);
+    float oxide=gate*lip*salt;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.21,.066,.018),oxide*.87);
+    roughnessFactor=mix(roughnessFactor,.83,oxide);
+    `:''}
     vec2 badgeUV=vec2(part.x,part.y-plateY.y-.112)/vec2(.332,.05)+.5;
     float chrome=texture2D(badge,badgeUV).a;
     if(part.z>2.029 && all(lessThan(abs(badgeUV-.5),vec2(.5)))){

@@ -19,7 +19,8 @@ import {quayCrossing,crossingX,quayIndicator,quayPose,stopX,carStopX,customer,te
 import {imperia,person,type Visit} from './imperia'
 import {photograph} from './imperiaPhotos'
 import type {loadPeople} from './models'
-import {makeCar} from './motorpool'
+import {makeCar,quayCoupe} from './motorpool'
+import {portTruck} from './portTruck'
 import {paint,perturb,type surfaces} from './surfaces'
 
 type Textures=Awaited<ReturnType<typeof surfaces>>
@@ -379,14 +380,14 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
   const contact=new T.InstancedMesh(new T.PlaneGeometry(4.5,2.65).rotateX(-Math.PI/2),shade,cafes.length)
   cafes.forEach(({x,z},i)=>contact.setMatrixAt(i,new T.Matrix4().makeTranslation(x,1.235,z)))
   root.add(contact)
-  const pickup=makeCar('pickup',0x5c8481)
+  const pickup=portTruck()
   const shadow=new T.Mesh(new T.PlaneGeometry(3.2,5.4).rotateX(-Math.PI/2),shade)
   shadow.position.y=.045
   vehicleImages(pickup.root,true,lights,tex.clouds)
   pickup.root.add(shadow)
   root.add(pickup.root)
   const driver=models.person('crew')
-  driver.root.position.set(-.37,.29,0);driver.root.scale.setScalar(.85)
+  driver.root.position.set(-.37,.579,-1.099);driver.root.scale.setScalar(.85)
   pickup.root.add(driver.root)
   const crew=quayCrew(root,models,shade)
   const steer=passing()
@@ -405,14 +406,15 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
   })
   function roadUser(index:number,bike:boolean){
     const rider=models.person(locals[index+2])
-    const car=bike?undefined:makeCar(index?'coupe':'sedan',index?0x345268:0xe9daac)
+    const car=bike?undefined:index?quayCoupe():makeCar('sedan',0xe9daac)
+    if(car&&index)vehicleImages(car.root,false,lights,tex.clouds,'Marina')
     const moto=bike?streetScooter({...scooter,color:index===1?0xb5382e:0xf9cb5b}):undefined
     const vehicle=car?.root??moto!.root
     const contact=new T.Mesh(new T.PlaneGeometry(bike?1.35:3.2,bike?2.45:5.4).rotateX(-Math.PI/2),shade)
     contact.position.y=.008
     vehicle.add(contact,rider.root)
     root.add(vehicle)
-    rider.root.position.set(bike?0:-.37,bike?.31:.29,bike?.16:0)
+    rider.root.position.set(bike?0:-.37,bike?.31:index?.13:.29,bike?.16:0)
     rider.root.scale.setScalar(bike?.9:.85)
     rider.update(0,0,'seated')
     if(bike){
@@ -513,7 +515,8 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
     if(pickup.root.visible){
       pickup.root.position.set(a.x,imperia.height(a.x,a.z)+.035,a.z)
       pickup.root.rotation.y=-a.heading
-      pickup.update(s,0,(v.deliverySpeed??0)<1,0,dusk,v.tick)
+      const bend=servicePose(s+1).heading-a.heading
+      pickup.update(s,Math.atan(2.4*Math.sin(bend)),(v.deliverySpeed??0)<1,dusk,v.tick)
       driver.detail(Math.hypot(p.x-a.x,p.z-a.z))
       driver.update(dt,0,'seated')
     }

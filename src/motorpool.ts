@@ -51,7 +51,7 @@ function label(p:Parts,words:string,ink:number,h:number,start:T.Vector3,right:T.
 }
 
 // One mesh draw per car for all four independently steered and rolling wheels.
-function runningGear(utility:boolean,sport:boolean){
+export function runningGear(utility:boolean,sport:boolean,port?:'steel'|'alloy'){
   const p=batch(),r=utility?.36:.318,hub=utility?.194:sport?.215:.18
   const band=(profile:number[][],color:number)=>{
     const g=new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),40).rotateZ(-Math.PI/2)
@@ -68,11 +68,23 @@ function runningGear(utility:boolean,sport:boolean){
   band([[hub-.025,.093],[hub-.019,.11],[hub-.005,.111],[hub,.102],[hub,-.09],[0,-.09]],utility?seal:alloy)
   band([[0,.031],[hub-.022,.031],[hub-.022,.058],[0,.058]],0x302f2e)
   band([[.068,.059],[hub-.035,.059]],0x797775)
-  const spokes=utility?8:5
+  if(port==='steel'){
+    band([[0,.095],[.068,.095],[.108,.081],[.158,.085],[hub,.106]],0xc5bfae)
+    for(let i=0;i<10;i++){
+      const angle=i*Math.PI/5
+      p.append(new T.CircleGeometry(.019,8).rotateY(Math.PI/2),dark,.089,.133*Math.cos(angle),.133*Math.sin(angle))
+    }
+  }
+  const spokes=port==='steel'?0:utility?8:5
   for(let i=0;i<spokes;i++){
     const a=2*Math.PI*i/spokes
-    for(const sign of sport?[-1,1]:[0]){
-      const arm=new T.BoxGeometry(.033,hub-.046,sport?.022:.038)
+    for(const sign of sport&&port!=='alloy'?[-1,1]:[0]){
+      const arm=new T.BoxGeometry(.033,hub-.046,port==='alloy'?.068:sport?.022:.038)
+      if(port==='alloy'){
+        const pos=arm.attributes.position
+        for(let j=0;j<pos.count;j++)pos.setZ(j,pos.getZ(j)*(1-2.7*pos.getY(j)))
+        arm.computeVertexNormals()
+      }
       arm.rotateX(sign*.225).translate(.084,hub*.5,sign*.013).rotateX(a)
       p.append(arm,utility?0x929087:alloy)
     }
@@ -124,7 +136,7 @@ function dent(mesh:T.Mesh){
 
 // The lens channels all share a single unlit draw. Change only when the brake
 // pedal, running lights or either alternating light bank changes state.
-function lenses(parent:T.Group,parts:Parts){
+export function lenses(parent:T.Group,parts:Parts){
   const mesh=parts.add(parent)
   mesh.name='Signal lenses'
   mesh.castShadow=mesh.receiveShadow=false
@@ -159,7 +171,7 @@ function lenses(parent:T.Group,parts:Parts){
   }
 }
 
-export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false){
+export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=false){
   const sport=kind==='coupe',pickup=kind==='pickup',rescue=kind==='ambulance'
   const patrol=kind==='police',agency=kind==='federal',army=kind==='military'
   const utility=pickup||army||rescue||agency,service=patrol||rescue||agency||army
@@ -167,7 +179,7 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false){
   root.name=kind
   root.add(body)
   const p=batch(),windows=batch(),splinters=batch(),lamp=batch()
-  const wheels=runningGear(utility,sport)
+  const wheels=runningGear(utility,sport,coastal?'alloy':undefined)
   root.add(wheels.mesh)
   const sill=utility?.265:.195,waist=utility?1.016:sport?.854:.913
   const height=utility?1.732:sport?1.305:1.466
@@ -395,14 +407,16 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false){
     p.box(dark,.312,.061,.031,0,.907,2.038)
   }
   if(sport){
-    for(const s of sides){
+    if(!coastal)for(const s of sides){
       p.box(dark,.036,.088,.122,s*.565,.891,1.859)
       p.box(dark,.125,.035,.42,s*.387,.821,-1.491,.016,-.126)
       for(let i=0;i<5;i++)p.box(seal,.117,.013,.022,s*.387,.85-.011*i,-1.333-i*.072)
     }
     // Tapered wing tips, an inset tail panel and a wraparound rub strip.
-    p.box(paint,1.636,.055,.194,0,.936,1.859,.027,-.085)
-    p.box(seal,1.55,.019,.147,0,.91,1.869,.009)
+    if(!coastal){
+      p.box(paint,1.636,.055,.194,0,.936,1.859,.027,-.085)
+      p.box(seal,1.55,.019,.147,0,.91,1.869,.009)
+    }
     p.box(0x242226,1.648,.207,.045,0,.66,2.038,.022)
     p.box(dark,1.77,.079,.102,0,.31,2.083,.035)
     p.box(alloy,1.646,.014,.026,0,.34,2.129)
@@ -450,10 +464,24 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false){
   }
   // Rear valance, engine grille, projector lenses and brake light clusters.
   const headY=heightAt(-2)-.141,tailY=waist-.192
-  p.box(dark,.846,sport?.096:.199,.027,0,headY,-2.047)
-  for(let i=-1;i<=1;i++)p.box(utility?seal:alloy,.812,.011,.021,0,headY+i*(sport?.028:.051),-2.067)
-  p.box(alloy,.099,.075,.026,0,headY,-2.082)
-  p.box(paint,.055,.041,.016,0,headY,-2.099)
+  if(coastal){
+    p.box(paint,.925,.158,.074,0,headY,-2.047,.031)
+    p.box(seal,1.71,.045,.045,0,headY-.122,-2.092,.014)
+    p.box(seal,1.04,.105,.032,0,.252,-2.113,.013)
+    for(const side of sides){
+      p.box(dark,.239,.102,.042,side*.645,.269,-2.111,.016)
+      lamp.box(0xff0000,.172,.071,.02,side*.645,.269,-2.137,.01)
+      p.box(seal,.027,.047,1.81,side*.918,.51,0,.01)
+      p.box(0xe4a24a,.029,.037,.089,side*.92,.525,-.806)
+      p.box(paint,.098,.061,.16,side*.57,heightAt(1.9)+.017,1.92,.016)
+    }
+    p.box(paint,1.54,.052,.143,0,heightAt(1.9)+.061,1.949,.024)
+  }else{
+    p.box(dark,.846,sport?.096:.199,.027,0,headY,-2.047)
+    for(let i=-1;i<=1;i++)p.box(utility?seal:alloy,.812,.011,.021,0,headY+i*(sport?.028:.051),-2.067)
+    p.box(alloy,.099,.075,.026,0,headY,-2.082)
+    p.box(paint,.055,.041,.016,0,headY,-2.099)
+  }
   p.box(dark,1.226,.075,.058,0,sill+.047,-2.095)
   if(!utility){
     // Recessed rear diffuser, bumper seam and a high stop lamp.
@@ -469,7 +497,13 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false){
   if(!utility)p.box(dark,1.596,.149,.032,0,tailY,2.043)
   for(const s of sides){
     p.box(seal,.369,.171,.035,s*.634,headY,-2.045,.017)
-    if(sport){
+    if(coastal){
+      p.box(alloy,.313,.141,.04,s*.598,headY,-2.066,.015)
+      for(const x of [.524,.669])lamp.box(0xff0000,.133,.105,.03,s*x,headY,-2.092,.019)
+      for(let j=0;j<10;j++)p.box(0xb3b6ad,.003,.097,.004,s*(.467+j*.029),headY,-2.108)
+      p.box(0xf19a3a,.078,.115,.033,s*.776,headY,-2.068,.009)
+      p.box(0xcb6727,.26,.036,.027,s*.613,tailY+.049,2.088)
+    }else if(sport){
       for(const x of [.538,.681]){
         p.append(new T.CylinderGeometry(.067,.067,.042,16).rotateX(Math.PI/2),alloy,s*x,headY,-2.063)
         lamp.append(new T.CylinderGeometry(.051,.051,.035,16).rotateX(Math.PI/2),0xff0000,s*x,headY,-2.079)
@@ -583,4 +617,8 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false){
 
 export function makeLampo(){
   return makeCar('coupe',0xbd482c,true)
+}
+
+export function quayCoupe(){
+  return makeCar('coupe',0x214a77,false,true)
 }
