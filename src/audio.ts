@@ -1,3 +1,4 @@
+import {sessions} from './cooperation'
 import {drivetrain} from './drivetrain'
 import {harbourMix,quayCue,quayLoops,spatial} from './quayAudio'
 export {spatial} from './quayAudio'
@@ -388,7 +389,7 @@ export class Sound {
     this.engine.gain.setTargetAtTime(motorLevel,t,.08)
     const patrol=visit?.career?.patrol
     const emergency=visit?.town?.responders.find(a=>!a.arrived&&a.kind!=='backup')
-    const source=patrol&&patrol.close>=0?patrol.car:emergency
+    const source=patrol&&patrol.close>=0?patrol.car:emergency??(visit?sessions.get(visit)?.peer?.patrol:undefined)
     if(visit&&source){
       const sp=spatial(p,yaw,source,inside||sheltered(p.x,p.z))
       let muffled=false

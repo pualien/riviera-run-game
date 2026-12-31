@@ -20,6 +20,20 @@ export let relief:{annex:number[],marks:number[][],plaster:number[],gable:number
 export let colomboHeight:number
 export let cathedral:Stereo
 export let survey:{satellite:T.DataTexture,shore:T.DataTexture,streets:T.DataTexture,light:Awaited<ReturnType<typeof streetLight>>}
+let rgb:Uint8Array
+async function regionalColour(){
+  const result=await fetch('./materials/riviera-colour.bin')
+  if(!result.ok||!result.body)throw Error('Missing regional survey')
+  rgb=new Uint8Array(await new Response(result.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+  if(rgb.length!==1600*1200*3)throw Error('Invalid regional survey')
+}
+export function localColour(x:number,z:number){
+  const u=Math.floor((x+23040)/25),v=Math.floor((z+16000)/25)
+  if(!rgb||u<0||u>=1600||v<0||v>=1200)return
+  const i=(u+1600*v)*3
+  if(rgb[i]+rgb[i+1]+rgb[i+2]<10)return
+  return [rgb[i],rgb[i+1],rgb[i+2]]
+}
 export async function prepareSurvey(){
   if(survey)return
   const [satellite,shore,streets,stereo,coastHouse,depth,edges,light,towerSurvey]=await Promise.all([
@@ -28,7 +42,7 @@ export async function prepareSurvey(){
     fetch('./materials/colombo.json').then(r=>r.json()),
     fetch('./materials/survey-relief.json').then(r=>r.json()),
     fetch('./materials/facade-relief.json').then(r=>r.json()),streetLight(),
-    fetch('./materials/torrazza.json').then(r=>r.json())
+    fetch('./materials/torrazza.json').then(r=>r.json()),regionalColour()
   ])
   tower=towerSurvey
   registered=edges

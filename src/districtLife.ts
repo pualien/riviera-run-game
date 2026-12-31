@@ -102,7 +102,7 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
     patrol.root.visible=!!chase&&chase.close>=0
     if(chase){
       const {x,z,heading}=chase.car
-      patrol.root.position.set(x,imperia.height(x,z)+.04,z);patrol.root.rotation.y=-heading
+      patrol.root.position.set(x,imperia.roadHeight(x,z)+.04,z);patrol.root.rotation.y=-heading
       beacon.material.color.set(v.tick%48<24?0x2288ff:0xeeeefe)
       patrol.update(v.tick*.32,0,false,0,dusk,v.tick)
     }
@@ -119,7 +119,7 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
           if(!imperia.blocked(u,w)){x=u;z=w;break}
         }
       }
-      actor.root.position.set(x,imperia.height(x,z)+.03,z)
+      actor.root.position.set(x,imperia.roadHeight(x,z)+.03,z)
       actor.root.rotation.y=-Math.atan2(p.x-x,z-p.z)
       const distance=distanceTo(q)
       actor.detail(distance)
@@ -130,7 +130,7 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
     trafficLights(p,streetClock(v)).forEach((q,i)=>{
       if(!lamps[i])addLamp()
       const g=lamps[i];g.visible=true
-      g.position.set(q.x,imperia.height(q.x,q.z),q.z);g.rotation.y=-q.heading
+      g.position.set(q.x,imperia.roadHeight(q.x,q.z),q.z);g.rotation.y=-q.heading
       g.children[2].visible=q.red;g.children[3].visible=!q.red&&!q.amber;g.children[4].visible=q.amber
     })
     for(const entry of drivers)if(entry)entry.car.root.visible=false
@@ -150,8 +150,8 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
       const {car,driver}=drivers[i]
       driver.detail(distance)
       car.root.visible=true
-      car.root.position.set(x,imperia.height(x,z)+.035,z)
-      const h=(a:number,b:number)=>imperia.height(x+a*Math.cos(heading)-b*Math.sin(heading),z+a*Math.sin(heading)+b*Math.cos(heading))
+      car.root.position.set(x,imperia.roadHeight(x,z)+.035,z)
+      const h=(a:number,b:number)=>imperia.roadHeight(x+a*Math.cos(heading)-b*Math.sin(heading),z+a*Math.sin(heading)+b*Math.cos(heading))
       car.root.rotation.set(Math.atan((h(0,-1.3)-h(0,1.3))/2.6),-heading,Math.atan((h(1,0)-h(-1,0))/2),'YXZ')
       car.update(travel,steer,braking,0,dusk,v.tick)
     }
@@ -161,8 +161,8 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
       if(!c.transit)drive(4+c.slot,c.travel,c.speed,c,c.steer??0,c.braking)
       else if(distanceTo(c)<(low?54:101)){
         const dx=Math.sin(c.heading)*1.31,dz=-Math.cos(c.heading)*1.31
-        const rise=imperia.height(c.x+dx,c.z+dz)-imperia.height(c.x-dx,c.z-dz)
-        transit.show(c,imperia.height(c.x,c.z)+.035,Math.atan(rise/2.62))
+        const rise=imperia.roadHeight(c.x+dx,c.z+dz)-imperia.roadHeight(c.x-dx,c.z-dz)
+        transit.show(c,imperia.roadHeight(c.x,c.z)+.035,Math.atan(rise/2.62))
       }
     }
     for(const m of coastal)m.root.visible=false

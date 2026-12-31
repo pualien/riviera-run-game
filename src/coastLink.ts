@@ -1,9 +1,9 @@
+import {Cooperation,partner,status,type Binding} from './cooperation'
 import {sharedStreet,type Driver} from './cityTraffic'
 import {person,withinCoast,type Visit} from './imperia'
 import {fleet} from './fleet'
 
-// Nearby traffic follows the host. Local saves, money and
-// encounters stay on each player's device. No signaling service is needed.
+// Loss-tolerant traffic poses and a separate ordered event stream.
 export type Guest={x:number,z:number,heading:number,speed:number,altitude:number,ride:string,gesture:number,wear?:number,braking?:boolean}
 export function readGuest(data:unknown):Guest|undefined{
   if(typeof data!=='string'||data.length>300)return
@@ -33,6 +33,25 @@ export function readStreet(rows:unknown,host:Guest){
 }
 export class CoastLink{
   private host=false
+  private binding?:Binding
+  private events?:RTCDataChannel
+  session?:Cooperation
+  bind(binding:Binding){this.binding=binding}
+  private ready(){
+    if(!this.binding||!this.connected||this.session)return
+    const ch=this.events!
+    this.session=new Cooperation(this.binding,this.host,data=>{
+      if(ch.readyState==='open')ch.send(data)
+    })
+    this.status='Connected';this.code=''
+  }
+  private reliable(ch:RTCDataChannel){
+    this.events=ch
+    ch.onopen=()=>this.ready()
+    ch.onclose=()=>{if(this.events===ch)this.close()}
+    ch.onmessage=e=>{if(this.events===ch)this.session?.receive(e.data)}
+    this.ready()
+  }
   private street?:{cars:Driver[],tick:number}
   private sequence=-1
   private taken?:{slot:number,x:number,z:number,expires:number}
@@ -41,6 +60,10 @@ export class CoastLink{
   }
   apply(v:Visit){
     const peer=this.guest
+    if(this.session&&(!peer||performance.now()-this.received>900)){
+      this.session.location=undefined
+      if(!peer)this.session.peer=undefined
+    }
     if(!peer||peer.altitude>2||Math.hypot(peer.x-person(v).x,peer.z-person(v).z)>85||performance.now()-this.received>900){
       sharedStreet.delete(v);return
     }
@@ -61,6 +84,7 @@ export class CoastLink{
   }
   private pc?:RTCPeerConnection
   private channel?:RTCDataChannel
+  private lastBody?:Visit["car"]
   private sent=0
   private received=0
   private remote?:Guest
@@ -68,22 +92,27 @@ export class CoastLink{
   status='Offline'
   code=''
   get guest(){return performance.now()-this.received<12000?this.remote:undefined}
-  get connected(){return this.channel?.readyState==='open'}
+  get connected(){return this.channel?.readyState==='open'&&this.events?.readyState==='open'}
   private attach(ch:RTCDataChannel){
     this.channel=ch
-    ch.onopen=()=>{if(this.channel===ch){this.status='Connected';this.code=''}}
+    ch.onopen=()=>this.ready()
+    this.ready()
     ch.onclose=()=>{if(this.channel===ch)this.close()}
     ch.onmessage=event=>{
       if(this.channel!==ch)return
       if(typeof event.data!=='string'||event.data.length>4096)return
       let packet
       try{packet=JSON.parse(event.data)}catch{return}
-      if(!Array.isArray(packet)||packet.length!==7)return
-      const [seq,body,wear,brake,tick,rows,claim]=packet
+      if(!Array.isArray(packet)||packet.length!==8)return
+      const [seq,body,wear,brake,tick,rows,claim,live]=packet
       if(!Number.isFinite(seq)||seq<=this.sequence||!Number.isSafeInteger(tick)||tick<0||
         !Number.isFinite(wear)||wear<0||wear>100)return
       const pose=readGuest(JSON.stringify(body))
-      if(!pose)return
+      const state=partner(live)
+      if(!pose||!state||!this.session)return
+      this.session.tick=tick
+      this.session.peer=state
+      this.session.location=state.inside||pose.altitude>2?undefined:pose
       pose.wear=wear;pose.braking=!!brake
       if(!this.host){
         const cars=readStreet(rows,pose)
@@ -99,6 +128,7 @@ export class CoastLink{
   }
   close(){
     const pc=this.pc
+    this.session?.close();this.session=undefined;this.events=undefined
     this.pc=undefined;this.channel=undefined;this.remote=undefined
     this.street=undefined;this.sequence=-1;this.taken=undefined
     this.status='Offline';this.code='';pc?.close()
@@ -106,16 +136,17 @@ export class CoastLink{
   wave(){this.waveUntil=performance.now()+2400}
   send(v:Visit){
     const ch=this.channel,now=performance.now()
-    if(ch?.readyState!=='open'||now-this.sent<66||ch.bufferedAmount>4096||v.career?.room)return
     const p=person(v)
+    if(!this.session||ch?.readyState!=='open'||p===this.lastBody&&now-this.sent<66||ch.bufferedAmount>4096)return
+    this.lastBody=p
     this.sent=now
     const cars=this.host?v.motorists?.map(c=>[c.slot,c.x,c.z,c.heading,c.speed,c.travel,c.steer??0,+!!c.braking,c.transit==='bus'?1:c.transit?2:0]):null
     const t=this.taken
-    ch.send(JSON.stringify([now,[p.x,p.z,p.heading,p.speed,Math.max(0,v.altitude??0),v.driving?v.vehicle??'lampo':'',Number(this.waveUntil>now)],v.career?.damage[v.vehicle??"lampo"]??0,+!!v.braking,v.tick,cars,!this.host&&t?[t.slot,t.x,t.z]:null]))
+    ch.send(JSON.stringify([now,[p.x,p.z,p.heading,p.speed,Math.max(0,v.altitude??0),v.driving?v.vehicle??'lampo':'',Number(this.waveUntil>now)],v.career?.damage[v.vehicle??"lampo"]??0,+!!v.braking,v.tick,cars,!this.host&&t?[t.slot,t.x,t.z]:null,status(v)]))
   }
   async negotiate(action:'host'|'join'|'finish',input=''){
     const description=()=>{
-      if(input.length>30000||!input.startsWith('RR2.'))throw Error('Invalid invitation')
+      if(input.length>30000||!input.startsWith('RR3.'))throw Error('Invalid invitation')
       const sdp=atob(input.slice(4))
       if(!sdp.includes('m=application')||/m=(audio|video)/.test(sdp))throw Error('Expected game data')
       return sdp
@@ -134,10 +165,15 @@ export class CoastLink{
     }
     this.status='Preparing'
     if(action==='host'){
+      this.reliable(pc.createDataChannel('events'))
       this.attach(pc.createDataChannel('coast',{ordered:false,maxRetransmits:0}))
       await pc.setLocalDescription(await pc.createOffer())
     }else{
-      pc.ondatachannel=e=>{if(this.pc===pc)this.attach(e.channel)}
+      pc.ondatachannel=e=>{
+        if(this.pc!==pc)return
+        if(e.channel.label==='events')this.reliable(e.channel)
+        else if(e.channel.label==='coast')this.attach(e.channel)
+      }
       await pc.setRemoteDescription({type:'offer',sdp:description()})
       await pc.setLocalDescription(await pc.createAnswer())
     }
@@ -147,7 +183,7 @@ export class CoastLink{
       pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')done()}
     })
     if(this.pc!==pc)return
-    this.code='RR2.'+btoa(pc.localDescription!.sdp)
+    this.code='RR3.'+btoa(pc.localDescription!.sdp)
     this.status=action==='host'?'Invite ready':'Reply ready'
   }
 }

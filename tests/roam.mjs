@@ -39,7 +39,7 @@ try{
   const answer=await second.locator('#link-output').inputValue()
   await page.locator('#link-input').fill(answer)
   await click('im-link-finish')
-  for(const client of [page,second])await client.waitForFunction(()=>document.querySelector('#link-state')?.textContent==='Connected')
+  for(const client of [page,second])await client.waitForFunction(()=>document.querySelector('#link-state')?.textContent?.startsWith('Connected'))
   await tap('resume')
   await second.evaluate(()=>{lf.state.imperia.car.x+=14;lf.advance(4)})
   await click('resume');await step(3)
@@ -48,7 +48,47 @@ try{
   await page.keyboard.press('0');await click('im-phone-link');await click('im-meet')
   assert.equal(await page.evaluate(()=>lf.state.imperia.goal?.name),'Friend')
   await step(5);await shot('friend')
+  await page.evaluate(()=>{lf.state.imperia.career.cash=70})
+  await page.keyboard.press('0');await click('im-phone-bank');await click('im-joint-in')
+  await second.waitForFunction(()=>lf.joint===50)
+  await tap('im-work');await tap('im-phone-');await tap('im-phone-bank');await tap('im-joint-out')
+  await page.waitForFunction(()=>lf.joint===0)
+  assert.equal(await page.evaluate(()=>lf.state.imperia.career.cash),20)
+  await second.waitForFunction(()=>lf.state.imperia.career.cash===50)
+  console.log('Joint transfer settled')
+  for(const [client,x] of [[page,805],[second,806.2]]){
+    await client.evaluate(x=>{
+      const v=lf.state.imperia
+      v.driving=false;v.foot={x,z:2597.4,heading:Math.PI/2,speed:0}
+      v.car={...v.car,x:790}
+      lf.advance(2)
+    },x)
+  }
+  // Manual clocks do not produce frames while waiting for the network.
+  // Wait for both endpoints to observe the new on-foot pose before striking.
+  let poses=[]
+  for(let n=0;n<40;n++){
+    poses=await Promise.all([page,second].map(client=>client.evaluate(()=>{
+      lf.advance(1)
+      return lf.peer?.ride?'vehicle':lf.peer?.x
+    })))
+    if(poses[0]===806.2&&poses[1]===805)break
+    await page.waitForTimeout(70)
+  }
+  assert.deepEqual(poses,[806.2,805])
+  await page.keyboard.press('t');await step()
+  assert.ok(await page.evaluate(()=>lf.state.imperia.encounter?.punch))
+  await second.waitForFunction(()=>lf.state.imperia.condition.health===88)
+  await step(183)
+  await page.waitForTimeout(100);await step(1)
+  await second.waitForFunction(()=>lf.partner?.patrol)
+  await second.evaluate(()=>lf.advance(3))
+  await second.screenshot({path:dir+'/partner.png'})
+  console.log('Peer damage and pursuit received')
   await second.close()
+  await page.waitForFunction(()=>lf.joint===undefined)
+  assert.equal(await page.evaluate(()=>lf.state.imperia.career.cash),0)
+  assert.equal(await page.evaluate(()=>lf.state.imperia.driving),true)
   await page.keyboard.press('e');await step()
   await click('im-kit');await shot('gear')
   await click('im-use-guard');await step(2)

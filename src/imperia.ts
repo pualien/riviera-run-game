@@ -1,3 +1,5 @@
+import {sessions} from './cooperation'
+import {crossings} from './crossings'
 import {nearbyCars} from './cityTraffic'
 import {rollProps,handleCone,conePrompt} from './streetProps'
 import {streetTick,town,townAction,fuel,powered,type Town} from './neighbourhood'
@@ -32,7 +34,7 @@ export type XY={x:number,z:number}
 export type Stop=XY&{name:string}
 type Body=XY&{speed:number,heading:number}
 export type Visit={
-  town?:Town,encounter?:Encounter,condition?:Condition,
+  underBridge?:boolean,town?:Town,encounter?:Encounter,condition?:Condition,
   metalHit?:{tick:number,side:number},onMetal?:boolean,engineLoad?:number,career?:Career,braking?:boolean,brakeLock?:boolean,driveLock?:boolean,slip?:number,impact?:number,hit?:{before?:Crush,side:number,force:number,direction:number,x:number,z:number,heading:number},altitude?:number,vertical?:number,
   swimming?:boolean,jump?:number,heldJump?:boolean,climb?:{start:XY,end:XY,tick:number},
   horn?:XY&{tick:number},quayWalk?:number,quayTraffic?:QuayDriver[],motorists?:Driver[],traffic?:Motorist[],vehicle?:string,delivery?:number,unloading?:number,deliverySpeed?:number,active:boolean,tick:number,car:Body,foot:Body & {foceDeck?:boolean},driving:boolean,travel:number,steer:number,goal?:Stop}
@@ -132,6 +134,8 @@ export function roofLevel(path:number[],high:number,h:number){
 }
 const chiesaSquare=[457,2858,473,2857,489,2862,499,2867,486.9,2882.4,470.5,2876,457,2875]
 export class Imperia{
+  crossings?:ReturnType<typeof crossings>
+  roadHeight(x:number,z:number){return this.crossings?.sample(x,z)?.y??this.height(x,z)}
   tiles=new Map<number,Tile>()
   places=[...sights,
     ...Object.entries(danteDoors).map(([id,q])=>({name:venues[id as keyof typeof danteDoors].name,x:q.x,z:q.z})),
@@ -285,7 +289,9 @@ export class Imperia{
     }
     return floor
   }
-  blocked(x:number,z:number,vacant?:number[]){
+  blocked(x:number,z:number,vacant?:number[],below=false){
+    const deck=this.crossings?.sample(x,z)
+    if(deck&&!below)return deck.edge
     if(this.promenade.blocked(x,z)||gardenBoundary(x,z)||seawall(x,z)||fixtures(x,z,vacant)||this.fixtures.get(tileKey(x,z))?.some(p=>(p.x-x)**2+(p.z-z)**2<p.r*p.r))return true
     if(foceObstacle(x,z)||routeObstacle(x,z)||pierAt(x,z)||(x-2371)**2+(z-1148)**2<100)return true
     if(x>323&&x<398&&z>2974&&z<3007&&galleryDistance(x,z)<1.45)return false
@@ -388,7 +394,14 @@ export const trafficLights=(p:XY,tick:number)=>network?.nearby(p,tick)??[]
 export function installDistrict(data:District,layer:Parameters<typeof attachStreets>[1]){
   imperia=new Imperia(data)
   attachStreets(imperia,layer)
+  imperia.crossings=crossings(data.roads,layer.roadInfo,(x,z)=>pavementHeight(imperia,x,z))
 
+  for(const name of ['Galleria Francia','Via Francesca Maria Giancardi','Galleria Poggi']){
+    const span=imperia.crossings.spans.find(a=>a.name===name)
+    if(!span)continue
+    const {x,z}=span.points[Math.floor(span.points.length/2)]
+    imperia.places.push({x,z,name:(span.tunnel?'Tunnel · ':'Bridge · ')+name})
+  }
   network=cityTraffic(imperia,9)
 }
 type Layer=Parameters<typeof attachStreets>[1]
@@ -415,6 +428,7 @@ export function loadImperia(){
   })().catch(e=>{loading=undefined;throw e})
 }
 function resetMotion(v:Visit){
+  delete v.underBridge
   v.slip=0;v.altitude=v.vertical=v.jump=0;v.swimming=v.heldJump=v.brakeLock=v.driveLock=false
   if(v.town){delete v.town.depth;delete v.town.transit;delete v.town.fire;delete v.town.fishing;delete v.town.cover}
   delete v.foot.foceDeck;delete v.encounter;delete v.climb;delete v.impact;delete v.hit
@@ -629,7 +643,8 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
   const truck=(x:number,z:number)=>atPort&&(serviceDistance({x,z},v.delivery!)<.36||v.quayTraffic!.some(a=>quayGap({x,z},a)<.36))
   const occupied=(x:number,z:number)=>{
     const t=v.town
-    return !!(t?.block&&carGap({x,z},t.block)<.24||t?.parked&&carGap({x,z},t.parked)<.24)
+    const remote=sessions.get(v)?.peer?.block
+    return !!(remote&&carGap({x,z},remote)<.24||t?.block&&carGap({x,z},t.block)<.24||t?.parked&&carGap({x,z},t.parked)<.24)
   }
   const traffic=(x:number,z:number)=>occupied(x,z)||nearbyCars(v)?.some(a=>carGap({x,z},a)<(drive?.28:.32))||roundabout&&v.traffic?.some(a=>carGap({x,z},trafficPose(a.travel))<.32)
   if(v.climb){
@@ -686,6 +701,13 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
     }
     v.driving=true;return ''
   }
+  // Crossing from a lower street must not snap the player onto a viaduct.
+  const current=imperia.crossings?.sample(p.x,p.z)
+  if(!current||current.span.tunnel)delete v.underBridge
+  const below=(x:number,z:number)=>{
+    const deck=imperia.crossings?.sample(x,z)
+    return !!(deck&&!deck.span.tunnel&&(v.underBridge||!current&&deck.y-imperia.height(x,z)>3.3))
+  }
   const gas=i.forward-i.brake
   if(drive){
     if(!i.brake)v.brakeLock=false
@@ -714,7 +736,7 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
       v.slip=0
       v.steer=approach(v.steer,i.steer*Math.min(.55,Math.atan(25/Math.max(1,p.speed**2)))*f.turn,.044*f.turn)
       p.heading+=p.speed*Math.tan(v.steer)/155
-    }else driveCar(v,i,f,targetSpeed,wet,(x,z)=>imperia.height(x,z)+
+    }else driveCar(v,i,f,targetSpeed,imperia.crossings?.sample(p.x,p.z)?.span.tunnel?0:wet,(x,z)=>(below(x,z)?imperia.height(x,z):imperia.roadHeight(x,z))+
       (x>=2464&&x<=2772?kerbRise(x-2465,lip(x)-z):0))
   }else{
     const len=Math.hypot(gas,i.steer)
@@ -732,8 +754,8 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
     p.speed=Math.min(p.speed,60*Math.hypot(x-p.x,z-p.z))
   }
   const front=drive?Math.sign(ds)*(f?.bike?.9:1.75):0
-  const water=!drive&&!inside(imperia.data.boundary,x,z)&&inside(imperia.sea,x,z)&&withinCoast(x,z)
-  const blocked=(xx:number,zz:number)=>truck(xx,zz)||traffic(xx,zz)||imperia.blocked(xx,zz,v.encounter?.vacant)||!water&&!inside(imperia.data.boundary,xx,zz)
+  const water=!drive&&!imperia.crossings?.sample(x,z)&&!inside(imperia.data.boundary,x,z)&&inside(imperia.sea,x,z)&&withinCoast(x,z)
+  const blocked=(xx:number,zz:number)=>truck(xx,zz)||traffic(xx,zz)||imperia.blocked(xx,zz,v.encounter?.vacant,below(xx,zz))||!water&&!inside(imperia.data.boundary,xx,zz)&&!imperia.crossings?.sample(xx,zz)
   const cornerBlocked=(cx:number,cz:number,side:number)=>{
     const k=side*(f?.bike?.32:.78)
     return blocked(cx+s*front+c*k,cz-c*front+s*k)
@@ -779,6 +801,7 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
     p.speed=0;return ''
   }
   v.swimming=water
+  v.underBridge=below(x,z)
   p.x=x;p.z=z
   if(drive)v.travel+=ds
   if(!v.career?.album?.trial&&!career(v).job&&v.goal&&distance(p,v.goal)<9&&!trackedTin(v)){

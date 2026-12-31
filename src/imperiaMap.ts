@@ -151,6 +151,7 @@ export function renderMap(canvas:HTMLCanvasElement,v:Visit,view?:MapView,selecte
   if(!view){
     const patrol=v.career?.patrol
     const key=[
+      link.session?.peer?.patrol?.x,link.session?.peer?.patrol?.z,
       link.guest?Math.round(link.guest.x)+','+Math.round(link.guest.z):'',
       v.town?.responders.map(a=>Math.round(a.x)+','+Math.round(a.z)).join('/'),
       Math.round(p.x*4),Math.round(p.z*4),Math.round(p.heading*100),
@@ -223,7 +224,11 @@ export function renderMap(canvas:HTMLCanvasElement,v:Visit,view?:MapView,selecte
   if(fleetSelection(v)?.boat)for(const dock of docks)mark(dock,'#72eee0')
   if(v.town?.parked)mark(v.town.parked,'#7db1fa')
   if(v.town?.block)mark(v.town.block,'#ff553a')
-  if(link.guest)mark(link.guest,'#de9dff')
+  if(link.guest){
+    mark(link.guest,'#de9dff')
+    const peer=link.session?.peer
+    for(const a of [peer?.patrol,peer?.block,peer?.backup])if(a)mark(a,'#ff7468')
+  }
   for(const a of v.town?.responders??[])mark(a,a.kind==='backup'?'#ff6462':'#c6f594')
   if(v.career?.patrol)mark(v.career.patrol.car,'#f15650')
   if(!v.driving)mark(v.car,'#72eee0')

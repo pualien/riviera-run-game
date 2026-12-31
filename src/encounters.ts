@@ -1,3 +1,4 @@
+import {sessions} from './cooperation'
 import {nearbyCars,sharedStreet} from './cityTraffic'
 import {report,town} from './neighbourhood'
 import {parking,local} from './calata'
@@ -92,7 +93,9 @@ function clear(p:XY,q:XY,vacant?:number[]){
 export function target(v:Visit,yaw:number,rob=false){
   const p=person(v)
   let best:Target|undefined,score=Infinity
-  for(const a of crowd.get(v)??[]){
+  const peer=sessions.get(v)?.location
+  const candidates=crowd.get(v)??[]
+  for(const a of peer&&!rob?[...candidates,{...peer,id:'peer'}]:candidates){
     if(v.encounter?.reactions[a.id]||rob&&(v.encounter?.robbed?.[a.id]??0)>v.tick)continue
     const dx=a.x-p.x,dz=a.z-p.z,d=Math.hypot(dx,dz)
     const forward=dx*Math.sin(yaw)-dz*Math.cos(yaw)
@@ -236,7 +239,8 @@ export function encounter(v:Visit,yaw:number,command?:Command){
   }
   if(!e.weapon){
     if(v.tick-(e.punch??-50)<33)return ''
-    const victim=target(v,yaw,true)
+    const other=target(v,yaw)
+    const victim=other?.id==='peer'?other:target(v,yaw,true)
     if(!victim||distance(v.foot,victim)>1.65)return 'Move within arm’s reach'
     if(v.condition&&v.condition.energy<12)return 'Catch your breath'
     if(v.condition)v.condition.energy-=12
@@ -246,13 +250,15 @@ export function encounter(v:Visit,yaw:number,command?:Command){
     report(v,'fight',victim)
     e.punch=v.tick
     v.foot.heading=Math.atan2(victim.x-v.foot.x,v.foot.z-victim.z)
-    e.reactions[victim.id]={x:victim.x,z:victim.z,heading:v.foot.heading+Math.PI,tick:v.tick,down:true}
+    sessions.get(v)?.strike(0,yaw,victim.id==='peer')
+    if(victim.id!=='peer')e.reactions[victim.id]={x:victim.x,z:victim.z,heading:v.foot.heading+Math.PI,tick:v.tick,down:true}
     alarm(v,yaw,1)
     return 'Strike ×'+life.combo+' · Police alerted'
   }
   if(!rob){
     if(e.reload||v.tick-(e.shot??-100)<(e.weapon===1?15:43))return ''
     e.shot=v.tick;e.hit=!!a
+    sessions.get(v)?.strike(e.weapon,yaw,a?.id==='peer')
     if(!--e.rounds[e.weapon])e.reload=v.tick+96
   }
   alarm(v,yaw,rob?2:a?3:2)
@@ -260,11 +266,13 @@ export function encounter(v:Visit,yaw:number,command?:Command){
     if(!rob)report(v,'fight',a)
     const p=person(v),heading=Math.atan2(a.x-p.x,p.z-a.z)
     if(!v.driving)v.foot.heading=heading
-    e.reactions[a.id]={x:a.x,z:a.z,heading:heading+Math.PI,tick:v.tick,down:!rob}
+    if(a.id!=='peer')e.reactions[a.id]={x:a.x,z:a.z,heading:heading+Math.PI,tick:v.tick,down:!rob}
     if(rob){
       const wallets=e.robbed??={}
       wallets[a.id]=v.tick+3600
       const money=15+v.tick%31
+      const pair=sessions.get(v)
+      if(pair)return pair.reward(a.id,money)
       c.cash+=money
       return 'Wallet · +€'+money+' · Police alerted'
     }

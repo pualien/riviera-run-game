@@ -131,7 +131,7 @@ export function combatView(root:T.Object3D,scene:T.Scene,driver:T.Object3D){
       if(lock.hidden)return
       const a=target(v,yaw),p=person(v)
       camera.updateMatrixWorld()
-      point.set(a?.x??p.x+12*Math.sin(yaw),(v.driving?imperia.height(p.x,p.z):root.position.y)+1.32,a?.z??p.z-12*Math.cos(yaw)).project(camera)
+      point.set(a?.x??p.x+12*Math.sin(yaw),(v.driving?imperia.roadHeight(p.x,p.z):root.position.y)+1.32,a?.z??p.z-12*Math.cos(yaw)).project(camera)
       lock.style.left=(50+50*point.x)+'%'
       lock.style.top=(50-50*point.y)+'%'
       lock.classList.toggle('locked',!!a)

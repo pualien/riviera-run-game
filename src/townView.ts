@@ -52,7 +52,7 @@ export function streetScene(scene:T.Scene){
         const f=fleet.find(item=>item.id===q.id)??fleet[2]
         if(!parked){parked=buildRide({...f,color:q.paint??(q.id?f.color:0xad2921)});pool.add(parked.root)}
         parked.root.visible=true
-        parked.root.position.set(q.x,imperia.height(q.x,q.z)+.04,q.z);parked.root.rotation.y=-q.heading
+        parked.root.position.set(q.x,imperia.roadHeight(q.x,q.z)+.04,q.z);parked.root.rotation.y=-q.heading
         parked.animate({...v,vehicle:q.id,driving:false,travel:0,steer:0,impact:undefined,hit:undefined},dusk)
       }else if(parked)parked.root.visible=false
     }
@@ -61,7 +61,7 @@ export function streetScene(scene:T.Scene){
       if(!barrier){barrier=makeCar('police');pool.add(barrier.root)}
       const q=t.block
       barrier.root.visible=true
-      barrier.root.position.set(q.x,imperia.height(q.x,q.z)+.04,q.z);barrier.root.rotation.y=-q.heading
+      barrier.root.position.set(q.x,imperia.roadHeight(q.x,q.z)+.04,q.z);barrier.root.rotation.y=-q.heading
       barrier.update(0,0,true,0,dusk,reduced?0:v.tick)
     }
     for(const a of cars.values())a.root.visible=false
@@ -73,14 +73,14 @@ export function streetScene(scene:T.Scene){
           a.kind==='fire'?0xbd211b:a.kind==='backup'?0x234f86:0xf1eddd)
         cars.set(a.kind,car);pool.add(car.root)
       }
-      car.root.visible=true;car.root.position.set(a.x,imperia.height(a.x,a.z)+.04,a.z)
+      car.root.visible=true;car.root.position.set(a.x,imperia.roadHeight(a.x,a.z)+.04,a.z)
       car.root.rotation.y=-a.heading
       car.update((a.arrived??v.tick)*.2,0,!!a.arrived,0,dusk,reduced?0:v.tick)
     }
     if(bus)bus.root.visible=false
     if(t?.transit){
       if(!bus){bus=shuttle();pool.add(bus.root)}
-      bus.root.visible=true;bus.root.position.set(p.x,imperia.height(p.x,p.z)+.06,p.z)
+      bus.root.visible=true;bus.root.position.set(p.x,imperia.roadHeight(p.x,p.z)+.06,p.z)
       bus.root.rotation.y=-t.transit.heading
       bus.update({travel:time*12})
     }
@@ -90,7 +90,7 @@ export function streetScene(scene:T.Scene){
       if(!heli){heli=buildRide({...fleet.find(f=>f.id==='utility')!,color:0x28415b});pool.add(heli.root)}
       const angle=time*.34
       heli.root.visible=true
-      heli.root.position.set(chase.car.x+26*Math.cos(angle),imperia.height(p.x,p.z)+32,chase.car.z+26*Math.sin(angle))
+      heli.root.position.set(chase.car.x+26*Math.cos(angle),imperia.roadHeight(p.x,p.z)+32,chase.car.z+26*Math.sin(angle))
       heli.root.rotation.set(.04,angle,.17,'YXZ')
       heli.animate(v,dusk)
     }
@@ -114,7 +114,7 @@ export function streetScene(scene:T.Scene){
       for(let i=0;i<24;i++){
         const age=((reduced?0:time*.6)+i*.618)%1
         stamp.position.set(car.x+Math.sin(car.heading)*1.3+.32*Math.sin(i*17)+age*age*1.4,
-          imperia.height(car.x,car.z)+.91+age*3.1,car.z-Math.cos(car.heading)*1.3+.3*Math.cos(i*13))
+          imperia.roadHeight(car.x,car.z)+.91+age*3.1,car.z-Math.cos(car.heading)*1.3+.3*Math.cos(i*13))
         stamp.scale.setScalar((.14+.34*age)*(blast<80&&!reduced?1+4*Math.sin(Math.PI*blast/80):1));stamp.updateMatrix()
         plumes.setMatrixAt(i,stamp.matrix);plumes.setColorAt(i,colour.setHex(steam?0xd4e1e4:age<.12?0xffba39:age<.28?0xe45221:0x46484a))
       }

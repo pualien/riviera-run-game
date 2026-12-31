@@ -57,3 +57,20 @@ test('Peer snapshots reject duplicate slots, non-finite motion and distant cars'
   assert.equal(readStreet([[1,0,0,0,2,1,0,0,0]],guest),undefined)
   assert.equal(readStreet([[1,-18875,9218,0,NaN,1,0,0,0]],guest),undefined)
 })
+
+test('Bridge and tunnel deck samples follow aligned centre lines and retain clearance',()=>{
+  const network=imperia.crossings!
+  assert.ok(network.spans.filter(q=>q.tunnel).length>=130)
+  assert.ok(network.spans.filter(q=>!q.tunnel).length>=140)
+  for(const name of ['Galleria Francia','Via Francesca Maria Giancardi','Galleria Poggi']){
+    const span=network.spans.find(q=>q.name===name)!
+    const p=span.points[Math.floor(span.points.length/2)]
+    const centre=network.sample(p.x,p.z)!
+    assert.equal(centre.span.name,name)
+    assert.ok(Math.abs(centre.y-p.y)<.01)
+    assert.ok(!imperia.blocked(p.x,p.z))
+    const offset=span.width/2+.32
+    assert.ok(imperia.blocked(p.x+p.nx*offset,p.z+p.nz*offset))
+    assert.ok(span.points.every((a,i)=>Number.isFinite(a.y)&&(!i||a.d-span.points[i-1].d<6.01)))
+  }
+})

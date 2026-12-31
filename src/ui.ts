@@ -1,5 +1,5 @@
 import {link} from './coastLink'
-import {connect,phone,linkPage} from './coastPhone'
+import {connect,phone,linkPage,watchBank} from './coastPhone'
 import {stops,town,townAction,fuel,powered} from './neighbourhood'
 import {condition,equip,colours,robTill,resale,sellRide} from './freeRoam'
 import {venues,atCounter,order} from './quayMenu'
@@ -371,6 +371,7 @@ export class UI {
     if(key.startsWith('phone-')){
       this.activity(phone(v,key.slice(6)))
       if(key==='phone-link')linkPage()
+      if(key==='phone-bank')watchBank()
       return
     }
     if(key.startsWith('link-')){
@@ -379,6 +380,7 @@ export class UI {
       })
       return
     }
+    if(key==='joint-in'||key==='joint-out')return notice(link.session?.transfer(key==='joint-in')??'Disconnected')
     if(key==='wave'){link.wave();return notice('Waving')}
     if(key==='meet'&&link.guest){
       v.goal={x:link.guest.x,z:link.guest.z,name:'Friend'}
@@ -675,7 +677,7 @@ export class UI {
     const status = get('status')
     if (!status) return
     const error=this.journal==='error'
-    text(status,error?'Progress unsaved. Retry to keep this trip.':this.journal==='saving'?'Saving…':this.journal==='saved'?'Saved on this device':'')
+    text(status,link.session?'Two players · Temporary session':error?'Progress unsaved. Retry to keep this trip.':this.journal==='saving'?'Saving…':this.journal==='saved'?'Saved on this device':'')
     get('failed').hidden=!error
     const button=this.menu.querySelector<HTMLButtonElement>('[data-action="save"]')
     if(button)button.disabled=this.journal==='saving'
@@ -722,11 +724,12 @@ export class UI {
     const turn=j&&j.loaded&&!c.done&&depot(v)&&Math.sin(p.heading)>.4?'Turn around toward the museum':''
     const info=[clue,turn,f?.boat&&berth(v)?'Stop to dock':'',this.settings.cycle?weather.time:'',damage(v)?damage(v)+'% damage':'',f?.air?Math.round(v.altitude??0)+' m'+(this.input.touch?'':' · Q ↑ Z ↓'):''].filter(Boolean).join(' · ')
     const body=condition(v),patrol=c.patrol
-    visible(get('vitals'),!room&&(!v.driving||!!patrol||body.health<100||body.armour>0))
+    visible(get('vitals'),!room&&(!!link.session||!v.driving||!!patrol||body.health<100||body.armour>0))
     text(get('health'),'♥ '+body.health)
     text(get('vest'),body.armour?'◆ '+body.armour:'')
     text(get('breath'),body.energy<99?(body.tired?'Rest ':'Run ')+Math.floor(body.energy)+'%':'')
-    text(get('balance'),'€'+c.cash)
+    const buddy=link.session?.peer
+    text(get('balance'),'€'+c.cash+(buddy?' · P2 '+Math.ceil(buddy.health)+' HP '+(buddy.detained?'Held':'★'.repeat(buddy.wanted)):'') )
     visible(get('hurt'),!this.settings.reduced&&t-(body.hurt??-100)<22)
     text(get('direction'),trial?seconds(t-trial.start):room?'':patrol?'★'.repeat(patrol.level??1)+' · '+(patrol.away?'Searching':patrol.close<0?'Police alerted':Math.round(distance(patrol.car,p))+' m · '+(v.driving?'Pull over':'Stop or escape')):c.speeding>60?'Slow down · Police alert':jobPrompt(v)||info||(
       goal&&!traceVisit(v).length?'No road route':

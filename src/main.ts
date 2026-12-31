@@ -54,6 +54,7 @@ async function boot(){
   let intervals:number[]=[]
   let sample:FrameSample|undefined
   function save(retry=false){
+    if(link.session){link.send(v);return}
     if(failed&&!retry)return
     failed=false
     const id=++writes
@@ -92,6 +93,7 @@ async function boot(){
     },
     performanceSummary(){return (sample??=new FrameSample()).summary()},
   },view.ultraAvailable)
+  link.bind({v,notice:msg=>ui.post(msg,4),sound:cue=>audio.cue(cue)})
   view.setUltra(ui.settings.ultra)
   if(restored&&!ui.settings.cycle){ui.settings.wet=state.wet;ui.settings.dusk=state.dusk}
   else{state.wet=ui.settings.wet;state.dusk=ui.settings.dusk}
@@ -100,6 +102,7 @@ async function boot(){
     const {cycle,showers,wet}=ui.settings
     link.apply(v)
     const msg=move(v,input,input.interact&&!pressed,coastalWeather(v.tick,cycle,showers,wet,person(v)).film)
+    link.session?.step(v)
     if(v.town?.blast===v.tick)audio.cue('blast')
     if(v.encounter?.shot===v.tick)audio.cue(v.encounter.weapon===2?'scatter':'shot')
     if(v.encounter?.punch===v.tick)audio.cue('punch')
@@ -172,7 +175,7 @@ async function boot(){
   ui.ready(continuing,'Imperia · '+(imperia.street(person(v)).name||'Free roam'),message)
   if(!manual)requestAnimationFrame(frame)
   if(testing)Object.assign(window,{lf:{
-    ready:true,state,get traffic(){return sharedStreet.get(v)?.cars},get playing(){return ui.playing},
+    ready:true,state,get peer(){return link.session?.location},get partner(){return link.session?.peer},get joint(){return link.session?.balance},get traffic(){return sharedStreet.get(v)?.cars},get playing(){return ui.playing},
     get info(){return {ultra:view.ultra,draw:view.renderer.info.render,memory:view.renderer.info.memory}},
     advance(ticks=1){
       if(!manual)throw Error('Use ?test&manual')

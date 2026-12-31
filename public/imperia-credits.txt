@@ -307,3 +307,10 @@ Foce f41 https://panoramax.openstreetmap.fr/images/8a/ab/b9/2e/ac66-40a6-9e1e-cb
 Foce f45 https://panoramax.openstreetmap.fr/images/e4/01/5c/7e/55fa-4e07-b98e-a1d5dd3e1511.jpg
 Marina m1 https://panoramax.openstreetmap.fr/images/d9/f7/fb/df/ce40-4822-b4ac-bfdc9ff5738e.jpg
 Marina m13 https://panoramax.openstreetmap.fr/images/84/d3/85/af/38ca-4a2f-ad1c-18b3f7baf643.jpg
+
+Regional field /materials/riviera-colour.bin
+Contains modified Copernicus Sentinel data (2025).
+TCI sampled at 25 m intervals from S2B_32TMP_20250619_0_L2A via Element 84
+https://registry.opendata.aws/sentinel-2-l2a-cogs/
+Bridge and tunnel alignments derived from the OpenStreetMap databases above.
+Deck profiles, lamps, railings and architectural details are estimates.

@@ -1,3 +1,5 @@
+import {localColour} from './imperiaSurvey'
+import {crossingView} from './crossingView'
 import {guestView} from './guestView'
 import {streetScene} from './townView'
 import {beginCrowd} from './encounters'
@@ -103,6 +105,7 @@ function facade(){
 
 export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType<typeof loadPeople>>,tex:Awaited<ReturnType<typeof surfaces>>,shade:T.Material,renderer:T.WebGLRenderer,small:boolean){
   const scene=new T.Scene(),clock={value:0},windForce={value:0},seaWind=windClock()
+  const spans=crossingView(scene,imperia,tex.road.map!)
   const beaches=foreshore(scene,clock,tex.wet,windForce)
   const sky=atmosphere(scene,tex.clouds,{...survey,windForce,beaches})
   const level=(x:number,z:number,t:number)=>seaLevel(survey.shore,x,z,t,windForce.value,beaches)
@@ -131,6 +134,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   const combat=combatView(walker.root,scene,driver.root)
   const motion=courierMotion(walker.root),focus=new CourierFocus()
   function soleHeight(x:number,z:number){
+    const deck=imperia.crossings?.sample(x,z)
+    if(deck)return deck.y+.012
     const d=lip(x)-z
     if(x>=2464&&x<=2772&&d>=1.07&&d<=30.87)return apronHeight(x-2465,d)+.003
     return pavementHeight(imperia,x,z)+imperia.promenade.lift(x,z)+.008
@@ -301,6 +306,11 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
         g.fill();g.stroke()
       }
       cartography(g,tile,true)
+      g.strokeStyle='#0048ec';g.lineCap='butt'
+      for(const [kind,w,,tunnel,q] of tile.roads){
+        if(kind||!tunnel||!imperia.crossings?.sample(q[0],q[1]))continue
+        outline(g,q);g.lineWidth=w+.72;g.stroke()
+      }
       crossingPaint(g,x,z)
       piazzas(g)
       g.save()
@@ -311,10 +321,15 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     })
     texture.anisotropy=8
     const terrain=new T.PlaneGeometry(size,size,size/terrainStep,size/terrainStep).rotateX(-Math.PI/2)
-    const pos=terrain.attributes.position
+    const pos=terrain.attributes.position,region=new Float32Array(pos.count*3)
+    terrain.setAttribute('regional',new T.BufferAttribute(region,3))
     for(let k=0;k<pos.count;k++){
       const u=x+size/2+pos.getX(k),v=z+size/2+pos.getZ(k)
       pos.setY(k,height(u,v))
+      if(Math.max(Math.abs(u),Math.abs(v))>5050){
+        const rgb=localColour(u,v)
+        if(rgb)for(let j=0;j<3;j++)region[k*3+j]=Math.min(1,rgb[j]/190)
+      }
     }
     terrain.computeVertexNormals()
     const pools=new T.DataTexture(pavementLight(x,z),96,96,T.RedFormat)
@@ -390,6 +405,15 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
           for(const n of triangle){top.push(points[n].x,high+8.48,points[n].y);tiles.push(.26,.23,.19)}
         continue
       }
+      // Keep foundations above the arch when a footprint straddles the bore.
+      for(let i=0;i<points.length;i++){
+        const a=points[i],b=points[(i+1)%points.length]
+        for(let k=0;k<4;k++){
+          const hit=imperia.crossings?.sample(a.x+(b.x-a.x)*k/4,a.y+(b.y-a.y)*k/4)
+          if(hit?.span.tunnel)low=Math.max(low,hit.y+7.25)
+        }
+      }
+      high=Math.max(high,low)
       const floor=low-1.6,roof=roofLevel(path,high,h)
       const outward=T.ShapeUtils.isClockWise(points)?1:-1
       const use=buildingUse(tag)
@@ -412,7 +436,11 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
           fixture(chimney.x,roof+height,chimney.y,0,.81,.21,.82,0x704237)
         }
       }
-      const tint=colors[index],color=use&&use!=='church'?new T.Color(use==='glass'?0x86aaa8:0x858480):roofs[index%4]
+      const rgb=Math.max(Math.abs(x),Math.abs(z))>5050&&localColour(path[0],path[1])
+      const tint=rgb?colors[index].clone().multiplyScalar(.77+Math.min(.46,rgb[0]/300)):colors[index],color=use&&use!=='church'?new T.Color(use==='glass'?0x86aaa8:0x858480):roofs[index%4].clone()
+      if(rgb){
+        color.multiplyScalar(.82+Math.min(.48,rgb[0]/320))
+      }
       for(let k=0;k<points.length;k++){
         const a=points[k],b=points[(k+1)%points.length],w=Math.max(1,Math.round(a.distanceTo(b)/3.45))
         const street=belgranoEdge(a,b)
@@ -460,6 +488,23 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
           const nx=-dz/len*outward,nz=dx/len*outward,angle=-Math.atan2(dz,dx)
           const x=a.x+dx*.5+nx*.65,z=a.y+dz*.5+nz*.65
           if(!imperia.blocked(x,z)){
+            if(rgb&&len>5&&len<29&&h>7){
+              // Recess shade under a projecting shop awning, with a folded valance.
+              const canopy=[0x8e4737,0xd5be8e,0x345957,0x996c49][index%4]
+              const width=Math.min(6.6,len*.72),y=high+3.03
+              fixture(x,y,z,angle,width,.095,1.37,canopy)
+              fixture(x+nx*.65,y-.13,z+nz*.65,angle,width,.24,.055,canopy)
+              for(const sign of [-1,1]){
+                const t=sign*(width*.5-.17)/len
+                fixture(x+dx*t,y-.105,z+dz*t,angle,.053,.085,1.38,0x403931)
+              }
+              if(index%2===1){
+                const m=roof-2.1
+                fixture(x,m,z,angle,width*.69,.16,1.2,0xdfd5c2)
+                for(const dy of [.4,.74,1])fixture(x+nx*.52,m+dy,z+nz*.52,angle,width*.69,.055,.05,0x383c3b)
+                for(const t of [-.32,0,.32])fixture(x+nx*.52+dx*t*width/len,m+.5,z+nz*.52+dz*t*width/len,angle,.055,1,.05,0x383c3b)
+              }
+            }
             const by=roof-(roof-low)/Math.max(2,Math.round((roof-low)/3.45))*2
             fixture(a.x+dx*.04+nx*.1,(roof+low)/2,a.y+dz*.04+nz*.1,angle,.115,roof-low,.13,0x65594f)
             if(h>=9&&index%2===0&&by>high+2.7){
@@ -688,7 +733,10 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   const aim=new T.Vector3(),arm=new T.Vector3()
   function view(s:State,dt:number,look:{x:number,y:number,center:boolean,cinema?:boolean,cockpit?:boolean},low:boolean,reset:boolean,ultra:boolean,weather:CoastalWeather,reduced=false,night=0,cycle=false){
     const v=s.imperia!,p=person(v),c=v.car
-    const intensity=weather.rain
+    spans(p.x,p.z)
+    const passage=imperia.crossings?.sample(p.x,p.z)
+    const intensity=passage?.span.tunnel?0:weather.rain
+    const height=(x:number,z:number)=>v.underBridge?imperia.height(x,z):imperia.roadHeight(x,z)
     windForce.value=seaWind(v.tick,intensity)
     if(stream.update(p.x,p.z,evict,build))district(p.x,p.z,stream.resident)
     for(const cell of chunks.values())cell.detail(p.x,p.z)
@@ -839,7 +887,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     driver.root.visible=v.driving&&!seated
     if(v.driving){driver.jacket(fabrics[s.life.outfit]);driver.update(dt,0,'seated');wheelPose(!f)}
     const onLand=!v.swimming&&!v.climb&&!boat&&!lift
-    const groundY=deck?stairY:onLand&&!v.driving?soleHeight(p.x,p.z):y+.04
+    const groundY=deck?stairY:onLand&&!v.driving&&!v.underBridge?soleHeight(p.x,p.z):y+.04
     const cut=reset||lastCar!==v.car||lastDrive!==v.driving||look.center
     walker.root.position.set(p.x,onLand?groundY+jump:y+.04,p.z)
     footShadow.visible=onLand
@@ -850,7 +898,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       walker.jacket(fabrics[s.life.outfit])
       motion.reset()
       motion.face(dt,p.heading,cut||reduced||!onLand||!!v.jump)
-      walker.update(dt,p.speed,v.climb?'lift':'idle',climb,onLand&&!v.jump?(deck?treadHeight:soleHeight):undefined,swim)
+      walker.update(dt,p.speed,v.climb?'lift':'idle',climb,onLand&&!v.jump&&!v.underBridge?(deck?treadHeight:soleHeight):undefined,swim)
     }
     marker.visible=!!v.goal
     if(v.goal)marker.position.set(v.goal.x,height(v.goal.x,v.goal.z)+4,v.goal.z)
@@ -914,6 +962,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       const land=inside(imperia.data.boundary,camera.position.x,camera.position.z)
       camera.position.y=Math.max(camera.position.y,land?height(camera.position.x,camera.position.z)+2.8:2.55)
     }else camera.position.y=Math.max(camera.position.y,(boat?0:height(camera.position.x,camera.position.z))+.55)
+    if(passage?.span.tunnel||v.underBridge)camera.position.y=Math.min(camera.position.y,height(camera.position.x,camera.position.z)+(v.underBridge?2.16:3.16))
     aim.y+=tilt*2-.18
     if(v.driving)aim.addScaledVector(new T.Vector3(Math.sin(yaw),cameraPitch,-Math.cos(yaw)),3)
     camera.far=4900
@@ -929,7 +978,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     combat.sight(v,camera,yaw)
     residents.clearCamera(camera.position)
     const wet=weather.film>0,time=v.tick/60
-    const shelteredView=sheltered(p.x,p.z)||sheltered(camera.position.x,camera.position.z)
+    const shelteredView=passage?.span.tunnel||sheltered(p.x,p.z)||sheltered(camera.position.x,camera.position.z)
     lights.wet.value=tex.wet.value=cycle?weather.film:moisture(v.tick,wet)
     lights.ripple.value.set(time,ultra&&!reduced&&!shelteredView?intensity:0)
     lights.car.value.set(c.x,c.z,cos,sin)

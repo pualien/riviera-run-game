@@ -456,10 +456,11 @@ export function surface(texture:T.Texture,pools:T.DataTexture,time:{value:number
     s.uniforms.hills={value:repeatScan("hills")};s.uniforms.sand={value:repeatScan("beach")};s.uniforms.imTime=time;s.uniforms.imAsphalt={value:asphalt}
     // Interpolate the broad satellite tint across each terrain cell, leaving a
     // fragment sampler free for the second shadow map alongside the headlights.
-    s.vertexShader='uniform sampler2D localColor;varying vec4 cover;varying vec3 imP;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    s.vertexShader='attribute vec3 regional;uniform sampler2D localColor;varying vec4 cover;varying vec3 imP;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       imP=(modelMatrix*vec4(position,1.)).xyz;
-      cover=texture2D(localColor,imP.xz/10752.+.5);`)
+      cover=texture2D(localColor,imP.xz/10752.+.5);
+      if(dot(regional,vec3(1.))>.02)cover=vec4(regional,clamp(.5+regional.g-regional.r,0.,1.));`)
     s.fragmentShader='varying vec4 cover;varying vec3 imP;uniform float imTime;uniform sampler2D lampField,roadSurvey,imAsphalt,imRoadNR,hills,sand,imPaving,setts,settsNormal;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
       vec2 p=imP.xz;
@@ -533,8 +534,19 @@ export function hinterland(scene:T.Scene,stoneMap:T.MeshStandardMaterial){
   grid.computeVertexNormals()
   const uv=grid.attributes.uv
   for(let i=0;i<pos.count;i++)uv.setXY(i,pos.getX(i)/162,pos.getZ(i)/162)
+  // Coarse relief is a horizon proxy. It must not fill a tunnel bore
+  // inside the fully streamed high-resolution neighbourhood.
+  const horizon=(s:T.WebGLProgramParametersWithUniforms)=>{
+    s.vertexShader='varying vec3 ridgePos;\n'+s.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      ridgePos=(modelMatrix*vec4(position,1.)).xyz;`)
+    s.fragmentShader='varying vec3 ridgePos;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>',`
+      #include <clipping_planes_fragment>
+      if(distance(ridgePos.xz,cameraPosition.xz)<300.)discard;`)
+  }
   const ridges=new T.MeshStandardMaterial({vertexColors:true,map:repeatScan('hills')})
   ridges.onBeforeCompile=s=>{
+    horizon(s)
     s.uniforms.landCover={value:survey.satellite}
     s.fragmentShader='uniform sampler2D landCover;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
@@ -546,6 +558,7 @@ export function hinterland(scene:T.Scene,stoneMap:T.MeshStandardMaterial){
   // vertices using the same shoreline as navigation.
   if(imperia.data.relief){
     const hills=new T.MeshStandardMaterial({map:repeatScan('hills'),color:0x9abb88})
+    hills.onBeforeCompile=horizon
     for(let i=-9;i<=5;i++)for(let j=-6;j<=4;j++){
       if(Math.max(Math.abs(i+.5),Math.abs(j+.5))<2)continue
       const x=i*2688,z=j*2688

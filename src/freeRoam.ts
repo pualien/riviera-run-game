@@ -1,3 +1,4 @@
+import {sessions} from './cooperation'
 import {alarm} from './encounters'
 import {atCounter} from './quayMenu'
 import {imperia,person,travel,type Visit} from './imperia'
@@ -101,11 +102,13 @@ export function robTill(v:Visit){
   if((tills[room.shop]??0)>v.tick)return 'Register empty'
   tills[room.shop]=v.tick+21600
   const amount=65+(v.tick%46)
-  c.cash+=amount
+  const pair=sessions.get(v)
+  const receipt=pair?.reward('till/'+room.shop,amount)
+  if(!pair)c.cash+=amount
   delete c.room
   v.foot.speed=0
   alarm(v,v.foot.heading,3)
-  return 'Register · +€'+amount+' · Police alerted'
+  return 'Register · '+(receipt??'+€'+amount)+' · Police alerted'
 }
 
 export function resale(v:Visit){

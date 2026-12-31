@@ -13,7 +13,9 @@ export function phone(v:Visit,tab:string){
   let title='Phone',body=''
   if(tab==='bank'){
     title='Bank'
-    body='<h3>Balance · €'+t.bank+'</h3><p>Transfers move up to €50 at a time. Fines come out of cash.</p>'+
+    const joint=link.session
+    body=(joint?'<h3 id="joint-balance">Shared session · €'+joint.balance+'</h3><p id="joint-friend">Friend · €'+(joint.peer?.cash??0)+' cash · €'+(joint.peer?.bank??0)+' bank</p>'+
+      action('joint-in','Share up to €50',!c.cash)+action('joint-out','Take up to €50',!joint.balance):'')+'<h3>Balance · €'+t.bank+'</h3><p>Transfers move up to €50 at a time. Fines come out of cash.</p>'+
       buy('deposit','Deposit',0,!c.cash)+buy('withdraw','Withdraw',0,!t.bank)+
       (t.letAt===undefined?buy('property','Buy marina flat',200):'<p>Marina flat · €45 rent every 24 game hours.</p>')
   }else if(tab==='life'){
@@ -39,7 +41,7 @@ export function phone(v:Visit,tab:string){
     title='Two players'
     body='<p id="link-state">'+link.status+'</p>'+
       (link.connected?action('wave','Wave')+action('meet','Route to friend'):(
-        '<p>Direct connection for trusted friends on a reachable network. Nearby players share street traffic, signals and vehicle damage visuals. Saves stay local. Codes contain network details. Share privately.</p>'+
+        '<p>Direct connection for trusted friends on a reachable network. Session only. Both players see balances, police, combat and traffic. Friendly fire is on. Disconnecting restores your solo save. Codes contain network details. Share privately.</p>'+
         action('link-host','1 · Create invite')+
         '<textarea id="link-output" readonly aria-label="Your code" placeholder="Your invite or reply"></textarea>'+
         action('link-copy','Copy your code')+
@@ -62,7 +64,10 @@ export function linkPage(){
   if(!state)return
   const timer=setInterval(()=>{
     if(!state.isConnected){clearInterval(timer);return}
-    if(!state.dataset.error)state.textContent=link.status
+    if(!state.dataset.error){
+      const friend=link.session?.peer
+      state.textContent=link.status+(friend?' · Friend HP '+Math.ceil(friend.health)+' · Armour '+friend.armour+' · Wanted '+friend.wanted+' · Shared €'+link.session!.balance:'')
+    }
     if(link.connected&&output&&output.isConnected){
       state.closest('.phone')!.querySelectorAll('button,textarea').forEach(e=>e.remove())
       state.insertAdjacentHTML('afterend',action('wave','Wave')+action('meet','Route to friend')+action('link-close','Disconnect')+action('phone-','Back to phone'))
@@ -90,4 +95,18 @@ export async function connect(key:string){
     state.dataset.error='1'
     state.textContent=key==='copy'?'Copy the selected code manually.':'Connection failed. Check the code and network.'
   }
+}
+
+export function watchBank(){
+  const balance=document.getElementById('joint-balance')
+  const friend=document.getElementById('joint-friend')
+  const take=document.querySelector<HTMLButtonElement>('[data-action="im-joint-out"]')
+  if(!balance||!take||!friend)return
+  const timer=setInterval(()=>{
+    if(!balance.isConnected){clearInterval(timer);return}
+    const pair=link.session
+    take.disabled=!pair?.balance
+    balance.textContent=pair?'Shared session · €'+pair.balance:'Disconnected'
+    friend.textContent=pair?.peer?'Friend · €'+pair.peer.cash+' cash · €'+pair.peer.bank+' bank':''
+  },300)
 }
