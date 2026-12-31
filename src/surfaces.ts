@@ -320,7 +320,8 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
   const wide=new T.DirectionalLight(0xffffff,0)
   wide.castShadow=true
   wide.shadow.autoUpdate=false
-  let lastWide=-Infinity
+  let lastWide=-Infinity,lastSun=-Infinity
+  const captured=new T.Vector3()
   const wideDirection=new T.Vector3()
   wide.shadow.mapSize.setScalar(1536)
   Object.assign(wide.shadow.camera,{left:-84,right:84,top:84,bottom:-84,near:1,far:340})
@@ -391,7 +392,15 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
         sun.color.lerp(overcastTint.set(0x97baff),night)
       }
     }
-    stabilize(sun,p,sunDir,right,up)
+    // Keep the depth projection fixed between captures. Fast motion and
+    // lighting changes still refresh immediately, including after teleport.
+    sun.shadow.autoUpdate=false
+    if(ultra||!sun.shadow.map||time<lastSun||time-lastSun>=(low?.064:.041)||
+      sun.target.position.distanceToSquared(p)>.16||captured.distanceToSquared(sunDir)>.00001){
+      stabilize(sun,p,sunDir,right,up)
+      captured.copy(sunDir);lastSun=time
+      sun.shadow.needsUpdate=true
+    }
     // Retain the far map between updates. Keep its projection fixed until
     // its next capture so receivers and stored depths stay registered.
     if(wide.visible&&(!wide.shadow.map||time<lastWide||time-lastWide>.14||

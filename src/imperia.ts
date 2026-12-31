@@ -1,3 +1,4 @@
+import {nearbyCars} from './cityTraffic'
 import {rollProps,handleCone,conePrompt} from './streetProps'
 import {streetTick,town,townAction,fuel,powered,type Town} from './neighbourhood'
 import {exertion,hazards,refreshment,type Condition} from './freeRoam'
@@ -38,10 +39,11 @@ export type Visit={
 type Street=[number,number,string,number,number[]]
 type Building=[number,number,number[],string]
 type Land=[string,number[]]
-export type District={boundary:number[],roads:Street[],land:Land[],buildings:Building[],trees:number[][],places:[string,number,number][],dem:number[]}
+export type District={relief?:[number,number[]],sea?:number[],boundary:number[],roads:Street[],land:Land[],buildings:Building[],trees:number[][],places:[string,number,number][],dem:number[]}
 export type Tile=Pick<District,'roads'|'land'|'buildings'|'trees'>
 export const size=192
 export const tileKey=(x:number,z:number)=>Math.floor(x/size)*1000+Math.floor(z/size)
+export const withinCoast=(x:number,z:number)=>x>=-22500&&x<=16000&&z>=-15500&&z<=13000
 export const person=(v:Visit)=>v.driving?v.car:v.foot
 const start={x:805,z:2597.4,heading:Math.PI/2,speed:0}
 export function visit():Visit{
@@ -79,7 +81,31 @@ export const sights:Stop[]=[
   {name:'Borgo Foce · Largo Varese',x:165,z:3099},{name:'Borgo Marina · Casa Lamboglia',x:743,z:2638},
   {name:'Borgo Foce · Scala',x:169.39,z:3091.07}
 ]
+// Large immutable municipal and coastal rings. Index only edges crossing
+// each 32 m row so collision tests have the same cost anywhere on the coast.
+const rows=new WeakMap<number[],Map<number,number[]>>()
 export function inside(path:number[],x:number,z:number){
+  if(path.length>512){
+    let table=rows.get(path)
+    if(!table){
+      table=new Map()
+      for(let i=0,j=path.length-2;i<path.length;j=i,i+=2){
+        const a=Math.floor(path[i+1]/32),b=Math.floor(path[j+1]/32)
+        for(let r=Math.min(a,b);r<=Math.max(a,b);r++){
+          if(!table.has(r))table.set(r,[])
+          table.get(r)!.push(i)
+        }
+      }
+      rows.set(path,table)
+    }
+    const row=table.get(Math.floor(z/32))
+    let hit=false
+    if(row)for(const i of row){
+      const j=i?i-2:path.length-2
+      if((path[i+1]>z)!==(path[j+1]>z)&&x<path[i]+(path[j]-path[i])*(z-path[i+1])/(path[j+1]-path[i+1]))hit=!hit
+    }
+    return hit
+  }
   let yes=false
   for(let i=0,j=path.length-2;i<path.length;j=i,i+=2){
     if((path[i+1]>z)!==(path[j+1]>z)&&x<path[i]+(path[j]-path[i])*(z-path[i+1])/(path[j+1]-path[i+1]))yes=!yes
@@ -157,9 +183,9 @@ export class Imperia{
     }
     const arc=(a:number,b:number)=>a<=b?q.slice(a,b+2):q.slice(a).concat(q.slice(0,b+2))
     const coast=arc(south,east)
-    this.sea=Math.min(...coast.filter((_,i)=>i%2))>0?
+    this.sea=data.sea??(Math.min(...coast.filter((_,i)=>i%2))>0?
       [-9000,q[south+1],...coast,9000,q[east+1],9000,9000,-9000,9000]:
-      [9000,q[east+1],...arc(east,south),-9000,q[south+1],-9000,9000,9000,9000]
+      [9000,q[east+1],...arc(east,south),-9000,q[south+1],-9000,9000,9000,9000])
     const each=(q:number[],add:(t:Tile)=>void)=>{
       const [x,z,u,v]=bounds(q)
       for(let i=Math.floor((x-8)/size);i<=Math.floor((u+8)/size);i++)
@@ -183,7 +209,7 @@ export class Imperia{
         this.places.push({name,x:q[i],z:q[i+1]});names.add(name)
       }
     }
-    this.buildGraph()
+
     this.beach=shoreline(this)
     const fixture=(x:number,z:number,r:number)=>{
       for(let i=Math.floor((x-r)/size);i<=Math.floor((x+r)/size);i++)
@@ -204,9 +230,20 @@ export class Imperia{
     return this.elevation(x,z)
   }
   private elevation(x:number,z:number){
+    const grid=this.data.relief
+    const blend=clamp((Math.max(Math.abs(x),Math.abs(z))-5120)/240,0,1)
+    let regional=0
+    if(grid&&blend){
+      const [width,h]=grid
+      const u=clamp((x+23040)/32,0,width-1.001),v=clamp((z+16000)/32,0,h.length/width-1.001)
+      const i=Math.floor(u)+width*Math.floor(v),a=u%1,b=v%1
+      regional=((h[i]*(1-a)+h[i+1]*a)*(1-b)+(h[i+width]*(1-a)+h[i+width+1]*a)*b)*.1
+      if(blend===1)return regional
+    }
     const q=this.data.dem,u=clamp((x+5376)/16,0,671.99),v=clamp((z+5376)/16,0,671.99)
     const i=Math.floor(u)+673*Math.floor(v),a=u%1,b=v%1
     const elevation=((q[i]*(1-a)+q[i+1]*a)*(1-b)+(q[i+673]*(1-a)+q[i+674]*a)*b)*.1
+    if(grid&&blend)return elevation+(regional-elevation)*blend
     // The 16 m DEM smooths the belvedere into the houses below Via Rocca.
     // Follow the retaining wall from (486.9,2882.4) to (499.3,2867.3).
     if(x>440&&x<544&&z>2832&&z<2920){
@@ -285,6 +322,7 @@ export class Imperia{
   // Junctions use shared OSM coordinates. Costs combine segment length with road class and one-way penalties.
   // Cache a reverse shortest-path tree so moving does not rebuild the graph.
   route(p:XY,goal:XY){
+    if(!this.nodes.length)this.buildGraph()
     const nearest=(v:XY)=>{
       let best=Infinity,index=0
       for(let i=0;i<this.nodes.length;i++){
@@ -350,15 +388,29 @@ export const trafficLights=(p:XY,tick:number)=>network?.nearby(p,tick)??[]
 export function installDistrict(data:District,layer:Parameters<typeof attachStreets>[1]){
   imperia=new Imperia(data)
   attachStreets(imperia,layer)
-  imperia.buildGraph()
+
   network=cityTraffic(imperia,9)
+}
+type Layer=Parameters<typeof attachStreets>[1]
+export function extendRiviera(data:District,layer:Layer,extra:District&Pick<Layer,'roadInfo'>){
+  data.boundary=extra.boundary
+  data.sea=extra.sea
+  data.relief=extra.relief
+  for(const key of ['roads','buildings','land','trees'] as const)
+    for(const row of extra[key])(data[key] as unknown[]).push(row)
+  data.places.unshift(...extra.places)
+  layer.roadInfo.push(...extra.roadInfo)
+}
+async function districtFile(name:string){
+  const r=await fetch('./'+name+'.bin')
+  if(!r.ok||!r.body)throw Error('Missing district '+name)
+  return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json()
 }
 export function loadImperia(){
   return loading??=(async()=>{
-    const r=await fetch('./imperia.bin')
-    if(!r.ok||!r.body)throw Error('Missing district')
-    const data=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json()
-    const [layer]=await Promise.all([streetMap(),preparePhotos(),prepareDetails(),prepareSurvey(),prepareCoastalSurvey().catch(e=>console.warn(e))])
+    const [data,extra,layer]=await Promise.all([districtFile('imperia'),districtFile('riviera'),streetMap(),
+      preparePhotos(),prepareDetails(),prepareSurvey(),prepareCoastalSurvey().catch(e=>console.warn(e))])
+    extendRiviera(data,layer,extra)
     installDistrict(data,layer)
   })().catch(e=>{loading=undefined;throw e})
 }
@@ -476,7 +528,7 @@ function cruise(v:Visit,f:Vehicle,i:Input){
   v.steer=approach(v.steer,i.steer,.035*f.turn)
   p.heading+=v.steer*(f.boat?clamp(p.speed/5,-1,1):plane?.65:1.25)*f.turn/60
   const x=p.x+Math.sin(p.heading)*p.speed/60,z=p.z-Math.cos(p.heading)*p.speed/60
-  const edge=Math.max(Math.abs(x),Math.abs(z))>5050
+  const edge=!withinCoast(x,z)
   if(edge||f.air&&(v.altitude??0)<2&&(!inside(imperia.data.boundary,x,z)||imperia.blocked(x,z))||f.boat&&(!inside(imperia.sea,x,z)||inside(imperia.data.boundary,x,z))){
     // Boundaries are navigation limits. Only physical obstacles cause damage.
     const collision=!edge&&moving&&Math.abs(p.speed)>=4?impact(v):''
@@ -579,7 +631,7 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
     const t=v.town
     return !!(t?.block&&carGap({x,z},t.block)<.24||t?.parked&&carGap({x,z},t.parked)<.24)
   }
-  const traffic=(x:number,z:number)=>occupied(x,z)||v.motorists?.some(a=>carGap({x,z},a)<(drive?.28:.32))||roundabout&&v.traffic?.some(a=>carGap({x,z},trafficPose(a.travel))<.32)
+  const traffic=(x:number,z:number)=>occupied(x,z)||nearbyCars(v)?.some(a=>carGap({x,z},a)<(drive?.28:.32))||roundabout&&v.traffic?.some(a=>carGap({x,z},trafficPose(a.travel))<.32)
   if(v.climb){
     const a=v.climb,t=++a.tick/48
     p.x=a.start.x+(a.end.x-a.start.x)*t;p.z=a.start.z+(a.end.z-a.start.z)*t
@@ -680,7 +732,7 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
     p.speed=Math.min(p.speed,60*Math.hypot(x-p.x,z-p.z))
   }
   const front=drive?Math.sign(ds)*(f?.bike?.9:1.75):0
-  const water=!drive&&!inside(imperia.data.boundary,x,z)&&inside(imperia.sea,x,z)&&Math.max(Math.abs(x),Math.abs(z))<5050
+  const water=!drive&&!inside(imperia.data.boundary,x,z)&&inside(imperia.sea,x,z)&&withinCoast(x,z)
   const blocked=(xx:number,zz:number)=>truck(xx,zz)||traffic(xx,zz)||imperia.blocked(xx,zz,v.encounter?.vacant)||!water&&!inside(imperia.data.boundary,xx,zz)
   const cornerBlocked=(cx:number,cz:number,side:number)=>{
     const k=side*(f?.bike?.32:.78)

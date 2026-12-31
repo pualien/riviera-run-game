@@ -26,7 +26,7 @@ export function phone(v:Visit,tab:string){
       '<p>Sleep at Casa dei portici. Exercise builds respect. Current respect '+t.respect+'.</p>'
   }else if(tab==='auto'){
     title='Roadside'
-    body='<p>Fuel '+Math.ceil(fuel(v))+'% · '+(t.puncture===(v.vehicle??'lampo')?'Flat tyre · Visit a garage':'Tyres OK')+'</p>'+
+    body='<p>Fuel '+Math.ceil(fuel(v))+'% · '+(t.puncture===(v.vehicle??'lampo')?'Flat tyre · Visit a garage':'Tyres OK')+' · Heat '+Math.round(t.heat?.[v.vehicle??'lampo']??0)+'%'+'</p>'+
       buy('fuel',depot(v)?'Fill up free':'Fuel delivery',depot(v)?0:10,!powered(v)||fuel(v)>=100||Math.abs(v.car.speed)>.2)+
       (damage(v)>=95?buy('tow','Emergency repair · up to €30'):'')+
       buy('tune','Sport gearing at garage',60,!depot(v)||!powered(v)||t.upgrades.includes(v.vehicle??'lampo'))+
@@ -39,7 +39,7 @@ export function phone(v:Visit,tab:string){
     title='Two players'
     body='<p id="link-state">'+link.status+'</p>'+
       (link.connected?action('wave','Wave')+action('meet','Route to friend'):(
-        '<p>Direct connection for trusted friends on a reachable network. Both players share position and vehicle. Traffic and saves stay local. Codes contain network details. Share privately.</p>'+
+        '<p>Direct connection for trusted friends on a reachable network. Nearby players share street traffic, signals and vehicle damage visuals. Saves stay local. Codes contain network details. Share privately.</p>'+
         action('link-host','1 · Create invite')+
         '<textarea id="link-output" readonly aria-label="Your code" placeholder="Your invite or reply"></textarea>'+
         action('link-copy','Copy your code')+

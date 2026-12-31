@@ -43,6 +43,8 @@ try{
   await tap('resume')
   await second.evaluate(()=>{lf.state.imperia.car.x+=14;lf.advance(4)})
   await click('resume');await step(3)
+  await second.waitForFunction(()=>{lf.advance(1);return lf.traffic?.length>0})
+  assert.deepEqual(await second.evaluate(()=>lf.traffic.map(c=>c.slot)),await page.evaluate(()=>lf.state.imperia.motorists.map(c=>c.slot)))
   await page.keyboard.press('0');await click('im-phone-link');await click('im-meet')
   assert.equal(await page.evaluate(()=>lf.state.imperia.goal?.name),'Friend')
   await step(5);await shot('friend')

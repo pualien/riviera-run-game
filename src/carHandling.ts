@@ -39,7 +39,12 @@ export function driveCar(v:Visit,i:Input,f:Vehicle|undefined,target:number,wet:b
   const crush=v.career?.crush?.[v.vehicle??'lampo']
   const left=Math.max(0,(crush?.[0]??0)-.63),right=Math.max(0,(crush?.[1]??0)-.63)
   grip*=1-.19*(left+right)
+  const rearL=Math.max(0,(crush?.[2]??0)-.5),rearR=Math.max(0,(crush?.[3]??0)-.5)
+  const rear=rearL+rearR
+  const heat=v.town?.heat?.[v.vehicle??'lampo']??0
+  grip*=1-rear*.18
   const braking=!!v.braking
+  if(braking)p.heading+=(rearL-rearR)*clamp(p.speed/16,-1,1)*.006
   const steerLimit=Math.min(.55,Math.atan(25/Math.max(1,speed*speed)))
   v.steer=approach(v.steer,i.steer*steerLimit*turn,.044*turn)
   const curvature=Math.tan(v.steer+(left-right)*.026)/wheelbase
@@ -51,9 +56,9 @@ export function driveCar(v:Visit,i:Input,f:Vehicle|undefined,target:number,wet:b
   const engine=drivetrain(p.speed)
   const throttle=target&&!braking?clamp(.65+gravity*Math.sign(target)*.16,.22,1):0
   v.engineLoad=approach(v.engineLoad??0,throttle,.06)
-  const power=engine.drive*(f?.accel??8)*(1-.72*clamp(speed/(f?.speed??30),0,1)**2)
+  const power=(1-.55*clamp((heat-45)/55,0,1))*engine.drive*(f?.accel??8)*(1-.72*clamp(speed/(f?.speed??30),0,1)**2)
   const coast=2.35+.0035*speed*speed
-  const rate=i.hard?15.6*traction:braking?(f?.brake??15)*.71*traction:
+  const rate=i.hard?15.6*traction:braking?(f?.brake??15)*.71*(1-rear*.35)*traction:
     target?power*traction:coast
   // approach prevents gravity from crossing zero while braking or stationary.
   const direction=Math.sign(target-p.speed)

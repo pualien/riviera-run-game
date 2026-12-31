@@ -7,8 +7,8 @@ Municipality https://www.openstreetmap.org/relation/42708
 Liguria extract via OpenStreetMap France
 https://download.openstreetmap.fr/extracts/europe/italy/liguria-latest.osm.pbf
 
-The derived map database is available under ODbL 1.0 at /imperia.bin
-(gzip-compressed UTF-8 JSON, all fields except the separate dem layer).
+The derived map database is available under ODbL 1.0 in imperia.bin and riviera.bin
+(gzip-compressed UTF-8 JSON, all fields except the separate dem and relief layers).
 Features are clipped, projected, simplified and classified for gameplay.
 Heights and widths include estimates. Unsuitable for real navigation.
 

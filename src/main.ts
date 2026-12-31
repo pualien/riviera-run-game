@@ -1,3 +1,4 @@
+import {sharedStreet} from './cityTraffic'
 import {link} from './coastLink'
 import {prepareFalls,disposeFalls} from './encounters'
 import {coastalWeather} from './coastalRain'
@@ -5,7 +6,7 @@ import {selected} from './fleet'
 import {cancelTrial} from './sunday'
 import {conditions,jobStop} from './imperiaCareer'
 import {loadImperia,visit,freshImperiaState,move,visitAction,person,travel,imperia} from './imperia'
-import {makeView} from './view'
+import {makeView,viewAssets} from './view'
 import {Journal} from './save'
 import {UI} from './ui'
 import {Sound} from './audio'
@@ -38,9 +39,9 @@ async function boot(){
     el('#loading progress').setAttribute('value',String(n))
   }
   stage('Mapping the coast…',2)
-  await loadImperia()
+  const [assets]=await Promise.all([viewAssets(),loadImperia()])
   stage('Preparing vehicles and streets…',3)
-  const view=await makeView(canvas)
+  const view=await makeView(canvas,assets)
   stage('Opening the marina…',4)
   const state=restored??freshImperiaState()
   const v=state.imperia??=visit()
@@ -97,6 +98,7 @@ async function boot(){
   function step(){
     const input=ui.input.sample(view.yaw),driving=v.driving
     const {cycle,showers,wet}=ui.settings
+    link.apply(v)
     const msg=move(v,input,input.interact&&!pressed,coastalWeather(v.tick,cycle,showers,wet,person(v)).film)
     if(v.town?.blast===v.tick)audio.cue('blast')
     if(v.encounter?.shot===v.tick)audio.cue(v.encounter.weapon===2?'scatter':'shot')
@@ -170,7 +172,7 @@ async function boot(){
   ui.ready(continuing,'Imperia · '+(imperia.street(person(v)).name||'Free roam'),message)
   if(!manual)requestAnimationFrame(frame)
   if(testing)Object.assign(window,{lf:{
-    ready:true,state,get playing(){return ui.playing},
+    ready:true,state,get traffic(){return sharedStreet.get(v)?.cars},get playing(){return ui.playing},
     get info(){return {ultra:view.ultra,draw:view.renderer.info.render,memory:view.renderer.info.memory}},
     advance(ticks=1){
       if(!manual)throw Error('Use ?test&manual')

@@ -13,7 +13,8 @@ import {loadPeople} from './models'
 import {paint,surfaces} from './surfaces'
 import type {State} from './types'
 
-export async function makeView(canvas:HTMLCanvasElement){
+export const viewAssets=()=>Promise.all([loadPeople(),surfaces()])
+export async function makeView(canvas:HTMLCanvasElement,assets:Awaited<ReturnType<typeof viewAssets>>){
   let dive:ReturnType<typeof diveView>|undefined
   const original=T.ShaderChunk.lights_fragment_begin
   T.ShaderChunk.lights_fragment_begin=cascadeChunk(original)
@@ -24,7 +25,7 @@ export async function makeView(canvas:HTMLCanvasElement){
   renderer.shadowMap.type=T.PCFShadowMap
   const camera=new T.PerspectiveCamera(55,1,.085,840)
   const lowTier=new URLSearchParams(location.search).get('low')==='1'
-  const [m,tex]=await Promise.all([loadPeople(),surfaces()])
+  const [m,tex]=assets
   const small=lowTier||navigator.maxTouchPoints>0&&!matchMedia('(any-pointer: fine)').matches
   const ultraAvailable=!small&&renderer.capabilities.maxTextureSize>=4096&&renderer.extensions.has('EXT_color_buffer_float')
   let ultra=false

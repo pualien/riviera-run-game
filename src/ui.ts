@@ -225,7 +225,7 @@ export class UI {
       <h1 class="sr-only">Riviera Run</h1>
       <div class="opening-copy">
         <b>${icon('compass')}${this.hasSave ? this.location : 'Borgo Marina'}</b>
-        <span>${this.hasSave ? '€'+c.cash+' · '+subtitle : 'Explore Imperia at your own pace.'}</span>
+        <span>${this.hasSave ? '€'+c.cash+' · '+subtitle : 'Explore the Riviera from Sanremo to Alassio.'}</span>
         ${this.error ? '<p class="problem">' + this.error + '</p>' : ''}
       </div>
       ${button('start',(this.hasSave?'Continue':'Explore Imperia')+icon('forward'),undefined,'primary')}
@@ -714,7 +714,7 @@ export class UI {
     text(get('lower'),v.swimming?'Dive':'Descend')
     text(get('jump'),v.swimming?'Climb':'Jump')
     if(v.swimming&&(v.town?.depth??0)>.35)visible(get('jump'),false)
-    text(get('objective'),trial?courses[trial.course].name:room?(room.shop?venues[room.shop].name:'Officina')+' · €'+c.cash:j?(j.loaded?j.kind==='taxi'?'Drop off':'Deliver':'Collect')+' · €'+j.fee:f?.boat?'Ligurian Sea':f?.air?'Above Imperia':imperia.street(p,false,!v.driving).name||'Imperia')
+    text(get('objective'),trial?courses[trial.course].name:room?(room.shop?venues[room.shop].name:'Officina')+' · €'+c.cash:j?(j.loaded?j.kind==='taxi'?'Drop off':'Deliver':'Collect')+' · €'+j.fee:f?.boat?'Ligurian Sea':f?.air?'Above the Riviera':imperia.street(p,false,!v.driving).name||'Riviera')
     const detail=goal?Math.round(distance(p,goal))+' m · '+goal.name:
       (v.driving?(f?.name??'Lampo'):v.swimming?(imperia.beachFloor(p)>-.5?'Wading':'Swimming'):'On foot · '+(f?.name??'Car')+' '+Math.round(distance(p,v.car))+' m')+' · © OpenStreetMap'
     text(get('detail'),room?.shop?(room.shop==='home'?'Explore · Exit behind':room.served?venues[room.shop].menu.find(item=>item.id===room.served)?.label??'':atCounter(room)?'Order at the counter':'Counter ahead · Exit behind'):room?(room.z>0?'Walk to the service desk':'Open Service to buy or repair'):detail)

@@ -99,20 +99,39 @@ let base:HTMLCanvasElement|undefined
 function background(){
   if(base)return base
   const canvas=base=document.createElement('canvas')
-  canvas.width=canvas.height=2688
+  canvas.width=4000;canvas.height=3000
   const g=canvas.getContext('2d')!
-  g.translate(1344,1344);g.scale(.25,.25)
+  g.scale(.1,.1);g.translate(23040,16000)
   outline(g,imperia.data.boundary)
   g.fillStyle='#77947a';g.fill();g.clip()
-  const h=imperia.data.dem
-  for(let i=0;i<672;i++)for(let j=0;j<672;j++){
-    const k=j+i*673
-    const light=Math.max(22,Math.min(68,49+(h[k+674]-h[k])*.11))
-    g.fillStyle='hsl(138 15% '+Math.round(light)+'%)';g.fillRect(j*16-5376,i*16-5376,16,16)
-  }
   cartography(g,imperia.data,false)
   g.fillStyle='#455a57'
   for(const b of imperia.data.buildings){outline(g,b[2]);g.fill()}
+  return canvas
+}
+// Cache only the local map around the HUD. Build the region atlas on demand.
+let mini:HTMLCanvasElement|undefined,mx=Infinity,mz=Infinity
+function localMap(p:XY){
+  const i=Math.floor(p.x/size),j=Math.floor(p.z/size)
+  if(mini&&mx===i&&mz===j)return mini
+  mx=i;mz=j
+  const canvas=mini??=document.createElement('canvas')
+  canvas.width=canvas.height=size*3
+  const g=canvas.getContext('2d')!
+  g.translate(size-i*size,size-j*size)
+  g.fillStyle='#1b5369';outline(g,imperia.sea);g.fill()
+  outline(g,imperia.data.boundary);g.fillStyle='#77947a';g.fill();g.clip()
+  const buildings=new Set<District['buildings'][number]>()
+  const land=new Set<District['land'][number]>()
+  for(let u=i-1;u<=i+1;u++)for(let w=j-1;w<=j+1;w++){
+    const tile=imperia.tiles.get(u*1000+w)
+    if(!tile)continue
+    for(const b of tile.buildings)buildings.add(b)
+    for(const l of tile.land)land.add(l)
+  }
+  cartography(g,{land:[...land],roads:[],buildings:[],trees:[]},false)
+  g.fillStyle='#455a57'
+  for(const b of buildings){outline(g,b[2]);g.fill()}
   return canvas
 }
 let cached:{goal:XY,from:XY,path:XY[]}|undefined
@@ -150,10 +169,14 @@ export function renderMap(canvas:HTMLCanvasElement,v:Visit,view?:MapView,selecte
   g.clearRect(0,0,n,n);g.save();g.translate(n/2,n/2)
   if(!view){g.beginPath();g.arc(0,0,176,0,2*Math.PI);g.lineWidth=7;g.strokeStyle='#f6edd6';g.stroke();g.clip()}
   g.fillStyle='#465847';g.fillRect(-n/2,-n/2,n,n)
-  g.save();g.scale(scale,scale);g.translate(-center.x,-center.z)
-  outline(g,imperia.sea);g.fillStyle='#1b5369';g.fill();g.restore()
-  g.drawImage(background(),x(-5376),z(-5376),10752*scale,10752*scale)
+  if(view){
+    g.save();g.scale(scale,scale);g.translate(-center.x,-center.z)
+    outline(g,imperia.sea);g.fillStyle='#1b5369';g.fill();g.restore()
+  }
+  if(view)g.drawImage(background(),x(-23040),z(-16000),40000*scale,30000*scale)
   if(!view){
+    const patch=localMap(p)
+    g.drawImage(patch,x((mx-1)*size),z((mz-1)*size),size*3*scale,size*3*scale)
     // Draw crisp local road centerlines over the coarse 4 m/px atlas on the HUD minimap.
     g.save();g.scale(scale,scale);g.translate(-center.x,-center.z);g.lineCap=g.lineJoin='round'
     const tx=Math.floor(center.x/size),tz=Math.floor(center.z/size),seen=new Set<object>()
@@ -213,15 +236,15 @@ export function renderMap(canvas:HTMLCanvasElement,v:Visit,view?:MapView,selecte
 
 const btn=(key:string,name:string)=>'<button data-imp="'+key+'">'+name+'</button>'
 export const mapBody='<div class="imp-map"><canvas aria-label="Imperia, north up. Drag to pan or tap a road."></canvas>'+
-  '<div>'+btn('plus','Zoom in')+btn('minus','Zoom out')+btn('here','Locate')+'</div></div>'+
+  '<div>'+btn('plus','Zoom in')+btn('minus','Zoom out')+btn('here','Locate')+btn('coast','Riviera')+'</div></div>'+
   '<div class="imp-pick"><strong aria-live="polite"></strong><div class="options">'+btn('set','Route here')+btn('go','Travel here')+'</div></div>'+
-  '<input type="search" aria-label="Find a street, landmark or village" placeholder="Street, landmark or village" maxlength="70"><div class="imp-results options"></div>'+
+  '<input type="search" aria-label="Find a street, landmark or village" placeholder="Sanremo, Alassio, street or landmark" maxlength="70"><div class="imp-results options"></div>'+
   '<p>Tap the map or search. Walking stops park your car on a nearby road. Routes are for play only.</p>'+
-  '<p class="imp-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="./imperia.bin" download>ODbL data</a> · <a href="./imperia-credits.txt" target="_blank" rel="noopener">Photos &amp; terrain</a></p>'
+  '<p class="imp-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="./imperia.bin" download>ODbL data</a> · <a href="./riviera.bin" download>Coast</a> · <a href="./imperia-credits.txt" target="_blank" rel="noopener">Photos &amp; terrain</a></p>'
 export function mapEvents(menu:HTMLElement,v:Visit,done:(to:Stop,go:boolean)=>void){
   const canvas=menu.querySelector('canvas')!,field=menu.querySelector('input')!,title=menu.querySelector('strong')!
   const results=menu.querySelector<HTMLElement>('.imp-results')!
-  let view={x:0,z:-300,span:11000},selected=v.goal??sightsNear()
+  let view={x:person(v).x,z:person(v).z,span:11000},selected=v.goal??sightsNear()
   function sightsNear(){
     const p=person(v)
     return sights.reduce((a,b)=>distance(a,p)<distance(b,p)?a:b)
@@ -235,7 +258,7 @@ export function mapEvents(menu:HTMLElement,v:Visit,done:(to:Stop,go:boolean)=>vo
   function search(){
     results.replaceChildren()
     const term=normalize(field.value).replace(/^via cascione/, 'via felice cascione').replace(/^piazza della chiesa/, 'piazza chiesa')
-    for(const a of imperia.places.filter(p=>normalize(p.name).includes(term.replace(/^basilica/, 'collegiata'))).slice(0,term?12:sights.length+2)){
+    for(const a of imperia.places.filter(p=>normalize(p.name).includes(term.replace(/^basilica/, 'collegiata'))).slice(0,term?12:sights.length+22)){
       const button=document.createElement('button');button.textContent=a.name
       button.onclick=()=>{selected=a;focus(a);field.blur();canvas.scrollIntoView({block:'center'})}
       results.append(button)
@@ -246,7 +269,8 @@ export function mapEvents(menu:HTMLElement,v:Visit,done:(to:Stop,go:boolean)=>vo
   for(const b of menu.querySelectorAll<HTMLButtonElement>('[data-imp]'))b.onclick=()=>{
     switch(b.dataset.imp){
       case 'plus':focus(view,Math.max(180,view.span/2));break
-      case 'minus':focus(view,Math.min(11000,view.span*2));break
+      case 'minus':focus(view,Math.min(44000,view.span*2));break
+      case 'coast':focus({x:-3600,z:-1800},41000);break
       case 'here':focus(person(v),700);break
       case 'go':case 'set':done(selected,b.dataset.imp==='go')
     }

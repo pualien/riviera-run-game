@@ -33,6 +33,6 @@ export function guestView(scene:T.Scene,models:Awaited<ReturnType<typeof loadPeo
       guest.update(dt,Math.abs(q.speed),ride?'seated':q.gesture?'signal':'idle',.5)
     }
     metres+=q.speed*dt
-    if(ride)ride.animate({...v,career:undefined,car:{...q},travel:metres,steer:0,driving:true,vehicle:q.ride,hit:undefined,impact:undefined},dusk)
+    if(ride)ride.animate({...v,braking:q.braking,career:{cash:0,done:0,owned:[],speeding:0,damage:{[q.ride]:q.wear??0}},car:{...q},travel:metres,steer:0,driving:true,vehicle:q.ride,hit:undefined,impact:undefined},dusk)
   },dispose(){ride?.dispose();rig.removeFromParent()}}
 }

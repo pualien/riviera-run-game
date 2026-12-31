@@ -6,7 +6,7 @@ Drive the Lampo from Borgo Marina or stop and press **E** to walk. Press **M** o
 
 On foot, follow the harbour bell along Banchina Medaglie d’Oro, listen for the fountain at Piazza Dante, or stop by the café near Teatro Cavour on Via Cascione. The playbills and conversations are fictional. Spoken dialogue uses an Italian browser voice when available.
 
-Imperia is the only playable map. Pause to save locally. Continue restores your position in the same browser and profile. Older profiles with no Imperia visit start at the marina.
+Choose **Map → Riviera** to see the coast. Search for Sanremo, Riva Ligure, Santo Stefano al Mare, San Lorenzo al Mare, Diano Marina, San Bartolomeo al Mare, Cervo, Andora, Laigueglia or Alassio. The continuous coastal corridor uses mapped roads and footprints with estimated building heights, generated facades and simplified terrain. Tunnels and overpasses share ground level. Detailed interiors remain in Imperia. Pause to save locally. Continue restores your position in the same browser and profile. Older profiles with no Imperia visit start at the marina.
 
 ## Free roam
 
@@ -15,6 +15,8 @@ Press **F** or tap **City** for the map, vehicles, clothing, armour and live wea
 Press **T** unarmed to throw a punch. Sprinting uses stamina. Slow down to catch your breath. Eat at a café, bakery or restaurant to recover health, or rest for six hours at Casa dei portici. A serious collision can injure you. At zero health you recover at Borgo Marina for up to €75.
 
 The alert rises to five stars. From three stars, police can fire when you keep moving in sight. Stop to surrender or break sight behind buildings until the search ends. Shops with staffed counters also have a register you can rob. The same register takes six in-game hours to refill.
+
+A crushed front end can overheat at speed. Watch **Phone → Roadside** for heat, stop when the engine starts steaming and use a garage for a full repair. Rear damage reduces grip and can pull the car to one side under braking.
 
 ## Life in Imperia
 
@@ -28,7 +30,7 @@ On foot, use **E** to greet a nearby passerby, pick up a traffic cone or throw i
 
 Use **Phone → Two players**. The host creates an invite. The other player pastes it, chooses Join and returns the reply code. The host pastes that reply and selects Host accepts reply. Use the same menu to wave, mark a friend's current location or disconnect.
 
-Share codes privately with a trusted friend. They contain WebRTC connection details. No relay or matchmaking service is used. Both browsers need direct network reachability, typically on the same local network. The purple marker shows the other player. Position, vehicle type and waves are shared. Traffic, police, damage, inventories and saves are local. A player disappears after 12 seconds without an update, including when paused.
+Share codes privately with a trusted friend. They contain WebRTC connection details. No relay or matchmaking service is used. Both browsers need direct network reachability, typically on the same local network. The purple marker shows the other player. Position, vehicle type, braking, visible damage and waves are shared. Within 85 metres the host supplies ordinary street traffic, its signal clock and walking schedules. A nearby guest can take a stopped car. Both players need the same game version. After a network interruption local traffic resumes. The special quay and roundabout simulations, police, injury, inventories and saves remain local. A player disappears after 12 seconds without an update, including when paused.
 
 ## Optional first shift
 

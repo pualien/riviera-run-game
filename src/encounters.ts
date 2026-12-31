@@ -1,3 +1,4 @@
+import {nearbyCars,sharedStreet} from './cityTraffic'
 import {report,town} from './neighbourhood'
 import {parking,local} from './calata'
 import {selected} from './fleet'
@@ -103,7 +104,7 @@ export function target(v:Visit,yaw:number,rob=false){
       const t=Math.min(1,Math.max(0,((car.x-p.x)*dx+(car.z-p.z)*dz)/(d*d||1)))
       return carGap({x:p.x+t*dx,z:p.z+t*dz},car)<.05
     }
-    if(!v.driving&&covered(v.car)||v.motorists?.some(covered)||v.quayTraffic?.some(covered)||v.traffic?.some(b=>covered(trafficPose(b.travel))))continue
+    if(!v.driving&&covered(v.car)||nearbyCars(v)?.some(covered)||v.quayTraffic?.some(covered)||v.traffic?.some(b=>covered(trafficPose(b.travel))))continue
     best=a;score=rank
   }
   return best
@@ -116,8 +117,8 @@ function vehicle(v:Visit){
     if(!vacant.includes(a.x))cars.push({a:{...a,speed:0},bike:a.kind==='scooter',coupe:a.kind==='coupe',
       paint:a.color,bay:a.x,remove:()=>{v.encounter!.vacant=[...vacant,a.x]}})
   }
-  for(const a of v.motorists??[])if(a.transit!=='bus')cars.push({a,bike:a.transit==='scooter',coupe:a.slot%2===0,
-    remove:()=>v.motorists!.splice(v.motorists!.indexOf(a),1)})
+  for(const a of nearbyCars(v)??[])if(a.transit!=='bus')cars.push({a,bike:a.transit==='scooter',coupe:a.slot%2===0,
+    remove:()=>{sharedStreet.get(v)?.take?.(a);nearbyCars(v)!.splice(nearbyCars(v)!.indexOf(a),1)}})
   for(const a of v.quayTraffic??[])cars.push({a,bike:a.bike,coupe:!!a.slot,
     remove:()=>v.quayTraffic!.splice(v.quayTraffic!.indexOf(a),1)})
   for(const b of v.traffic??[])cars.push({a:{...trafficPose(b.travel),speed:b.speed},bike:false,

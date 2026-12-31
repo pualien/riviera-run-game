@@ -481,6 +481,7 @@ export function surface(texture:T.Texture,pools:T.DataTexture,time:{value:number
       float beach=1.-smoothstep(.06,.12,distance(base,vec3(.83,.64,.41)));
       diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(sand,p*.28).rgb*vec3(1.43,1.31,1.2),beach);
       vec4 observed=texture2D(roadSurvey,p/10752.+.5);
+      observed.a*=1.-smoothstep(5080.,5376.,max(abs(p.x),abs(p.y)));
       float earth=1.-smoothstep(.028,.073,distance(base,vec3(.376,.254,.12)));
       diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(sand,p*.34).rgb*vec3(.74,.67,.55),earth);
       float pavingMask=(1.-earth)*(1.-green)*(1.-road)*(1.-beach)*smoothstep(.26,.41,base.r)*(1.-smoothstep(.74,.82,base.r));
@@ -541,6 +542,26 @@ export function hinterland(scene:T.Scene,stoneMap:T.MeshStandardMaterial){
       diffuseColor.rgb=mix(diffuseColor.rgb,pow(sampleRGB,vec3(1.88)),.72);`)
   }
   scene.add(new T.Mesh(grid,ridges))
+  // Split the peripheral relief into frustum-culled patches. Mask sea
+  // vertices using the same shoreline as navigation.
+  if(imperia.data.relief){
+    const hills=new T.MeshStandardMaterial({map:repeatScan('hills'),color:0x9abb88})
+    for(let i=-9;i<=5;i++)for(let j=-6;j<=4;j++){
+      if(Math.max(Math.abs(i+.5),Math.abs(j+.5))<2)continue
+      const x=i*2688,z=j*2688
+      const patch=new T.PlaneGeometry(2688,2688,42,42).rotateX(-Math.PI/2)
+      const points=patch.attributes.position
+      for(let k=0;k<points.count;k++){
+        const a=x+1344+points.getX(k),b=z+1344+points.getZ(k)
+        points.setY(k,inside(imperia.sea,a,b)?-20:imperia.height(a,b)-11)
+        patch.attributes.uv.setXY(k,a/162,b/162)
+      }
+      patch.computeVertexNormals()
+      const mesh=new T.Mesh(patch,hills)
+      mesh.position.set(x+1344,0,z+1344)
+      scene.add(mesh)
+    }
+  }
   const vertices:number[]=[],q=imperia.sea
   for(let i=2;i<q.length-8;i+=2){
     const x=q[i],z=q[i+1],u=q[i+2],v=q[i+3]

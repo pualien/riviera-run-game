@@ -105,7 +105,10 @@ export function streetScene(scene:T.Scene){
       b.wings[0].rotation.z=-flap;b.wings[1].rotation.z=flap
     }
     const blast=v.tick-(t?.blast??-300)
-    plumes.visible=t?.fire!==undefined||blast<80
+    const heat=t?.heat?.[v.vehicle??'lampo']??0
+    const steam=t?.fire===undefined&&blast>=80&&heat>30
+    plumes.visible=t?.fire!==undefined||blast<80||steam
+    plumes.material.opacity=steam?heat*.0035:.57
     if(plumes.visible){
       const car=v.car
       for(let i=0;i<24;i++){
@@ -113,7 +116,7 @@ export function streetScene(scene:T.Scene){
         stamp.position.set(car.x+Math.sin(car.heading)*1.3+.32*Math.sin(i*17)+age*age*1.4,
           imperia.height(car.x,car.z)+.91+age*3.1,car.z-Math.cos(car.heading)*1.3+.3*Math.cos(i*13))
         stamp.scale.setScalar((.14+.34*age)*(blast<80&&!reduced?1+4*Math.sin(Math.PI*blast/80):1));stamp.updateMatrix()
-        plumes.setMatrixAt(i,stamp.matrix);plumes.setColorAt(i,colour.setHex(age<.12?0xffba39:age<.28?0xe45221:0x46484a))
+        plumes.setMatrixAt(i,stamp.matrix);plumes.setColorAt(i,colour.setHex(steam?0xd4e1e4:age<.12?0xffba39:age<.28?0xe45221:0x46484a))
       }
       plumes.instanceMatrix.needsUpdate=plumes.instanceColor!.needsUpdate=true
     }

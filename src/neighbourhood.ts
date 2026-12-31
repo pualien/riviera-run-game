@@ -13,7 +13,7 @@ export type Town={
   cones?:Cone[],held?:number,letAt?:number,meals?:number,depth?:number,air?:number,decor?:number,
   parked?:XY&{id?:string,heading:number,paint?:number,stolen?:boolean},
   block?:XY&{heading:number},blockUntil?:number,blast?:number,
-  puncture?:string,fire?:number,dodge?:number,
+  heat?:Record<string,number>,puncture?:string,fire?:number,dodge?:number,
   fishing?:number,catch?:number,training?:number,
   reported?:number,impound?:string,detained?:number,cover?:number,
   transit?:{target:number,route:XY[],heading:number},combo?:number,lastStrike?:number
@@ -96,6 +96,20 @@ export function streetTick(v:Visit){
   }
   if(v.driving&&powered(v)){
     const id=v.vehicle??'lampo'
+    const zones=c.crush?.[id]
+    if(zones&&!selected(v)?.bike){
+      const leak=Math.max(0,Math.max(zones[0],zones[1])-.58)
+      const heat=t.heat??={}
+      const previous=heat[id]??0
+      // A damaged radiator loses cooling capacity under sustained load.
+      const load=Math.min(1,Math.abs(v.car.speed)/18)
+      heat[id]=Math.max(0,Math.min(100,previous+(leak*load*.22-(1-load)*.047)))
+      if(previous<100&&heat[id]===100&&t.fire===undefined){
+        c.damage[id]=Math.max(95,damage(v));t.fire=v.tick;report(v,'fire',p)
+        return 'Engine overheated · Leave the vehicle'
+      }
+      if(previous<60&&heat[id]>=60)return 'Radiator leaking · Stop to cool down'
+    }
     if(v.car.speed)t.fuel[id]=Math.max(0,fuel(v)-Math.abs(v.car.speed)/18000)
     if(v.impact===v.tick&&v.hit&&v.hit.force>.38){
       if(v.hit.force>.69)t.puncture=id
@@ -152,6 +166,8 @@ export function townAction(v:Visit,key:string){
   if(key==='tow'&&damage(v)>=95&&Math.abs(v.car.speed)<.2){
     const fee=Math.min(c.cash,30)
     c.cash-=fee;c.damage[id]=65
+    if(t.heat)delete t.heat[id]
+    if(c.crush)delete c.crush[id]
     if(t.puncture===id)delete t.puncture
     delete t.fire
     return 'Emergency repair · €'+fee

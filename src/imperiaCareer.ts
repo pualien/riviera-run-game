@@ -30,6 +30,7 @@ export function service(v:Visit,f?:Vehicle,id=v.vehicle??'lampo'){
   if(f)c.owned.push(f.id)
   else {
     c.damage[id]=0
+    if(v.town?.heat)delete v.town.heat[id]
     if(v.town?.puncture===id)delete v.town.puncture
     if(v.town&&id===(v.vehicle??'lampo'))delete v.town.fire
     if(c.crush)delete c.crush[id]

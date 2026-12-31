@@ -1,3 +1,4 @@
+import {nearbyCars} from './cityTraffic'
 import {approach,clamp} from './motion'
 import type {Visit,XY} from './imperia'
 
@@ -216,7 +217,7 @@ function advanceCrossing(v:Visit,cars:QuayDriver[],truck:number){
     if(inPath(van)||movingIn({...van,speed:v.deliverySpeed??0})||
        cars.some(a=>inPath(a)||movingIn(a))||(inPath(player)&&Math.abs(player.x-crossingX)<3.15)||
        (v.driving&&Math.abs(lip(player.x)-player.z-12.4)<8&&movingIn(player))||
-       v.motorists?.some(inPath))return true
+       nearbyCars(v)?.some(inPath))return true
   }
   v.quayWalk=(frame+1)%(2*halfTrip)
   return q.priority
@@ -256,7 +257,7 @@ export function advanceQuay(v:Visit,wet=0){
     for(let d=0;d<=look;d+=1){
       const q=quayPose(a.travel+d,a.bike)
       if(bodyGap(v.car,q)<2.5||!v.driving&&bodyGap(v.foot,q)<1||
-        v.motorists?.some(b=>Math.hypot(q.x-b.x,q.z-b.z)<5)){
+        nearbyCars(v)?.some(b=>Math.hypot(q.x-b.x,q.z-b.z)<5)){
         gap=Math.min(gap,a.travel===pullIn?0:d-1);break
       }
     }
@@ -287,7 +288,7 @@ export function attention(v:Visit,p:XY,heading:number){
   const close=clamp(1-range/(v.driving?6:2),0,1)
   let source:XY=player
   let weight=Math.max(sound,close),bearing=Math.atan2(dx,-dz)
-  for(const fleet of [v.quayTraffic,v.motorists])for(const car of fleet??[]){
+  for(const fleet of [v.quayTraffic,nearbyCars(v)])for(const car of fleet??[]){
     const ahead=(p.x-car.x)*Math.sin(car.heading)-(p.z-car.z)*Math.cos(car.heading)
     const near=clamp(1-Math.hypot(car.x-p.x,car.z-p.z)/(5+(ahead>0?car.speed*.8:0)),0,1)
     if(near>weight){source=car;weight=near;bearing=Math.atan2(car.x-p.x,p.z-car.z)}

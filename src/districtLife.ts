@@ -1,3 +1,5 @@
+import {pavementRoutes} from './coastResidents'
+import {nearbyCars,streetClock} from './cityTraffic'
 import {pedestrian} from './encounters'
 import {localTransit} from './onegliaTransit'
 import {rainGear} from './quayLife'
@@ -92,6 +94,7 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
       left(-.18,.85+.09*Math.max(0,Math.sin(phase)),-.41)
     }}
   }
+  const pedestrians=pavementRoutes(),coastal:ReturnType<typeof resident>[]=[]
   const patrons=new Map<number,ReturnType<typeof patron>>()
   function update(v:Visit,dt:number,low:boolean,dusk:boolean,reduced=false,rain=0){
     const p=person(v)
@@ -124,7 +127,7 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
     })
     function distanceTo(a:{x:number,z:number}){return Math.hypot(a.x-p.x,a.z-p.z)}
     lamps.forEach(g=>g.visible=false)
-    trafficLights(p,v.tick).forEach((q,i)=>{
+    trafficLights(p,streetClock(v)).forEach((q,i)=>{
       if(!lamps[i])addLamp()
       const g=lamps[i];g.visible=true
       g.position.set(q.x,imperia.height(q.x,q.z),q.z);g.rotation.y=-q.heading
@@ -154,12 +157,26 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
     }
     if(nearDante(p))v.traffic?.forEach(({travel,speed,braking},i)=>drive(i,travel,speed,trafficPose(travel),-.143,braking))
     transit.hide()
-    for(const c of v.motorists??[]){
+    for(const c of nearbyCars(v)??[]){
       if(!c.transit)drive(4+c.slot,c.travel,c.speed,c,c.steer??0,c.braking)
       else if(distanceTo(c)<(low?54:101)){
         const dx=Math.sin(c.heading)*1.31,dz=-Math.cos(c.heading)*1.31
         const rise=imperia.height(c.x+dx,c.z+dz)-imperia.height(c.x-dx,c.z-dz)
         transit.show(c,imperia.height(c.x,c.z)+.035,Math.atan(rise/2.62))
+      }
+    }
+    for(const m of coastal)m.root.visible=false
+    if(Math.max(Math.abs(p.x),Math.abs(p.z))>5050||p.x< -3440&&p.z>4350){
+      const walkers=pedestrians(v,p)
+      for(let i=0;i<Math.min(walkers.length,low?4:9);i++){
+        const a=walkers[i],m=coastal[i]??=resident(i)
+        m.root.visible=true
+        m.root.position.set(a.x,pavementHeight(imperia,a.x,a.z)+.025,a.z)
+        m.root.rotation.y=-a.heading
+        m.detail(a.range)
+        m.update(dt,a.speed,a.familiar?'signal':'idle')
+        cover(m.root,i,v.tick/60,rain,reduced)
+        pedestrian(v,a.id,m.root)
       }
     }
     for(const m of streetActors.values())m.root.visible=false
@@ -168,7 +185,7 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
       if(distanceTo(legs[0])>length+54)continue
       const count=path<3?2:path===3?4:path>=5?3:6
       for(let i=0;i<count;i++){
-        const a=districtWalker(path,i,v.tick/60),range=distanceTo(a)
+        const a=districtWalker(path,i,streetClock(v)/60),range=distanceTo(a)
         if(range>(low?25:48))continue
         const id=path*7+i
         let m=streetActors.get(id)
@@ -190,7 +207,7 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
         pedestrian(v,'street'+id,m.root)
         // The bus draws attention while boarding. Walkers waiting by
         // the arcade turn to the display until the next gait cycle.
-        const watchingBus=path===5&&v.motorists?.some(b=>b.transit==='bus'&&b.speed<.2&&Math.hypot(a.x-b.x,a.z-b.z)<9)
+        const watchingBus=path===5&&nearbyCars(v)?.some(b=>b.transit==='bus'&&b.speed<.2&&Math.hypot(a.x-b.x,a.z-b.z)<9)
         const glance=watchingBus?.61:path<3&&a.speed<.1?.36:0
         if(path>=3)cover(m.root,id,v.tick/60,rain,reduced)
         m.root.getObjectByName('Head')!.rotation.y=-turn*(reduced?.35:1)+(reduced?0:glance*Math.cos(a.heading))

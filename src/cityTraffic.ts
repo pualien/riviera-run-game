@@ -6,6 +6,10 @@ import {carGap} from './piazzaTraffic'
 
 type Lane=XY&{rank:number,dx:number,dz:number,length:number,to:string,heading:number}
 export type Driver=XY&{transit?:'bus'|'scooter',depart?:number,slot:number,lane:number,d:number,heading:number,travel:number,speed:number,braking?:boolean,steer?:number}
+// Network frames are transient. Never persist a visitor's lanes in a save.
+export const sharedStreet=new WeakMap<Visit,{peer:XY,cars?:Driver[],clock?:number,take?:(car:Driver)=>void}>()
+export const nearbyCars=(v:Visit)=>sharedStreet.get(v)?.cars??v.motorists
+export const streetClock=(v:Visit)=>sharedStreet.get(v)?.clock??v.tick
 const key=(x:number,z:number)=>Math.floor(x/96)*1000+Math.floor(z/96)
 const distance=(a:XY,b:XY)=>Math.hypot(a.x-b.x,a.z-b.z)
 const pose=(l:Lane,d:number)=>({x:l.x+d*l.dx,z:l.z+d*l.dz,heading:l.heading})
@@ -102,6 +106,8 @@ export function cityTraffic(city:Imperia,capacity=5){
   const belgrano=lanes.findIndex(l=>Math.abs(l.x-2384.3)<.1&&Math.abs(l.z-1202)<.1&&l.dz>.9)
   const halt=lanes.findIndex(l=>Math.abs(l.x-2392.2)<.1&&Math.abs(l.z-1231.7)<.1&&l.dz>.9)
   function advance(v:Visit,p:XY){
+    const shared=sharedStreet.get(v)
+    if(shared?.cars)return
     const cars=v.motorists??=[]
     if(cars.length<capacity&&(!cars.length||v.tick%60===0)){
       // Seed the two local services on the signed one-way link. After
@@ -180,6 +186,7 @@ export function cityTraffic(city:Imperia,capacity=5){
       }
       // Leave space for an oncoming player to finish a turn across the centre line.
       const meeting=v.driving&&Math.cos(v.car.heading-c.heading)<-.55
+      if(shared)yieldTo(shared.peer,5.6)
       yieldTo(v.car,meeting?10:5.6,meeting?2.85:2.1)
       if(!v.driving){
         yieldTo(v.foot,3.8)

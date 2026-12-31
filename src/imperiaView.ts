@@ -258,6 +258,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
         float salt=fract(52.982*fract(dot(floor(vec2(along,wallPoint.y)*39.),vec2(.06711,.005837))));
         diffuseColor.rgb*=.91+.14*salt+.067*sin(along*.71+sin(wallPoint.y));
         vec4 streetTone=texture2D(frontage,wallPoint.xz/10752.+.5);
+        streetTone.a*=1.-smoothstep(5080.,5376.,max(abs(wallPoint.x),abs(wallPoint.z)));
         float plasterWarmth=(streetTone.g-.38)*streetTone.a;
         diffuseColor.rgb*=1.+vec3(.29,.03,-.39)*plasterWarmth;
         vec3 reflection=reflect(normalize(wallPoint-cameraPosition),face);
@@ -340,6 +341,23 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       target.push({m,tint})
     }
     const fixture=put(details)
+    if(Math.max(Math.abs(x),Math.abs(z))>5050){
+      for(const [kind,w,,tunnel,q] of tile?.roads??[]){
+        if(kind||w<5||tunnel)continue
+        for(let i=2;i<q.length;i+=2){
+          const dx=q[i]-q[i-2],dz=q[i+1]-q[i-1],len=Math.hypot(dx,dz)
+          for(let d=9;d<len-4;d+=24){
+            const a=q[i-2]+(d*dx-dz*(w/2+.42))/len,b=q[i-1]+(d*dz+dx*(w/2+.42))/len
+            if(tileKey(a,b)!==key||imperia.blocked(a,b))continue
+            const edge=imperia.street({x:a,z:b})
+            if(edge.d<edge.width/2+.15)continue
+            const h=height(a,b)
+            fixture(a,h+1.94,b,0,.098,4.14,.098,0x354347)
+            fixture(a,h+4.04,b,Math.atan2(dx,dz),.38,.22,.38,0xf2dfb6)
+          }
+        }
+      }
+    }
     villaApproach(group,key,pots,tex.wall,tex.stone,lights.late)
     cascioneShops(group,key,pots,tex.wall,lights.late,survey.light.texture)
     const bel:number[]=[],belUV:number[]=[]
@@ -524,7 +542,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       if(coords)geo.setAttribute('uv',new T.Float32BufferAttribute(coords,2))
       geo.computeVertexNormals()
       const mesh=new T.Mesh(geo,mat)
-      mesh.castShadow=mesh.receiveShadow=true;group.add(mesh)
+      mesh.matrixAutoUpdate=false;mesh.castShadow=mesh.receiveShadow=true;group.add(mesh)
     }
     let fittings:T.InstancedMesh|undefined
     const permanent=structure.length,total=permanent+details.length
@@ -564,7 +582,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
            Math.max(az,q[n+1])<z-15||Math.min(az,q[n+1])>z+size+15)continue
         const orchard=name==='Strada Volpe Cavassi'||name==='Via della Torre',civezza=name==='Strada Civezza'
         for(let d=2.7;d<l;d+=7.8){
-          const u=ax+du*d/l,v=az+dv*d/l,green=vergeCover(u,v)
+          const u=ax+du*d/l,v=az+dv*d/l,green=Math.max(Math.abs(u),Math.abs(v))>5050?.51:vergeCover(u,v)
           if(height(u,v)<14||(!orchard&&!civezza&&green<.36))continue
           for(const side of [-1,1]){
             if(vergeTrees.length>(small?80:150))break
@@ -810,8 +828,11 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     fragments.update(v,!!f?.bike,reduced||!!f?.boat||!!f?.air)
     const age=v.tick-(v.impact??-90)
     const rebound=reduced?0:Math.sin(age*.37)*Math.max(0,1-age/32)*(v.hit?.force??0)
-    sprung.rotation.set(bodyPitch+transfer.pitch-rebound*(v.hit?.direction??1)*.088,0,
-      bodyRoll+transfer.roll+(v.slip??0)*.085-rebound*(v.hit?.side??0)*.071)
+    const zones=v.career?.crush?.[v.vehicle??'lampo']
+    const sag=zones?(zones[0]+zones[2]-zones[1]-zones[3])*.028:0
+    const dive=zones?(zones[2]+zones[3]-zones[0]-zones[1])*.017:0
+    sprung.rotation.set(dive+bodyPitch+transfer.pitch-rebound*(v.hit?.direction??1)*.088,0,
+      sag+bodyRoll+transfer.roll+(v.slip??0)*.085-rebound*(v.hit?.side??0)*.071)
     passenger.root.visible=!!v.career?.job?.loaded&&v.career.job.kind==='taxi'
     if(passenger.root.visible)passenger.update(dt,0,'seated')
     const insideCar=seated&&!!cabin
