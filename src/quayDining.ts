@@ -14,7 +14,15 @@ const brass=0xcb9e51,linen=0xffefcf,night=0x22302f
 function dish(id:string){
   const b=batch()
   b.append(new T.CylinderGeometry(.205,.172,.021,32),linen,0,.012,0)
-  if(id==='espresso'){
+  if(id==='pistacchio'||id==='fragola'){
+    b.append(new T.CylinderGeometry(.076,.049,.097,20),0xffe6c6,0,.068,0)
+    for(let i=0;i<3;i++)b.oval(id==='fragola'?0xe08086:0x9cac66,.043,.045,.045,Math.cos(i*2.1)*.034,.119,Math.sin(i*2.1)*.034)
+    b.box(0xd0995a,.036,.102,.008,.04,.16,0)
+  }else if(id==='supplies'){
+    b.box(0xb6753d,.29,.135,.225,0,.098,0,.024)
+    for(let i=0;i<6;i++)b.oval(i%2?0xa33028:0xd9b94e,.043,.059,.04,(i%3-1)*.089,.179,i<3?.05:-.05)
+    b.append(new T.TorusGeometry(.098,.011,7,24),0x6d4327,0,.19,0)
+  }else if(id==='espresso'){
     b.append(new T.CylinderGeometry(.051,.034,.067,20),linen,0,.056,0)
     b.append(new T.CylinderGeometry(.047,.046,.006,20),0x572915,0,.089,0)
     b.append(new T.TorusGeometry(.022,.006,7,18),linen,.052,.059,0)
@@ -40,7 +48,7 @@ export function diningRoom(shop:Venue,models:Awaited<ReturnType<typeof loadPeopl
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.05,30)
   scene.environment=map;scene.environmentIntensity=.29
   scene.background=new T.Color(0xe4c094)
-  const venue=venues[shop],coffee=shop==='coffee',bakery=shop==='bakery'||coffee,accent=coffee?0x234058:bakery?0x205249:0x903d30
+  const venue=venues[shop],gelato=shop==='gelato',market=shop==='market',coffee=shop==='coffee',bakery=market||gelato||shop==='bakery'||coffee,accent=gelato?0x975757:coffee?0x234058:bakery?0x205249:0x903d30
   const fixtures=batch(),lights=lighting()
   lights.late.value=.35
   const goods=terraceScans(),joinery=batch()
@@ -111,6 +119,13 @@ export function diningRoom(shop:Venue,models:Awaited<ReturnType<typeof loadPeopl
     fixtures.append(new T.CylinderGeometry(.076,.302,.19,24),accent,x,3.01,-1.58)
     fixtures.append(new T.CylinderGeometry(.298,.298,.035,24),linen,x,2.9,-1.58)
   }
+  if(gelato||market){
+    for(let i=0;i<6;i++){
+      const x=-2.95+i*.41
+      fixtures.box(market?0xb87a43:0x9ba5a0,.394,.12,.43,x,1.21,-1.92,.025)
+      for(let j=0;j<12;j++)fixtures.oval((market?[0xb9412d,0xc0ad32,0xc58638]:[0xe9b2b4,0xa9b67c,0x684031])[i%3],.056,.059,.05,x+.083*(j%4-1.5),1.29,-1.92+.113*(Math.floor(j/4)-1))
+    }
+  }
   if(coffee){
     fixtures.box(night,1.08,.46,.51,-1,1.42,-1.98,.058)
     fixtures.box(brass,1.15,.077,.59,-1,1.68,-1.98,.028)
@@ -145,7 +160,7 @@ export function diningRoom(shop:Venue,models:Awaited<ReturnType<typeof loadPeopl
     g.strokeStyle='#e6b866';g.lineWidth=3;g.strokeRect(10,10,1004,140)
     g.fillStyle='#ffedcd';g.textAlign='center';g.font='bold 59px Georgia'
     g.fillText(venue.name.toUpperCase(),512,85,964)
-    g.font='italic 31px Georgia';g.fillText(coffee?'Espresso   ·   Pasticceria':bakery?'Focaccia calda   ·   Olio di oliva':'Cucina ligure   ·   Pasta fresca',512,128)
+    g.font='italic 31px Georgia';g.fillText(gelato?'Pistacchio   ·   Fragola':market?'Frutta fresca   ·   Dispensa':coffee?'Espresso   ·   Pasticceria':bakery?'Focaccia calda   ·   Olio di oliva':'Cucina ligure   ·   Pasta fresca',512,128)
   })
   const board=new T.Mesh(new T.PlaneGeometry(4.5,.704),new T.MeshBasicMaterial({map:sign}))
   board.position.set(0,2.926,-2.68);scene.add(board)

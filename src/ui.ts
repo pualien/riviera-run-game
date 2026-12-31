@@ -1,9 +1,12 @@
+import {link} from './coastLink'
+import {connect,phone,linkPage} from './coastPhone'
+import {stops,town,townAction,fuel,powered} from './neighbourhood'
 import {condition,equip,colours,robTill,resale,sellRide} from './freeRoam'
 import {venues,atCounter,order} from './quayMenu'
 import {album,buyProperty,cancelTrial,chapter,courses,frames,properties,seconds,startChapter,startTrial,titles,trackedTin} from './sunday'
 import {storyPage} from './storyPage'
 import {sights} from './imperia'
-import {available,offerCrime,weapons} from './encounters'
+import {available,inCar,offerCrime,weapons} from './encounters'
 import {accept,career,conditions,damage,depot,jobPrompt,jobStop,offer,price,repairCost,service} from './imperiaCareer'
 import {categories,fleet,selected} from './fleet'
 import {berth,switchVehicle} from './imperia'
@@ -58,6 +61,7 @@ const hud = `
     <div id="motion"><button id="jump">Jump</button><button id="rise">Climb</button><button id="lower">Descend</button></div>
     <div id="encounter" hidden><button id="weapon" data-action="weapon"></button><button id="fire" data-action="fire"></button><button id="take" data-action="take"></button></div>
     <div id="hurt" hidden></div>
+    <button id="kit" data-action="im-kit" hidden>Gear</button>
     <div id="lock" hidden></div>
     <button id="action" data-action="interact"><kbd>E</kbd><span id="offer"></span></button>
     <aside id="messages">
@@ -135,6 +139,10 @@ export class UI {
       }
     })
     window.addEventListener('keydown', e => {
+      if(this.playing&&!e.repeat&&!e.metaKey&&!e.ctrlKey){
+        if(e.code==='KeyZ'&&!this.state.imperia?.driving)this.openImperia('kit')
+        if(e.code==='Digit0')this.openImperia('phone-')
+      }
       if(this.playing&&e.code==='KeyF'&&!e.repeat&&!e.metaKey&&!e.ctrlKey)this.openImperia('work')
       if (this.playing) return
       if (!(e.target instanceof HTMLInputElement)&&e.repeat && (e.code==='Space' || e.code==='Enter')) e.preventDefault()
@@ -268,7 +276,7 @@ export class UI {
           <p>Press M or tap Map to find a street or landmark. Set a route or travel there by road. Stop before stepping out.</p>
           <dl>${[
             ['Move · steer','WASD / arrows or pad'],['Run','Shift or pad edge'],
-            ['Accelerate','W / ↑ or Drive'],['Brake','S / ↓ or Brake'],['Firm brake','Space'],['Draw · switch · holster','Y'],['Punch · fire · auto reload','T'],['Rob · steal slow vehicle','X'],['Jump · climb','Space or Jump'],['Free roam','F or City'],['Altitude','Q / Z or Climb / Descend'],
+            ['Accelerate','W / ↑ or Drive'],['Brake','S / ↓ or Brake'],['Firm brake','Space'],['Draw · switch · holster','Y'],['Punch · fire · auto reload','T'],['Rob · steal slow vehicle','X'],['Gear · phone','Z on foot · 0'],['Guard · dodge · reload','U · N · O'],['Jump · climb','Space or Jump'],['Free roam','F or City'],['Altitude','Q / Z or Climb / Descend'],
             ['Interact','E or action button'],['Look','Drag or I / J / K / L'],['Recenter','C or crosshair'],['First-person view','V in any vehicle'],['Cinematic camera','P'],
             ['Radio','B or Pause → Radio'],['Horn','G'],['Recover','Hold R for 1 s or Pause'],['Local map','M'],['Guidance','H'],['Pause · back','Escape'],
           ].map(([label,key])=>`<dt>${label}</dt><dd>${key}</dd>`).join('')}</dl>
@@ -311,17 +319,35 @@ export class UI {
     if(!v?.active)return
     const c=career(v),j=c.job,d=depot(v),f=selected(v)
     const notice=(message:string)=>{play();this.post(message,4)}
+    if(v.town?.transit)return notice('Press E to get off the bus')
+    if((v.town?.detained??0)>v.tick)return notice('Wait for release')
+    if(key==='sidearm'&&inCar(v)){
+      play();this.input.command='weapon';return
+    }
+    if(key==='kit'&&available(v)){
+      const choices=[['unarmed','Hands'],['pistol','Pistol'],['scatter','Scattergun'],['reload','Reload'],['guard','Guard'],['dodge','Dodge']]
+      return this.activity({title:'Gear',body:'<div class="gear-ring">'+choices.map(([id,label])=>button('im-use-'+id,label)).join('')+'</div>'+button('resume','Back')})
+    }
+    if(key.startsWith('use-')&&available(v)){
+      play();this.input.command=key.slice(4) as import('./encounters').Command;return
+    }
     if(c.room?.shop){
       const room=c.room,shop=venues[c.room.shop]
       if(room.shop==='home'){
+        if(key==='decor'){
+          const life=town(v)
+          life.decor=((life.decor??0)+1)%3
+          return notice('Casa dei portici · '+['Terra','Mare','Olivo'][life.decor])
+        }
         if(key==='rest'){
           const body=condition(v)
           body.health=body.energy=100;body.tired=false
+          town(v).sleep=100
           v.tick+=6*3600
           this.settings.cycle=true;this.apply()
           return notice('Rested six hours · '+conditions(v.tick).time)
         }
-        return this.activity({title:'Casa dei portici',body:button('im-rest','Rest six hours · Restore health')+button('resume','Back')})
+        return this.activity({title:'Casa dei portici',body:button('im-rest','Rest six hours · Restore health')+button('im-decor','Change rug and lighting')+button('resume','Back')})
       }
       if(key==='till')return notice(robTill(v)||'Unavailable')
       if(key.startsWith('order-')){
@@ -342,6 +368,28 @@ export class UI {
       if(key==='cancel-trial'){cancelTrial(v);return notice('Course ended')}
       return this.activity({title:courses[a.trial.course].name,body:'<p>'+seconds(v.tick-a.trial.start)+' · '+v.goal?.name+'</p>'+button('resume','Continue')+button('im-cancel-trial','End course')})
     }
+    if(key.startsWith('phone-')){
+      this.activity(phone(v,key.slice(6)))
+      if(key==='phone-link')linkPage()
+      return
+    }
+    if(key.startsWith('link-')){
+      void connect(key.slice(5)).then(()=>{
+        if(key==='link-close')this.openImperia('phone-link')
+      })
+      return
+    }
+    if(key==='wave'){link.wave();return notice('Waving')}
+    if(key==='meet'&&link.guest){
+      v.goal={x:link.guest.x,z:link.guest.z,name:'Friend'}
+      return play()
+    }
+    if(key.startsWith('stop-')){
+      const stop=stops[Number(key.slice(5))]
+      if(stop&&!j)v.goal={...stop}
+      return play()
+    }
+    if(key.startsWith('town-'))return notice(townAction(v,key.slice(5)))
     if(key.startsWith('page-'))return page(key.slice(5))
     if(key.startsWith('chapter-')){
       if(f&&f.category!=='Cars')return notice('Choose a car under Vehicles first')
@@ -392,10 +440,10 @@ export class UI {
       const paint=f&&!f.air&&!f.boat&&!f.pedal?'<h3>Respray · €25</h3>'+colours.map(([name])=>button('im-equip-'+name,name)).join(''):''
       return this.activity({title:'Free roam · €'+c.cash,body:
         '<p>Health '+body.health+' / 100 · Armour '+body.armour+' / 60</p>'+
-        button('im-map','Map')+button('im-fleet','Vehicles')+button('im-time',this.settings.cycle?'Manual weather':'Live time and weather')+
+        button('im-phone-','Phone · Bank, services & friends')+button('im-map','Map')+button('im-fleet','Vehicles')+button('im-time',this.settings.cycle?'Manual weather':'Live time and weather')+
         (d&&!v.driving?button('im-enter','Enter '+d.name+' garage'):button('im-depot','Route to garage'))+
         (resale(v)?button('im-sell','Sell stolen ride · €'+resale(v)):'')+
-        '<h3>Equipment</h3>'+button('im-equip-vest','Body armour · €40')+
+        '<h3>Equipment</h3>'+(inCar(v)?button('im-sidearm',v.encounter?.weapon?'Holster pistol':'Draw pistol'):'')+button('im-equip-vest','Body armour · €40')+
         '<h3>Jacket</h3>'+['marine','rust','lemon'].map(name=>button('im-wear-'+name,name)).join('')+paint+
         '<p>Eat at the quay or rest at Casa dei portici to recover.</p>'+button('resume','Resume')})
     }
@@ -660,9 +708,12 @@ export class UI {
     text(get('work'),(this.input.touch?'':'F · ')+context)
     visible(get('im-map'),!room)
     visible(get('motion'),!room)
-    visible(get('jump'),!v.driving&&!room)
-    visible(get('rise'),!!f?.air);visible(get('lower'),!!f?.air)
+    visible(get('jump'),!v.driving&&!room&&!v.town?.transit)
+    visible(get('rise'),!!f?.air||!!v.swimming);visible(get('lower'),!!f?.air||!!v.swimming)
+    text(get('rise'),v.swimming?'Surface':'Climb')
+    text(get('lower'),v.swimming?'Dive':'Descend')
     text(get('jump'),v.swimming?'Climb':'Jump')
+    if(v.swimming&&(v.town?.depth??0)>.35)visible(get('jump'),false)
     text(get('objective'),trial?courses[trial.course].name:room?(room.shop?venues[room.shop].name:'Officina')+' · €'+c.cash:j?(j.loaded?j.kind==='taxi'?'Drop off':'Deliver':'Collect')+' · €'+j.fee:f?.boat?'Ligurian Sea':f?.air?'Above Imperia':imperia.street(p,false,!v.driving).name||'Imperia')
     const detail=goal?Math.round(distance(p,goal))+' m · '+goal.name:
       (v.driving?(f?.name??'Lampo'):v.swimming?(imperia.beachFloor(p)>-.5?'Wading':'Swimming'):'On foot · '+(f?.name??'Car')+' '+Math.round(distance(p,v.car))+' m')+' · © OpenStreetMap'
@@ -681,10 +732,22 @@ export class UI {
       goal&&!traceVisit(v).length?'No road route':
       this.settings.guide&&!goal?'Open Map to choose a destination':''))
     text(get('kmh'),String(Math.round(Math.abs(v.car.speed)*3.6)))
-    text(get('gear'),v.car.speed<0?'R':'D')
-    visible(get('encounter'),available(v))
-    if(available(v)){
-      const e=v.encounter,w=e?.weapon??0,take=offerCrime(v,yaw)
+    text(get('gear'),(v.car.speed<0?'R':'D')+(powered(v)?' · '+Math.ceil(fuel(v))+'% fuel':''))
+    const townState=v.town
+    if(v.swimming)text(get('direction'),(townState?.depth??0)>.35?'Air '+Math.round(townState?.air??100)+'% · '+townState!.depth!.toFixed(1)+' m · Q surface':'Z to dive in deep water')
+    if(townState?.transit)text(get('detail'),'Passenger · E to leave')
+    if(townState?.transit)text(get('direction'),'Bus · '+stops[townState.transit.target].name)
+    if(townState?.fishing!==undefined)text(get('direction'),v.tick-townState.fishing>=155?'Bite! Reel in':'Fishing · Wait for a bite')
+    if(v.driving&&damage(v)>=100)text(get('direction'),'Disabled · Phone → Roadside')
+    else if(townState?.fire!==undefined)text(get('direction'),'Engine fire · Stop and exit')
+    else if(v.driving&&townState?.puncture===(v.vehicle??'lampo'))text(get('direction'),'Flat tyre · Service needed')
+    if(v.driving&&powered(v)&&!fuel(v))text(get('direction'),'Out of fuel · Phone → Roadside')
+    if((townState?.detained??0)>v.tick)text(get('direction'),'Detained · '+Math.ceil((townState!.detained!-v.tick)/60)+' s')
+    visible(get('kit'),available(v))
+    const carWeapon=inCar(v)&&!!v.encounter?.weapon
+    visible(get('encounter'),available(v)||carWeapon)
+    if(available(v)||carWeapon){
+      const e=v.encounter,w=e?.weapon??0,take=carWeapon?'':offerCrime(v,yaw)
       const key=(k:string)=>this.input.touch?'':k+' · '
       text(get('weapon'),key('Y')+(w?weapons[w]:'Draw'))
       visible(get('fire'),true)

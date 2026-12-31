@@ -187,6 +187,10 @@ export function cityTraffic(city:Imperia,capacity=5){
         yieldTo({x:f.x+lead*Math.sin(f.heading),z:f.z-lead*Math.cos(f.heading)},3.8)
       }
       for(const other of cars)if(c!==other)yieldTo(other,c.transit==='bus'||other.transit==='bus'?7.3:6)
+      if(v.town?.block)yieldTo(v.town.block,6.2)
+      if(v.town?.parked)yieldTo(v.town.parked,5.5)
+      for(const unit of v.town?.responders??[])yieldTo(unit,6.8,2.5)
+      for(const site of v.town?.sites??[])if(distance(c,site)<18)cruise=Math.min(cruise,3)
       const target=Math.min(cruise,Math.sqrt(Math.max(0,room)*6))
       c.braking=target<c.speed-.01||room<=.01
       c.speed=approach(c.speed,target,(target<c.speed?6:1.55)/60)

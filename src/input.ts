@@ -18,7 +18,7 @@ type Host = {
 }
 
 const codes = new Set([
-  'KeyX','KeyT','KeyY','KeyQ','KeyZ','KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
+  'KeyU','KeyN','KeyO','KeyX','KeyT','KeyY','KeyQ','KeyZ','KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
   'ShiftLeft','ShiftRight','Space','KeyE','KeyI','KeyJ','KeyK','KeyL','KeyC','KeyP','KeyV','KeyR','KeyH','KeyM','KeyB','KeyG',
 ])
 const clamp = (v:number) => Math.min(1, Math.max(-1, v))
@@ -55,6 +55,9 @@ export class Controls {
       if (event.repeat || this.keys.has(event.code)) return
       this.mode(false)
       this.keys.add(event.code)
+      if(event.code==='KeyU')this.command='guard'
+      if(event.code==='KeyN')this.command='dodge'
+      if(event.code==='KeyO')this.command='reload'
       if(event.code==='KeyY')this.command='weapon'
       if(event.code==='KeyX')this.command='take'
       if(event.code==='KeyT')this.command='fire'

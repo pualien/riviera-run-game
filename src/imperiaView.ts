@@ -1,3 +1,5 @@
+import {guestView} from './guestView'
+import {streetScene} from './townView'
 import {beginCrowd} from './encounters'
 import {combatView} from './combatView'
 import {portHouse} from './borghi'
@@ -116,6 +118,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     return buoy
   })
   const afloat=boatMotion(scene,survey.shore,windForce,beaches)
+  const friend=guestView(scene,models)
+  const street=streetScene(scene)
   const residents=districtLife(scene,models,shade)
   const bob=waterfront(scene,level,models.fabric)
   colombo(scene)
@@ -124,7 +128,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   const car=makeLampo(),walker=models.person('courier'),driver=models.person('courier')
   const wheelPose=lampoDriver(driver.root)
   let bodyPaint:number|undefined
-  const combat=combatView(walker.root,scene)
+  const combat=combatView(walker.root,scene,driver.root)
   const motion=courierMotion(walker.root),focus=new CourierFocus()
   function soleHeight(x:number,z:number){
     const d=lip(x)-z
@@ -695,6 +699,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     if(watching)focus.begin(p,eyeExposure(p.heading,light.direction,weather.cloud,night,intensity,sheltered(p.x,p.z)))
     beginCrowd(v)
     promenade?.(v,dt,low,s.dusk,reduced,intensity,watching?focus:undefined)
+    friend.update(v,dt,s.dusk)
+    street.update(v,s.dusk,reduced)
     residents.update(v,dt,low,s.dusk,reduced,intensity)
     story.update(v,reduced)
     clock.value=v.tick/60;bob(clock.value,lights.late.value,reduced,weather.film,p.x,p.z);fountain.update(clock.value,p.x,p.z,ultra&&!low);wind(clock.value,p.x,p.z,breeze.value)
@@ -846,6 +852,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     lastCar=v.car;lastDrive=v.driving
     if(p.speed||look.x||look.y)framing=false
     if(!framing)wide*=Math.exp(-dt*5)
+    if(v.town?.transit&&!look.x&&!look.y)yaw+=angle(p.heading-yaw)*(1-Math.exp(-dt*4))
     if(look.x||look.y){yaw+=look.x;tilt=clamp(tilt+look.y,-.58,.29);idle=1.35}
     else if(idle>0)idle-=dt
     else if(v.driving&&Math.abs(c.speed)>.12){
@@ -859,8 +866,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       motion.stairs((foceSteps.run-d)/step,foceSteps.count,step,(landingY-stairBase)/foceSteps.count,down)
       footShadow.visible=d<0
     }
-    const armed=combat.pose(v,reduced)
-    const vertical=camera.aspect<.86,back=(v.driving?f?.back??7.3:armed?2.45:4)*(vertical?(f?.air?1.95:1.26):1)
+    const armed=combat.pose(v,reduced,yaw)
+    const vertical=camera.aspect<.86,back=(v.town?.transit?9:v.driving?f?.back??7.3:armed?2.45:4)*(vertical?(f?.air?1.95:1.26):1)
     const cameraPitch=boat?(reduced?0:pitch*.45):pitch
     aim.set(p.x,(boat&&reduced?0:y)+(v.swimming?1.64:f?.air?0:f?.bike&&v.driving?1.08:1.48),p.z)
     arm.set(-Math.sin(yaw),(f?.air?.39:v.driving?.26:.17)-tilt-(v.driving?cameraPitch:0),Math.cos(yaw))
@@ -874,7 +881,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     // Retract at once to clear masonry. Ease out once the street opens up.
     if(!cut&&!reduced&&len>armLength)len=armLength+(len-armLength)*(1-Math.exp(-dt*(7-3*lens)))
     armLength=len
-    walker.root.visible=!v.driving&&len>.8
+    walker.root.visible=!v.driving&&!v.town?.transit&&len>.8
     if(armed){aim.x+=.52*Math.cos(yaw);aim.z+=.52*Math.sin(yaw)}
     camera.position.copy(aim).addScaledVector(arm,len)
     if(!reduced){
@@ -929,7 +936,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     for(const cell of chunks.values())cell.dispose()
     station?.dispose();fragments.dispose();beaches.dispose();afloat.dispose()
     chunks.clear();foliage.dispose();verges.dispose()
-    combat.dispose();borghi.dispose();portoStereo.dispose();fountain.dispose();residents.dispose();route.dispose();story.dispose();rain.dispose();bounce.dispose();car.body.add(driver.root);car.root.add(roadShadow)
+    friend.dispose();street.dispose();combat.dispose();borghi.dispose();portoStereo.dispose();fountain.dispose();residents.dispose();route.dispose();story.dispose();rain.dispose();bounce.dispose();car.body.add(driver.root);car.root.add(roadShadow)
     footprint.dispose();roadShadow.geometry.dispose();roadShadow.material.dispose()
     mirrors?.dispose();ride?.dispose();reflections.dispose();quayLight.dispose()
   },reset(){lastDrive=!lastDrive}}

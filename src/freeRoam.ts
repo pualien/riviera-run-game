@@ -41,6 +41,10 @@ export function injure(v:Visit,damage:number,protectedHit=false){
 export function refreshment(v:Visit,id:string){
   const s=condition(v)
   if(id==='book'||id==='map')return
+  if(v.town){
+    if(id==='water'||id==='espresso')v.town.thirst=100
+    else v.town.hunger=100
+  }
   s.energy=100;s.tired=false
   if(id!=='water'&&id!=='espresso')s.health=Math.min(100,s.health+(['pasta','trofie'].includes(id)?50:25))
 }
@@ -70,9 +74,9 @@ export function hazards(v:Visit){
   if(a&&level>=3&&a.close>=0&&v.tick-(a.lastShot??-120)>=110){
     const p=person(v),d=distance(p,a.car)
     if(d<23&&d>3&&Math.abs(p.speed)>.5&&!v.swimming){
-      if(!hiddenFromPatrol(v)){
+      if(!hiddenFromPatrol(v)&&(v.town?.dodge??0)<v.tick){
         a.lastShot=v.tick
-        injure(v,v.driving&&!selected(v)?.bike?5:level*4,true)
+        injure(v,v.driving&&!selected(v)?.bike?5:level*((v.town?.cover??0)>v.tick?2:4),true)
       }
     }
   }

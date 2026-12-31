@@ -1,3 +1,4 @@
+import {link} from './coastLink'
 import {selected as fleetSelection} from './fleet'
 import {walks} from './landmarkStops'
 import {roadFinish} from './streetSurvey'
@@ -131,6 +132,8 @@ export function renderMap(canvas:HTMLCanvasElement,v:Visit,view?:MapView,selecte
   if(!view){
     const patrol=v.career?.patrol
     const key=[
+      link.guest?Math.round(link.guest.x)+','+Math.round(link.guest.z):'',
+      v.town?.responders.map(a=>Math.round(a.x)+','+Math.round(a.z)).join('/'),
       Math.round(p.x*4),Math.round(p.z*4),Math.round(p.heading*100),
       v.driving?1:0,v.vehicle??'',
       v.goal?Math.round(v.goal.x)+','+Math.round(v.goal.z):'',
@@ -195,6 +198,10 @@ export function renderMap(canvas:HTMLCanvasElement,v:Visit,view?:MapView,selecte
     g.fillStyle=color;g.fillRect(-13,-13,26,26);g.restore()
   }
   if(fleetSelection(v)?.boat)for(const dock of docks)mark(dock,'#72eee0')
+  if(v.town?.parked)mark(v.town.parked,'#7db1fa')
+  if(v.town?.block)mark(v.town.block,'#ff553a')
+  if(link.guest)mark(link.guest,'#de9dff')
+  for(const a of v.town?.responders??[])mark(a,a.kind==='backup'?'#ff6462':'#c6f594')
   if(v.career?.patrol)mark(v.career.patrol.car,'#f15650')
   if(!v.driving)mark(v.car,'#72eee0')
   if(selected||v.goal)mark((selected??v.goal)!,'#ffb839')

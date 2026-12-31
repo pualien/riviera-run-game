@@ -54,7 +54,7 @@ export function danteRoom(home:boolean,models:Awaited<ReturnType<typeof loadPeop
     p.box(green,3.34,.82,.22,0,.72,-4.08,.1)
     for(let i=-1;i<=1;i++)p.box(0x3c6961,1.03,.21,.76,i*1.04,.49,-3.61,.086)
     for(const s of [-1,1])p.box(0xd79853,.61,.56,.18,s*1.14,.81,-3.87,.08,-.24)
-    p.box(0x993c31,4.9,.012,3.46,0,.005,-.59)
+
     for(let i=-10;i<=10;i++)for(const z of [-2.13,.96])
       p.append(new T.BoxGeometry(.128,.012,.128).rotateY(.785),cream,i*.224,.014,z)
   }else{
@@ -63,6 +63,8 @@ export function danteRoom(home:boolean,models:Awaited<ReturnType<typeof loadPeop
     for(let i=-3;i<=3;i++)p.box(gold,.035,.94,.06,i*1.032,.53,-1.46)
     for(const s of [-1,1])for(let i=0;i<6;i++)p.append(new T.BoxGeometry(.46,.057,.37).rotateY(.11*i),books[i],s*2.41,1.19+i*.057,-1.85)
   }
+  const rug=new T.Mesh(new T.BoxGeometry(4.9,.012,3.46),new T.MeshStandardMaterial({roughness:.98}))
+  rug.position.set(0,.005,-.59);if(home)scene.add(rug)
   const furniture=p.add(scene,.71,.04),props=goods.publish(scene)
   const plaque=paint(768,220,g=>{
     g.fillStyle='#153831';g.fillRect(0,0,768,220);g.strokeStyle='#dfa964';g.lineWidth=6;g.strokeRect(12,12,744,196)
@@ -82,6 +84,11 @@ export function danteRoom(home:boolean,models:Awaited<ReturnType<typeof loadPeop
   const key=new T.DirectionalLight(0xffefcf,2.1);key.position.set(4,4,1);scene.add(key)
   return {scene,camera,update(s:State,dt:number,aspect:number,reduced:boolean){
     const v=s.imperia!,r=v.career!.room!
+    if(home){
+      const style=v.town?.decor??0
+      rug.material.color.setHex([0x993c31,0x236481,0x57633c][style])
+      lamp.color.setHex([0xffd49a,0xffeee0,0xffc981][style])
+    }
     late.value=s.dusk?1:s.wet?.45:0
     player.root.position.set(r.x,.016,r.z);player.root.rotation.y=-v.foot.heading
     player.update(dt,v.foot.speed)
@@ -91,7 +98,7 @@ export function danteRoom(home:boolean,models:Awaited<ReturnType<typeof loadPeop
     camera.position.set(r.x*.81+.94,2.48,r.z+3.26);camera.lookAt(r.x*.8,1.24,r.z-1.6)
   },dispose(){
     for(const m of props.children)(m as T.InstancedMesh).dispose()
-    for(const m of [sign,furniture,purchase]){m.geometry.dispose();m.material.dispose()}
+    for(const m of [sign,furniture,purchase,rug]){m.geometry.dispose();m.material.dispose()}
     windows?.geometry.dispose();windows?.material.dispose()
     shade.geometry.dispose();plaque.dispose()
   }}

@@ -1,3 +1,5 @@
+import {link} from './coastLink'
+import {prepareFalls,disposeFalls} from './encounters'
 import {coastalWeather} from './coastalRain'
 import {selected} from './fleet'
 import {cancelTrial} from './sunday'
@@ -96,6 +98,7 @@ async function boot(){
     const input=ui.input.sample(view.yaw),driving=v.driving
     const {cycle,showers,wet}=ui.settings
     const msg=move(v,input,input.interact&&!pressed,coastalWeather(v.tick,cycle,showers,wet,person(v)).film)
+    if(v.town?.blast===v.tick)audio.cue('blast')
     if(v.encounter?.shot===v.tick)audio.cue(v.encounter.weapon===2?'scatter':'shot')
     if(v.encounter?.punch===v.tick)audio.cue('punch')
     if(v.career?.patrol?.lastShot===v.tick)audio.cue('returnFire')
@@ -114,6 +117,7 @@ async function boot(){
     const options=climate?{...ui.settings,...climate}:ui.settings
     const weather=coastalWeather(v.tick,ui.settings.cycle,options.showers,options.wet,person(v))
     state.wet=options.wet;state.dusk=options.dusk
+    if(ui.playing)link.send(v)
     refresh()
     view.render(state,dt,ui.input.look(dt),weather,options.reduced,climate?.night??0,ui.settings.cycle)
     if(ui.playing)audio.update(state,options.muted?0:options.volume,view.yaw,options.voices,line=>ui.caption(line,2,0),options.station,options.music,weather.rain,options.reduced)
@@ -153,7 +157,7 @@ async function boot(){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)ui.pause()})
   window.addEventListener('pagehide',event=>{
     ui.pause()
-    if(!event.persisted){view.dispose();journal.close();audio.dispose()}
+    if(!event.persisted){link.close();disposeFalls();view.dispose();journal.close();audio.dispose()}
   })
   window.addEventListener('beforeunload',event=>{
     if(failed){event.preventDefault();event.returnValue=true}
@@ -162,6 +166,7 @@ async function boot(){
     event.preventDefault();ui.pause();fail('Graphics interrupted. Retry to load the last saved position.')
   })
   draw(0)
+  void prepareFalls().catch(e=>console.warn('Physics fallback',e))
   ui.ready(continuing,'Imperia · '+(imperia.street(person(v)).name||'Free roam'),message)
   if(!manual)requestAnimationFrame(frame)
   if(testing)Object.assign(window,{lf:{

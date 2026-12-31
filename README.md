@@ -16,6 +16,20 @@ Press **T** unarmed to throw a punch. Sprinting uses stamina. Slow down to catch
 
 The alert rises to five stars. From three stars, police can fire when you keep moving in sight. Stop to surrender or break sight behind buildings until the search ends. Shops with staffed counters also have a register you can rob. The same register takes six in-game hours to refill.
 
+## Life in Imperia
+
+Press **0** or open **City → Phone**. Use Bank to move cash or buy a rental flat. Daily life shows hunger, thirst and rest. Try fishing on foot near the marina and press **E** when the fish bites. Buy supplies at Emporio ligure for three picnic meals, visit Gelateria del Sole or change the rug and lighting at Casa dei portici. Find each by name on the map.
+
+On foot, use **E** to greet a nearby passerby, pick up a traffic cone or throw it. Press **Z** for gear, **U** to guard, **N** to dodge and **O** to reload. In a car, **Y** toggles the sidearm. The previous ride remains parked after a theft. Return on foot and press **X** near it to switch back. Fuel is free at a garage. Use **Phone → Roadside** to request fuel delivery or an emergency repair.
+
+**Phone → Bus** shows the stops at Borgo Marina, Piazza Dante and Calata Cuneo. Board within 18 metres on foot. Press **E** to leave before the next stop. Swim out beyond the shallows, hold **Z** to dive and **Q** to surface. Low oxygen triggers an automatic ascent.
+
+## Two players
+
+Use **Phone → Two players**. The host creates an invite. The other player pastes it, chooses Join and returns the reply code. The host pastes that reply and selects Host accepts reply. Use the same menu to wave, mark a friend's current location or disconnect.
+
+Share codes privately with a trusted friend. They contain WebRTC connection details. No relay or matchmaking service is used. Both browsers need direct network reachability, typically on the same local network. The purple marker shows the other player. Position, vehicle type and waves are shared. Traffic, police, damage, inventories and saves are local. A player disappears after 12 seconds without an update, including when paused.
+
 ## Optional first shift
 
 Open **Pause → Jobs & garage** at Borgo Marina. Accept Lina’s delivery and press **E** while stopped to collect the charts. Turn around, follow the amber route to Museo Navale, then stop within 16 m and press **E** to earn €220. This unlocks rotating taxi and delivery work. Jobs, money, damage and purchases save with your local profile.

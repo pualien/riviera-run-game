@@ -1,5 +1,7 @@
+import {rollProps,handleCone,conePrompt} from './streetProps'
+import {streetTick,town,townAction,fuel,powered,type Town} from './neighbourhood'
 import {exertion,hazards,refreshment,type Condition} from './freeRoam'
-import {encounter,type Encounter} from './encounters'
+import {encounter,greeting,greet,type Encounter} from './encounters'
 import {prepareCoastalSurvey} from './coastalSurvey'
 import {promenade} from './moriani'
 import {routeObstacle} from './onegliaRoute'
@@ -29,7 +31,7 @@ export type XY={x:number,z:number}
 export type Stop=XY&{name:string}
 type Body=XY&{speed:number,heading:number}
 export type Visit={
-  encounter?:Encounter,condition?:Condition,
+  town?:Town,encounter?:Encounter,condition?:Condition,
   metalHit?:{tick:number,side:number},onMetal?:boolean,engineLoad?:number,career?:Career,braking?:boolean,brakeLock?:boolean,driveLock?:boolean,slip?:number,impact?:number,hit?:{before?:Crush,side:number,force:number,direction:number,x:number,z:number,heading:number},altitude?:number,vertical?:number,
   swimming?:boolean,jump?:number,heldJump?:boolean,climb?:{start:XY,end:XY,tick:number},
   horn?:XY&{tick:number},quayWalk?:number,quayTraffic?:QuayDriver[],motorists?:Driver[],traffic?:Motorist[],vehicle?:string,delivery?:number,unloading?:number,deliverySpeed?:number,active:boolean,tick:number,car:Body,foot:Body & {foceDeck?:boolean},driving:boolean,travel:number,steer:number,goal?:Stop}
@@ -106,6 +108,7 @@ const chiesaSquare=[457,2858,473,2857,489,2862,499,2867,486.9,2882.4,470.5,2876,
 export class Imperia{
   tiles=new Map<number,Tile>()
   places=[...sights,
+    ...Object.entries(danteDoors).map(([id,q])=>({name:venues[id as keyof typeof danteDoors].name,x:q.x,z:q.z})),
     {name:'Torre di Torrazza',x:-3579,z:1295.8},{name:'Santuario di Montegrazie',x:-1712.5,z:-1375.2},
     // Place long, multi-segment streets by the walking stops, with room to park.
     {name:'Via Fanny Roncati Carli',x:2753.5,z:675},{name:'Via Felice Cascione',x:359.9,z:2599.7}]
@@ -361,6 +364,7 @@ export function loadImperia(){
 }
 function resetMotion(v:Visit){
   v.slip=0;v.altitude=v.vertical=v.jump=0;v.swimming=v.heldJump=v.brakeLock=v.driveLock=false
+  if(v.town){delete v.town.depth;delete v.town.transit;delete v.town.fire;delete v.town.fishing;delete v.town.cover}
   delete v.foot.foceDeck;delete v.encounter;delete v.climb;delete v.impact;delete v.hit
   if(v.career){delete v.career.room;v.career.speeding=0}
 }
@@ -374,6 +378,10 @@ export function travel(v:Visit,stop:XY & {name?:string}){
   if(local({x,z})&&serviceDistance({x,z},v.delivery??122)<4){v.delivery=x>2620?60:205;v.deliverySpeed=0;delete v.unloading}
   delete v.traffic;delete v.motorists;delete v.quayWalk;delete v.quayTraffic;delete v.horn
   v.car={x,z,heading:facing,speed:0};v.driving=true;v.steer=0;v.goal=undefined
+  const door=Object.entries(danteDoors).find(([id])=>venues[id as keyof typeof danteDoors].name===stop.name)?.[1]
+  if(door){
+    v.foot={...door,speed:0};v.driving=false
+  }
   const walk=stop.name&&walks[stop.name]
   if(walk){
     const [x,z,heading]=walk
@@ -415,9 +423,11 @@ export function switchVehicle(v:Visit,f?:Vehicle){
   delete v.goal
 }
 export function visitAction(v:Visit){
+  if(v.town?.transit)return 'Leave bus'
+  if(v.town?.fishing!==undefined)return 'Reel in'
   const f=selected(v),name=f?.name??'Lampo'
   const room=career(v).room
-  if(room?.shop)return atCounter(room)?room.served?room.shop==='books'?'Take purchase':'Finish meal':'Order':room.z>1?'Leave':''
+  if(room?.shop)return atCounter(room)?room.served?room.shop==='books'||room.served==='supplies'?'Take purchase':'Finish meal':'Order':room.z>1?'Leave':''
   if(room)return room.z<=0?'Service':'Leave garage'
   if(v.career?.album?.trial)return ''
   if(nearbyFrame(v)>=0)return 'Open film tin'
@@ -432,8 +442,10 @@ export function visitAction(v:Visit){
   if(v.driving)return Math.abs(v.car.speed)<.35?'Exit '+name:''
   const shop=entrance(v.foot)
   if(shop&&!v.career?.patrol)return 'Enter '+venues[shop].name
+  const prop=conePrompt(v)
+  if(prop)return prop
   if(distance(v.foot,v.car)<3.4)return (f?.bike?'Ride ':'Drive ')+name
-  return !v.career?.job&&!v.career?.patrol&&depot(v)?'Enter garage':''
+  return !v.career?.job&&!v.career?.patrol&&depot(v)?'Enter garage':greeting(v)?'Greet':''
 }
 export const docks=[
   {x:835,z:2671,name:'Borgo Marina',stop:sights[0]},
@@ -481,6 +493,12 @@ function cruise(v:Visit,f:Vehicle,i:Input){
   return ''
 }
 export function move(v:Visit,i:Input,press:boolean,wet:boolean|number=false){
+  if(v.town?.transit){
+    v.tick++
+    if(press&&!imperia.blocked(v.foot.x,v.foot.z)){delete v.town.transit;return 'Left bus'}
+    return streetTick(v)
+  }
+  if(v.town?.detained&&v.town.detained>v.tick){v.tick++;return ''}
   const room=career(v).room
   if(room){
     v.tick++
@@ -488,13 +506,15 @@ export function move(v:Visit,i:Input,press:boolean,wet:boolean|number=false){
       if(room.shop){
         if(atCounter(room)){
           if(!room.served)return 'Open Service'
-          refreshment(v,room.served)
+          if(room.served==='supplies'){
+            const life=town(v);life.meals=(life.meals??0)+3
+          }else refreshment(v,room.served)
           delete room.served
           return 'Grazie!'
         }
         if(room.z<=1)return 'Walk to the counter or back to the entrance'
         delete career(v).room
-        if(room.shop==='coffee'||room.shop==='books'||room.shop==='home'){
+        if(room.shop!=='bakery'&&room.shop!=='trattoria'){
           v.foot.speed=0;v.foot.heading=danteDoors[room.shop].heading
           return 'Piazza Dante'
         }
@@ -517,15 +537,25 @@ export function move(v:Visit,i:Input,press:boolean,wet:boolean|number=false){
     const status=advanceVisit(v,i,false,Number(wet))
     return advanceTrial(v)||status
   }
+  if(press&&v.town?.fishing!==undefined){v.tick++;return townAction(v,'fish')}
   if(press&&nearbyFrame(v)>=0){v.tick++;return collect(v)}
   exertion(v,i.run)
   const msg=advanceVisit(v,v.condition?.tired&&i.run?{...i,run:false}:i,press,Number(wet))
+  const life=town(v)
+  if(v.swimming&&!v.climb&&imperia.beachFloor(v.foot)<-1.4){
+    const oxygen=life.air??100
+    life.depth=clamp((life.depth??0)-(oxygen<5?2:(i.lift??0))*.038,0,6)
+    life.air=clamp(oxygen+(life.depth>.35?-.045:.18),0,100)
+  }else{life.depth=0;life.air=100}
+  rollProps(v)
+  const update=streetTick(v)
   const recovery=hazards(v)
   if(recovery)return recovery
+  if(press&&v.encounter){v.encounter.weapon=0;delete v.encounter.reload}
   const crime=encounter(v,i.yaw,press?undefined:i.command)
   const f=selected(v)
   const alert=f?.boat||f?.air?'':pursuit(v)
-  return alert||crime||msg
+  return alert||crime||update||msg
 }
 function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
   v.tick++
@@ -545,7 +575,11 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
   const atPort=local(p)
   if(atPort)advanceQuay(v,wet)
   const truck=(x:number,z:number)=>atPort&&(serviceDistance({x,z},v.delivery!)<.36||v.quayTraffic!.some(a=>quayGap({x,z},a)<.36))
-  const traffic=(x:number,z:number)=>v.motorists?.some(a=>carGap({x,z},a)<(drive?.28:.32))||roundabout&&v.traffic?.some(a=>carGap({x,z},trafficPose(a.travel))<.32)
+  const occupied=(x:number,z:number)=>{
+    const t=v.town
+    return !!(t?.block&&carGap({x,z},t.block)<.24||t?.parked&&carGap({x,z},t.parked)<.24)
+  }
+  const traffic=(x:number,z:number)=>occupied(x,z)||v.motorists?.some(a=>carGap({x,z},a)<(drive?.28:.32))||roundabout&&v.traffic?.some(a=>carGap({x,z},trafficPose(a.travel))<.32)
   if(v.climb){
     const a=v.climb,t=++a.tick/48
     p.x=a.start.x+(a.end.x-a.start.x)*t;p.z=a.start.z+(a.end.z-a.start.z)*t
@@ -574,6 +608,8 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
     if(v.jump)v.jump--
   }
   if(press&&visitAction(v)){
+    if(visitAction(v).endsWith('cone')){handleCone(v);return ''}
+    if(visitAction(v)==='Greet')return greet(v)
     const msg=handoff(v)
     if(msg)return msg
     const shop=!drive&&entrance(v.foot)
@@ -607,9 +643,17 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
     const brakingToStop=!!(i.hard||(p.speed>0&&i.brake)||(p.speed<0&&i.forward))
     const allowReverse=i.brake&&!i.hard&&!v.brakeLock&&p.speed<=.05
     const allowForward=i.forward&&!i.hard&&!v.driveLock&&p.speed>=-.05
-    const want=allowReverse?-1:allowForward?1:0
+    let want=allowReverse?-1:allowForward?1:0
     v.braking=brakingToStop||(i.brake>0&&p.speed<=0&&!!v.brakeLock)
-    const top=(f?.speed??30)*(1-damage(v)*.005)
+    const id=v.vehicle??'lampo'
+    if(powered(v)&&(fuel(v)<=0||v.town?.fire!==undefined||damage(v)>=100)){
+      p.speed=approach(p.speed,0,.1)
+      if(!p.speed)return ''
+      want=0;i={...i,forward:0,brake:0}
+    }
+    const gripLoss=v.town?.puncture===id
+    const top=(f?.speed??30)*(1-damage(v)*.005)*(v.town?.upgrades.includes(id)?1.16:1)*(gripLoss?.35:1)
+    if(gripLoss)p.heading+=p.speed*.00026
     const targetSpeed=i.hard?0:want<0?(f?.bike?-2:-7):want>0?top:0
     if(f?.bike){
       const grip=(1-.26*wet)*f.grip
@@ -623,7 +667,7 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
   }else{
     const len=Math.hypot(gas,i.steer)
     const stairs=v.foot.foceDeck&&foceFrame(p.x,p.z).d>0
-    const pace=v.swimming?1.55:stairs?(i.run?.83:.615):v.foot.foceDeck?1.12:i.run?6:2.7
+    const pace=(v.town?.cover??0)>v.tick?1.1:v.swimming?1.55:stairs?(i.run?.83:.615):v.foot.foceDeck?1.12:i.run?6:2.7
     p.speed=approach(p.speed,Math.min(1,len)*pace,.36)
     if(len)p.heading+=clamp(angle(i.yaw+Math.atan2(i.steer,gas)-p.heading),-.3,.3)
   }

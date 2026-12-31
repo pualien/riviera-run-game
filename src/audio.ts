@@ -60,6 +60,8 @@ export class Sound {
   private served?:string
   private ctx?:AudioContext
   private master!:GainNode
+  private acoustic!:BiquadFilterNode
+  private reflection!:GainNode
   private engine!:GainNode
   private road!:GainNode
   private wind!:GainNode
@@ -107,7 +109,15 @@ export class Sound {
     if(!window.AudioContext)return
     if(!this.ctx){
       const ctx=this.ctx=new AudioContext()
-      this.master=ctx.createGain();this.master.gain.value=0;this.master.connect(ctx.destination)
+      this.master=ctx.createGain();this.master.gain.value=0;this.acoustic=ctx.createBiquadFilter()
+      this.acoustic.frequency.value=20000
+      this.master.connect(this.acoustic).connect(ctx.destination)
+      const bounce=ctx.createDelay(.3)
+      bounce.delayTime.value=.083
+      this.reflection=ctx.createGain();this.reflection.gain.value=0
+      const damp=ctx.createBiquadFilter()
+      damp.frequency.value=2250
+      this.master.connect(bounce).connect(damp).connect(this.reflection).connect(this.acoustic)
       const channel=()=>{
         const g=ctx.createGain()
         g.gain.value=0;g.connect(this.master);return g
@@ -169,6 +179,7 @@ export class Sound {
       this.tones.add(o)
       o.onended=()=>{this.tones.delete(o);g.disconnect();o.disconnect()}
     }
+    if(name==='blast'){this.grit(.6,970,.68);tone(48,.67,.4)}
     if(name==='punch'){this.grit(.21,430,.12);tone(83,.12,.17)}
     if(name==='returnFire'){this.grit(.24,1750,.14);tone(90,.135,.21)}
     if(name==='shot'||name==='scatter'){
@@ -198,6 +209,12 @@ export class Sound {
     if(c)this.master.gain.setTargetAtTime(volume,t,.04)
     if(!volume||!voices)this.quiet()
     const inside=visit?!!visit.career?.room:insideShop(s)
+    const submerged=(visit?.town?.depth??0)>.35
+    if(c){
+      this.acoustic.frequency.setTargetAtTime(submerged?540:inside?10500:19500,t,.14)
+      this.reflection.gain.setTargetAtTime(inside?.19:submerged?.07:visit&&sheltered(p.x,p.z)?.13:.025,t,.1)
+      if(submerged&&visit&&Math.floor(visit.tick/68)!==Math.floor(this.lastTick/68))this.grit(.16,410,.44,.2)
+    }
     const stall=spatial(p,yaw,bakery,inside)
     if(!visit&&s.phase!=='results'&&stall.d<11&&marketOpen(s)&&!rain(s)&&s.worldTick>=this.nextCall&&caption('Forno · '+call)){
       this.nextCall=s.worldTick+60*45
@@ -206,6 +223,10 @@ export class Sound {
     }
     const passing=inside?[]:visit?.motorists??[]
     const traffic=passing.map(a=>({x:a.x,z:a.z,heading:a.heading,speed:a.speed}))
+    if(visit?.town&&!inside){
+      for(const unit of visit.town.responders)traffic.push({x:unit.x,z:unit.z,heading:unit.heading,speed:unit.arrived?0:12})
+      if(visit.town.transit)traffic.push({x:p.x,z:p.z,heading:p.heading,speed:12})
+    }
     if(visit&&nearDante(p))for(const car of visit.traffic??[])traffic.push({...trafficPose(car.travel),speed:car.speed})
     if(visit){
       const cue=streetCue(p,visit.tick,this.lastTick)
@@ -366,14 +387,20 @@ export class Sound {
     this.motor.frequency.setTargetAtTime(motorHz,t,.08)
     this.engine.gain.setTargetAtTime(motorLevel,t,.08)
     const patrol=visit?.career?.patrol
-    if(patrol&&patrol.close>=0){
-      const sp=spatial(p,yaw,patrol.car,sheltered(p.x,p.z))
+    const emergency=visit?.town?.responders.find(a=>!a.arrived&&a.kind!=='backup')
+    const source=patrol&&patrol.close>=0?patrol.car:emergency
+    if(visit&&source){
+      const sp=spatial(p,yaw,source,inside||sheltered(p.x,p.z))
+      let muffled=false
+      if(sp.d<34)for(let k=1;k<sp.d;k+=2){
+        if(imperia.blocked(p.x+(source.x-p.x)*k/sp.d,p.z+(source.z-p.z)*k/sp.d)){muffled=true;break}
+      }
       this.siren.frequency.setTargetAtTime(Math.floor(t*1.6)%2?840:630,t,.03)
-      this.sirenGain.gain.setTargetAtTime(sp.volume*.085,t,.06)
+      this.sirenGain.gain.setTargetAtTime(sp.volume*(muffled?.019:.085),t,.06)
       this.sirenPan.pan.setTargetAtTime(sp.pan,t,.06)
       if(visit.tick>=this.nextSirenCaption&&sp.d<60){
         this.nextSirenCaption=visit.tick+360
-        caption('[Police siren]')
+        caption(source===emergency?'[Emergency siren]':'[Police siren]')
       }
     }else{
       this.sirenGain.gain.setTargetAtTime(0,t,.06)
@@ -398,7 +425,7 @@ export class Sound {
     this.wind.gain.setTargetAtTime((1-.57*basin)*(inside?.016:market?.036:(ride?.air?.18:.13)+.033*Math.sin(t*1.35))*(t<this.duck?.63:1),t,.18)
     const dt=Math.max(0,Math.min(.1,((visit?.tick??s.worldTick)-this.lastTick)/60))
     this.lastTick=visit?.tick??s.worldTick
-    if(!driving&&p.speed>.1){
+    if(!driving&&!visit?.swimming&&p.speed>.1){
       this.stride+=p.speed*dt/(p.speed>2.6?1.245:.705)
       if(this.stride>=1){
         this.stride%=1

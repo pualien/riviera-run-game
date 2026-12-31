@@ -30,6 +30,8 @@ export function service(v:Visit,f?:Vehicle,id=v.vehicle??'lampo'){
   if(f)c.owned.push(f.id)
   else {
     c.damage[id]=0
+    if(v.town?.puncture===id)delete v.town.puncture
+    if(v.town&&id===(v.vehicle??'lampo'))delete v.town.fire
     if(c.crush)delete c.crush[id]
     if(id===(v.vehicle??'lampo')){delete v.impact;delete v.hit}
   }
@@ -147,6 +149,11 @@ export function pursuit(v:Visit){
     const fee=Math.min(c.cash,50*level)
     c.cash-=fee;delete c.patrol;v.car.speed=0
     if(v.encounter)v.encounter.weapon=0
+    if(v.town&&a.level&&a.level>=3){
+      v.town.detained=v.tick+180
+      if(v.encounter?.stolen){v.town.impound=v.vehicle;delete v.vehicle;delete v.encounter.stolen;delete v.encounter.paint}
+      return 'Detained · €'+fee+(v.town.impound?' · Vehicle impounded':'')
+    }
     return fee?'Stopped · €'+fee+' fine':'Stopped · Warning'
   }
   if(a.away>240+(level-1)*45){delete c.patrol;return 'Patrol lost'}

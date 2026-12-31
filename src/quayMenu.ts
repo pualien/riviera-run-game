@@ -3,6 +3,12 @@ import {blocks} from './calata'
 import type {Visit,XY} from './imperia'
 
 export const venues={
+  gelato:{name:'Gelateria del Sole',staff:'Marta',menu:[
+    {id:'pistacchio',label:'Pistacchio',price:3},{id:'fragola',label:'Fragola',price:3},{id:'water',label:'Acqua',price:0}
+  ]},
+  market:{name:'Emporio ligure',staff:'Dario',menu:[
+    {id:'supplies',label:'Picnic basket · 3 meals',price:10},{id:'water',label:'Acqua',price:0}
+  ]},
   coffee:{name:'Caffè Dante',staff:'Elsa',menu:[
     {id:'espresso',label:'Espresso',price:1},{id:'cornetto',label:'Cornetto',price:2},{id:'water',label:'Acqua',price:0}
   ]},
@@ -25,7 +31,7 @@ export type Venue=keyof typeof venues
 export type Room=XY&{shop?:Venue,served?:string}
 export const atCounter=(room:Room)=>room.shop!=='home'&&room.z<=0&&Math.abs(room.x)<1.9
 export function entrance(p:XY){
-  if(p.x<2411)for(const id of ['coffee','books','home'] as const){
+  if(p.x<2411)for(const id of ['coffee','books','home','gelato','market'] as const){
     const q=danteDoors[id]
     if(Math.hypot(p.x-q.x,p.z-q.z)<1.02)return id
   }

@@ -1,11 +1,19 @@
 import * as T from 'three'
-import {available,target} from './encounters'
-import type {Visit} from './imperia'
+import {available,inCar,target} from './encounters'
+import {person,imperia,type Visit} from './imperia'
 
-export function combatView(root:T.Object3D,scene:T.Scene){
+export function combatView(root:T.Object3D,scene:T.Scene,driver:T.Object3D){
+  const sideGrip=driver.getObjectByName('Grip')!
   const grip=root.getObjectByName('Grip')!
   const arm=root.getObjectByName('ArmR')!,elbow=root.getObjectByName('ForearmR')!
   const support=root.getObjectByName('ArmL')!,forearm=root.getObjectByName('ForearmL')!
+  const pole=new T.Group()
+  const shaft=new T.Mesh(new T.CylinderGeometry(.006,.014,2.4,8),new T.MeshStandardMaterial({color:0x303d48,metalness:.6}))
+  shaft.position.y=1.04;pole.add(shaft)
+  const reel=new T.Mesh(new T.CylinderGeometry(.065,.065,.044,16).rotateZ(Math.PI/2),new T.MeshStandardMaterial({color:0xc2a36d}))
+  reel.position.set(.03,.085,-.055);pole.add(reel)
+  const line=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),new T.LineBasicMaterial({color:0xc2d0c8,transparent:true,opacity:.6}))
+  scene.add(line);grip.add(pole);line.frustumCulled=false
   const gun=new T.Group()
   grip.add(gun)
   const steel=new T.MeshStandardMaterial({color:0x454947,metalness:.76,roughness:.36})
@@ -35,8 +43,18 @@ export function combatView(root:T.Object3D,scene:T.Scene){
   const spark=new T.Mesh(flash.geometry, new T.MeshBasicMaterial({color:0xffe6aa,transparent:true,blending:T.AdditiveBlending,depthWrite:false}))
   spark.visible=false;scene.add(spark)
   return {
-    pose(v:Visit,reduced:boolean){
+    pose(v:Visit,reduced:boolean,yaw:number){
       const e=v.encounter
+      pole.visible=line.visible=v.town?.fishing!==undefined&&available(v)
+      if(pole.visible){
+        const bite=v.tick-v.town!.fishing!>=155
+        arm.rotation.set(1.05,0,.03);elbow.rotation.x=.58
+        pole.rotation.x=-2.7+(bite&&!reduced?.11*Math.sin(v.tick*.61):0)
+        const tip=pole.localToWorld(new T.Vector3(0,2.24,0))
+        const h=v.foot.heading,q=line.geometry.attributes.position
+        q.setXYZ(0,tip.x,tip.y,tip.z)
+        q.setXYZ(1,v.foot.x+6*Math.sin(h),.04,v.foot.z-6*Math.cos(h));q.needsUpdate=true
+      }
       const a=v.career?.patrol
       spark.visible=false
       if(a?.lastShot&&!reduced){
@@ -57,12 +75,30 @@ export function combatView(root:T.Object3D,scene:T.Scene){
         forearm.rotation.x=1.94
         root.rotation.y=-v.foot.heading+.29*extension
       }
+      const dodging=(v.town?.dodge??0)-v.tick
+      if(available(v)&&((v.town?.cover??0)>v.tick||dodging>0)){
+        const slide=dodging>0?Math.sin(dodging/27*Math.PI):0
+        root.position.y-=.21+.16*slide
+        root.getObjectByName('Spine')!.rotation.set(-.37,0,.4*slide)
+        for(const side of ['L','R']){
+          root.getObjectByName('Thigh'+side)!.rotation.x+=.68+.21*slide
+          root.getObjectByName('Shin'+side)!.rotation.x-=1.36+.42*slide
+        }
+        arm.rotation.x=support.rotation.x=1.04
+        elbow.rotation.x=forearm.rotation.x=1.88
+      }
       shell.visible=false
-      gun.visible=!!e?.weapon&&available(v)
+      const hand=v.driving?sideGrip:grip
+      if(gun.parent!==hand)hand.add(gun)
+      gun.visible=!!e?.weapon&&(available(v)||inCar(v))
       if(!gun.visible||!e)return false
       const heavy=e.weapon===2,age=v.tick-(e.shot??-100)
       const kick=reduced?0:Math.exp(-age/5)*(heavy?.32:.17)
-      root.rotation.y=-v.foot.heading
+      if(v.driving){
+        const relative=Math.atan2(Math.sin(yaw-v.car.heading),Math.cos(yaw-v.car.heading))
+        driver.getObjectByName('ArmR')!.rotation.set(1.34+kick,-relative,-.08)
+        driver.getObjectByName('ForearmR')!.rotation.x=.23
+      }else root.rotation.y=-v.foot.heading
       arm.rotation.set(e.reload?.55:1.36+kick,.17,.03)
       elbow.rotation.set(e.reload?1.52:.21,-.05,0)
       if(heavy&&!e.reload){
@@ -87,21 +123,23 @@ export function combatView(root:T.Object3D,scene:T.Scene){
         shell.position.set(origin.x+drift*Math.cos(heading),origin.y+rise,origin.z+drift*Math.sin(heading))
         shell.rotation.set(t*19,t*7,t*13)
       }
-      return true
+      return !v.driving
     },
     sight(v:Visit,camera:T.Camera,yaw:number){
       const lock=document.getElementById('lock')!
       lock.hidden=!gun.visible
       if(lock.hidden)return
-      const a=target(v,yaw),p=v.foot
+      const a=target(v,yaw),p=person(v)
       camera.updateMatrixWorld()
-      point.set(a?.x??p.x+12*Math.sin(yaw),root.position.y+1.32,a?.z??p.z-12*Math.cos(yaw)).project(camera)
+      point.set(a?.x??p.x+12*Math.sin(yaw),(v.driving?imperia.height(p.x,p.z):root.position.y)+1.32,a?.z??p.z-12*Math.cos(yaw)).project(camera)
       lock.style.left=(50+50*point.x)+'%'
       lock.style.top=(50-50*point.y)+'%'
       lock.classList.toggle('locked',!!a)
     },
     dispose(){
-      scene.remove(shell,spark)
+      scene.remove(shell,spark,line)
+      pole.removeFromParent()
+      for(const m of [shaft,reel,line]){m.geometry.dispose();m.material.dispose()}
       shell.geometry.dispose();brass.dispose();spark.material.dispose()
       gun.removeFromParent()
       box.dispose();flash.geometry.dispose();flashMat.dispose();steel.dispose();rubber.dispose()

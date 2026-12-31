@@ -1,3 +1,4 @@
+import {diveView} from './coastDive'
 import {limeStream} from './limeStream'
 import {danteRoom} from './danteRooms'
 import {diningRoom} from './quayDining'
@@ -13,6 +14,7 @@ import {paint,surfaces} from './surfaces'
 import type {State} from './types'
 
 export async function makeView(canvas:HTMLCanvasElement){
+  let dive:ReturnType<typeof diveView>|undefined
   const original=T.ShaderChunk.lights_fragment_begin
   T.ShaderChunk.lights_fragment_begin=cascadeChunk(original)
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
@@ -71,6 +73,14 @@ export async function makeView(canvas:HTMLCanvasElement){
     },
     get yaw(){return yaw},get scale(){return scale},
     render(s:State,dt:number,look:{x:number,y:number,center:boolean,cinema?:boolean,cockpit?:boolean},weather:CoastalWeather,reduced=false,night=0,cycle=false){
+      const visit=s.imperia
+      if(visit?.swimming&&(visit.town?.depth??0)>.35){
+        dive??=diveView(m)
+        yaw=look.center?visit.foot.heading:yaw+look.x
+        dive.update(visit,dt,yaw,camera.aspect,reduced)
+        renderer.render(dive.scene,dive.camera);first=true
+        return
+      }
       const shop=s.imperia?.career?.room?.shop
       if(shop){
         if(!dining.has(shop))dining.set(shop,shop==='home'||shop==='books'?danteRoom(shop==='home',m,map,contactMat):diningRoom(shop,m,map,contactMat,tex.quayWood))
@@ -92,6 +102,6 @@ export async function makeView(canvas:HTMLCanvasElement){
       first=false
       post.render(riviera.scene,tex.wet.value>0,scale>.76&&!lowTier,s.imperia!.tick/60,riviera.warmth,ultra,dt,Math.max(weather.cloud,night),reduced,!!look.cinema,!!look.cockpit&&!!s.imperia?.driving)
     },
-    dispose(){lime.dispose();T.ShaderChunk.lights_fragment_begin=original;garage?.dispose();dining.forEach(room=>room.dispose());riviera.dispose();map.dispose();blob.dispose();contactMat.dispose();post.dispose();renderer.dispose()}
+    dispose(){dive?.dispose();lime.dispose();T.ShaderChunk.lights_fragment_begin=original;garage?.dispose();dining.forEach(room=>room.dispose());riviera.dispose();map.dispose();blob.dispose();contactMat.dispose();post.dispose();renderer.dispose()}
   }
 }

@@ -1,27 +1,40 @@
+import {report,town} from './neighbourhood'
 import {parking,local} from './calata'
-import {imperia,type Visit,type XY} from './imperia'
+import {selected} from './fleet'
+import {imperia,person,type Visit,type XY} from './imperia'
 import {career} from './imperiaCareer'
 import {distance} from './motion'
 import {trafficPose,carGap} from './piazzaTraffic'
 import type {Object3D} from 'three'
 
-export type Command='weapon'|'fire'|'take'
+let solver:typeof import('./falls')|undefined
+export async function prepareFalls(){
+  const m=await import('./falls')
+  await m.prepareFalls()
+  solver=m
+}
+export function disposeFalls(){solver?.clearFalls()}
+export type Command='weapon'|'fire'|'take'|'guard'|'dodge'|'reload'|'unarmed'|'pistol'|'scatter'
 export type Encounter={
   stolen?:boolean,vacant?:number[],paint?:number,weapon:number,rounds:number[],reload?:number,shot?:number,hit?:boolean,
-  punch?:number,
+  punch?:number,hello?:string,greeted?:number,
   robbed?:Record<string,number>,
   reactions:Record<string,XY&{tick:number,heading:number,down:boolean}>
 }
 export const weapons=['Holstered','Pistol','Scattergun']
 const capacity=[0,12,4]
 export function available(v:Visit){
-  return !v.driving&&!v.jump&&!v.climb&&!v.swimming&&!v.career?.room&&!v.career?.album?.trial
+  return !v.town?.transit&&(v.town?.detained??0)<=v.tick&&!v.driving&&!v.jump&&!v.climb&&!v.swimming&&!v.career?.room&&!v.career?.album?.trial
 }
 
+export function inCar(v:Visit){
+  const f=selected(v)
+  return v.driving&&(!f||f.category==='Cars')&&!v.career?.album?.trial&&(v.town?.detained??0)<=v.tick
+}
 // Use the final pose after pavement avoidance. Never serialize scene objects.
 type Target=XY&{id:string}
 const crowd=new WeakMap<Visit,Target[]>()
-export function beginCrowd(v:Visit){crowd.set(v,[])}
+export function beginCrowd(v:Visit){solver?.clearFalls(v.tick);crowd.set(v,[])}
 export function pedestrian(v:Visit,id:string,root:Object3D){
   const r=v.encounter?.reactions[id]
   if(r){
@@ -30,6 +43,7 @@ export function pedestrian(v:Visit,id:string,root:Object3D){
     root.position.x+=(r.x-root.position.x)*weight
     root.position.z+=(r.z-root.position.z)*weight
     root.rotation.y=-r.heading
+    if(r.down&&solver?.fall(root,r.tick,v.tick-r.tick,r.heading))return
     if(r.down){
       const fall=Math.min(1,t*2.4)*weight
       root.position.y-=fall*.61
@@ -47,8 +61,18 @@ export function pedestrian(v:Visit,id:string,root:Object3D){
     return
   }
   const {x,z}=root.position
+  const e=v.encounter
+  if(e?.hello===id&&v.tick-(e.greeted??0)<95){
+    root.rotation.y=-Math.atan2(v.foot.x-x,z-v.foot.z)
+    root.getObjectByName('ArmR')!.rotation.set(2.26,.04,.45+.25*Math.sin(v.tick*.32))
+  }
+  const witness=v.town?.reported
+  if(witness&&v.tick-witness<150&&distance(root.position,person(v))<14){
+    root.getObjectByName('ArmL')!.rotation.set(.68,0,-.18)
+    root.getObjectByName('ForearmL')!.rotation.x=2.41
+  }
   const since=v.tick-(v.encounter?.shot??-1000)
-  if(since<95&&distance(root.position,v.foot)<16){
+  if(since<95&&distance(root.position,person(v))<16){
     const duck=Math.min(1,since/10,(95-since)/45)
     root.getObjectByName('Spine')!.rotation.x=-.58*duck
     for(const side of ['L','R']){
@@ -56,7 +80,7 @@ export function pedestrian(v:Visit,id:string,root:Object3D){
       root.getObjectByName('Forearm'+side)!.rotation.x=1.97*duck
     }
   }
-  if(available(v)&&distance(root.position,v.foot)<36)crowd.get(v)?.push({id,x,z})
+  if((available(v)||inCar(v)&&v.encounter?.weapon)&&distance(root.position,person(v))<36)crowd.get(v)?.push({id,x,z})
 }
 
 function clear(p:XY,q:XY,vacant?:number[]){
@@ -65,7 +89,7 @@ function clear(p:XY,q:XY,vacant?:number[]){
   return true
 }
 export function target(v:Visit,yaw:number,rob=false){
-  const p=v.foot
+  const p=person(v)
   let best:Target|undefined,score=Infinity
   for(const a of crowd.get(v)??[]){
     if(v.encounter?.reactions[a.id]||rob&&(v.encounter?.robbed?.[a.id]??0)>v.tick)continue
@@ -79,7 +103,7 @@ export function target(v:Visit,yaw:number,rob=false){
       const t=Math.min(1,Math.max(0,((car.x-p.x)*dx+(car.z-p.z)*dz)/(d*d||1)))
       return carGap({x:p.x+t*dx,z:p.z+t*dz},car)<.05
     }
-    if(covered(v.car)||v.motorists?.some(covered)||v.quayTraffic?.some(covered)||v.traffic?.some(b=>covered(trafficPose(b.travel))))continue
+    if(!v.driving&&covered(v.car)||v.motorists?.some(covered)||v.quayTraffic?.some(covered)||v.traffic?.some(b=>covered(trafficPose(b.travel))))continue
     best=a;score=rank
   }
   return best
@@ -102,13 +126,35 @@ function vehicle(v:Visit){
     &&clear(v.foot,a,bay?[...vacant,bay]:vacant))
     .sort((a,b)=>distance(a.a,v.foot)-distance(b.a,v.foot))[0]
 }
+export function greeting(v:Visit){
+  if(v.encounter?.weapon||v.career?.patrol||!available(v))return
+  return crowd.get(v)?.find(a=>distance(v.foot,a)<2.7&&!v.encounter?.reactions[a.id])
+}
+export function greet(v:Visit){
+  const a=greeting(v)
+  if(!a)return ''
+  const t=town(v),e:Encounter=v.encounter??={weapon:0,rounds:[...capacity],reactions:{}}
+  const known=t.friends[a.id]!==undefined
+  if(!known)t.respect++
+  t.friends[a.id]=v.tick
+  e.hello=a.id;e.greeted=v.tick
+  v.foot.heading=Math.atan2(a.x-v.foot.x,v.foot.z-a.z)
+  return known?'Ciao! Good to see you again.':'Buongiorno! · New contact'
+}
 export function offerCrime(v:Visit,yaw:number){
   if(v.encounter?.weapon&&target(v,yaw,true))return 'Rob'
+  if(v.town?.parked&&distance(v.foot,v.town.parked)<3)return 'Reclaim ride'
   const car=vehicle(v)
   return car?car.bike?'Steal scooter':'Steal car':''
 }
 export function alarm(v:Visit,yaw:number,severity:number){
-  const c=career(v)
+  const c=career(v),life=town(v)
+  const witnesses=crowd.get(v)?.filter(q=>distance(q,person(v))<14&&!v.encounter?.reactions[q.id])
+  if(witnesses?.length){
+    life.reported=v.tick
+    for(const a of witnesses)delete life.friends[a.id]
+  }
+  life.respect=Math.max(0,life.respect-severity)
   if(c.patrol){
     c.patrol.level=Math.min(5,(c.patrol.level??1)+severity)
     c.patrol.away=0
@@ -132,21 +178,51 @@ export function encounter(v:Visit,yaw:number,command?:Command){
   const e:Encounter=v.encounter??={weapon:0,rounds:[...capacity],reactions:{}}
   for(const [id,r] of Object.entries(e.reactions))if(v.tick-r.tick>=240)delete e.reactions[id]
   if(e.reload&&v.tick>=e.reload){e.rounds[e.weapon]=capacity[e.weapon];delete e.reload}
-  if(!available(v)){e.weapon=0;delete e.reload;return ''}
-  if(command==='weapon'){
+  if(inCar(v)){
+    if(command==='weapon')command=e.weapon?'unarmed':'pistol'
+    if(command==='take'||command==='guard'||command==='dodge'||command==='scatter'||(!e.weapon&&command==='fire'))return ''
+    if(e.weapon===2){e.weapon=0;delete e.reload}
+  }else if(!available(v)){e.weapon=0;delete e.reload;return ''}
+  if(command&&v.town?.fishing!==undefined)delete v.town.fishing
+  if(command==='guard'){
+    const life=town(v)
+    life.cover=(life.cover??0)>v.tick?0:v.tick+480
+    return life.cover?'Guard · Stay behind cover':'Standing'
+  }
+  if(command==='dodge'){
+    const life=town(v)
+    if((life.dodge??0)>v.tick||!v.condition||v.condition.energy<15)return 'Catch your breath'
+    life.dodge=v.tick+27;v.condition.energy-=15
+    return 'Dodge'
+  }
+  if(command==='reload'){
+    if(e.weapon&&e.rounds[e.weapon]<capacity[e.weapon]&&!e.reload)e.reload=v.tick+96
+    return ''
+  }
+  if(command==='weapon'||command==='pistol'||command==='scatter'||command==='unarmed'){
     if(e.reload)return 'Reloading'
-    e.weapon=(e.weapon+1)%3
+    e.weapon=command==='weapon'?(e.weapon+1)%3:command==='pistol'?1:command==='scatter'?2:0
     if(!e.rounds[e.weapon]&&e.weapon)e.reload=v.tick+96
     return weapons[e.weapon]
   }
-  if(e.weapon)v.foot.heading=yaw
+  if(e.weapon&&!v.driving)v.foot.heading=yaw
   if(!command)return ''
   const c=career(v)
   const rob=command==='take'
   const a=e.weapon?target(v,yaw,rob):undefined
   if(rob&&!a){
+    const state=town(v)
+    const previous={x:v.car.x,z:v.car.z,heading:v.car.heading,id:v.vehicle,paint:e.paint,stolen:e.stolen}
+    if(state.parked&&distance(v.foot,state.parked)<3){
+      const {x,z,heading,id,paint,stolen}=state.parked
+      state.parked=previous;delete state.fire
+      v.car={x,z,heading,speed:0};v.vehicle=id;e.paint=paint;e.stolen=stolen
+      v.driving=true;v.travel=v.steer=v.slip=e.weapon=0;delete e.reload
+      return 'Ride recovered'
+    }
     const car=vehicle(v)
     if(!car)return 'Approach slow traffic or face a pedestrian with a weapon'
+    state.parked=previous;delete state.fire
     car.remove()
     v.vehicle=car.bike?'scooter':car.coupe?'rosso':'estate'
     e.stolen=true;e.paint=car.paint
@@ -163,11 +239,15 @@ export function encounter(v:Visit,yaw:number,command?:Command){
     if(!victim||distance(v.foot,victim)>1.65)return 'Move within arm’s reach'
     if(v.condition&&v.condition.energy<12)return 'Catch your breath'
     if(v.condition)v.condition.energy-=12
+    const life=town(v)
+    life.combo=v.tick-(life.lastStrike??-200)<80?Math.min(3,(life.combo??0)+1):1
+    life.lastStrike=v.tick
+    report(v,'fight',victim)
     e.punch=v.tick
     v.foot.heading=Math.atan2(victim.x-v.foot.x,v.foot.z-victim.z)
     e.reactions[victim.id]={x:victim.x,z:victim.z,heading:v.foot.heading+Math.PI,tick:v.tick,down:true}
     alarm(v,yaw,1)
-    return 'Fight · Police alerted'
+    return 'Strike ×'+life.combo+' · Police alerted'
   }
   if(!rob){
     if(e.reload||v.tick-(e.shot??-100)<(e.weapon===1?15:43))return ''
@@ -176,8 +256,9 @@ export function encounter(v:Visit,yaw:number,command?:Command){
   }
   alarm(v,yaw,rob?2:a?3:2)
   if(a){
-    const heading=Math.atan2(a.x-v.foot.x,v.foot.z-a.z)
-    v.foot.heading=heading
+    if(!rob)report(v,'fight',a)
+    const p=person(v),heading=Math.atan2(a.x-p.x,p.z-a.z)
+    if(!v.driving)v.foot.heading=heading
     e.reactions[a.id]={x:a.x,z:a.z,heading:heading+Math.PI,tick:v.tick,down:!rob}
     if(rob){
       const wallets=e.robbed??={}

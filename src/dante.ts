@@ -34,7 +34,7 @@ export function arcadePoint(row:number,bay:number,depth=1.15){
   const a=arcades[row],s=(bay+.5)*a.span
   return {x:a.x+s*a.dx-depth*a.dz,z:a.z+s*a.dz+depth*a.dx,heading:Math.atan2(-a.dz,-a.dx)}
 }
-export const danteDoors={coffee:arcadePoint(1,0),books:arcadePoint(0,1),home:arcadePoint(0,Math.floor(arcades[0].bays/2))}
+export const danteDoors={gelato:arcadePoint(1,2),market:arcadePoint(1,4),coffee:arcadePoint(1,0),books:arcadePoint(0,1),home:arcadePoint(0,Math.floor(arcades[0].bays/2))}
 export function coveredArcade(x:number,z:number){
   return x>2331&&x<2411&&z>1096&&z<1184&&arcades.some(a=>{
     const s=(x-a.x)*a.dx+(z-a.z)*a.dz

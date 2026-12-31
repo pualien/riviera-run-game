@@ -8,7 +8,7 @@ import type {loadPeople} from './models'
 import type {Driver} from './cityTraffic'
 
 type People=Awaited<ReturnType<typeof loadPeople>>
-function shuttle(){
+export function shuttle(){
   const root=new T.Group(),p=batch(),tyres=runningGear(true,false,'steel')
   const ink=0x143745,cream=0xefe9cc,glass=0x263e48
   p.box(cream,2.01,2.04,5.28,0,1.39,0,.19)
@@ -38,7 +38,7 @@ function shuttle(){
   const label=new T.Mesh(new T.PlaneGeometry(1.63,.244),new T.MeshBasicMaterial({map:display}))
   label.position.set(0,2.19,-2.651);label.rotation.y=Math.PI;root.add(label)
   label.material.addEventListener('dispose',()=>display.dispose())
-  return {root,update(c:Driver){tyres.roll(c.travel,c.steer??0)}}
+  return {root,update(c:Pick<Driver,'travel'|'steer'>){tyres.roll(c.travel,c.steer??0)}}
 }
 function scooter(models:People){
   const bike=buildRide(fleet.find(f=>f.id==='scooter')!)
