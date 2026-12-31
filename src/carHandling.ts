@@ -1,3 +1,4 @@
+import {drivetrain} from './drivetrain'
 import {lip} from './calata'
 import {coverContact} from './surfaceWeather'
 import {approach,clamp} from './motion'
@@ -18,16 +19,20 @@ export function driveCar(v:Visit,i:Input,f:Vehicle|undefined,target:number,wet:b
   const gravity=9.81*clamp(rise/Math.hypot(wheelbase,rise),-.22,.22)
   const film=clamp(Number(wet),0,1)
   let grip=(1-.26*film)*(f?.grip??1)
-  if(wet&&p.x>2462&&p.x<2776&&p.z>1340&&p.z<1410){
+  let imbalance=0,iron=0
+  if(p.x>2462&&p.x<2776&&p.z>1340&&p.z<1410){
     // Each wet iron contact reduces the available force on that wheel only.
     const sideX=Math.cos(p.heading)*.788,sideZ=Math.sin(p.heading)*.788
-    let iron=0
     for(const axle of [-1,1])for(const side of [-1,1]){
       const x=p.x+axle*forward+side*sideX,z=p.z-axle*north+side*sideZ
-      iron+=coverContact(x-2465,lip(x)-z)
+      const contact=coverContact(x-2465,lip(x)-z)
+      iron+=contact
+      imbalance+=side*contact
     }
     grip*=1-.09*iron*film
   }
+  if(iron>.35&&!v.onMetal&&speed>1)v.metalHit={tick:v.tick,side:Math.sign(imbalance)}
+  v.onMetal=iron>.35
   // Bent tie rods introduce toe at the struck wheel. The effective
   // steering bias is smaller than the visible toe because the other tire
   // resists it. Equal damage on both sides cancels the pull.
@@ -43,7 +48,10 @@ export function driveCar(v:Visit,i:Input,f:Vehicle|undefined,target:number,wet:b
   // Reserve some steering authority under braking for keyboard control.
   const load=clamp(lateral/(10.5*grip),0,1)
   const traction=grip*Math.sqrt(1-.48*load*load)
-  const power=(f?.accel??8)*(1-.72*clamp(speed/(f?.speed??30),0,1)**2)
+  const engine=drivetrain(p.speed)
+  const throttle=target&&!braking?clamp(.65+gravity*Math.sign(target)*.16,.22,1):0
+  v.engineLoad=approach(v.engineLoad??0,throttle,.06)
+  const power=engine.drive*(f?.accel??8)*(1-.72*clamp(speed/(f?.speed??30),0,1)**2)
   const coast=2.35+.0035*speed*speed
   const rate=i.hard?15.6*traction:braking?(f?.brake??15)*.71*traction:
     target?power*traction:coast
@@ -54,5 +62,7 @@ export function driveCar(v:Visit,i:Input,f:Vehicle|undefined,target:number,wet:b
   const response=Math.min(1,cornerLimit/Math.max(.01,lateral))
   const slide=i.steer*clamp((speed-6)/12,0,1)*(i.hard?.53:.055+.115*film)/(f?.grip??1)
   v.slip=approach(v.slip??0,slide,(i.hard?.042:.014)*grip)
+  // The wheel on dry asphalt develops more braking force.
+  if(braking)p.heading-=imbalance*film*clamp(p.speed/5,-1,1)*rate*.014/60
   p.heading+=p.speed*curvature*response/60+v.slip*.023
 }

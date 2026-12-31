@@ -38,6 +38,13 @@ export const parking=bays.map(([x,kind,color])=>{
     halfWidth:bike?.39:.93,halfLength:bike?1.01:2.16}
 })
 // Serve one occupied table per restaurant with space on the seaward side.
+// Shared 60 Hz timeline for captions, voices and seated gestures.
+export function terraceBeat(tick:number,index:number){
+  const t=tick+281*index,phase=t%1860
+  const reply=phase>=320?1:0,offset=phase-(reply?320:108)
+  const ramp=Math.max(0,Math.min(1,offset/18,(158-offset)/31))
+  return {reply,offset,weight:ramp*ramp*(3-2*ramp),round:Math.floor(t/1860)}
+}
 export const serviceTables=cafes.filter((a,i)=>diningBlocks.has(a.block)&&i%3!==0&&lip(a.x)-a.z>21)
   .filter((a,i,list)=>!i||a.block!==list[i-1].block)
 export function tableService(seconds:number,index:number){
@@ -45,9 +52,10 @@ export function tableService(seconds:number,index:number){
   const serve=.5+.5*Math.cos(Math.min(Math.abs(phase-5),1.8)*Math.PI/1.8)
   return {serve,look:Math.sin(phase*Math.PI*2/13),y:1.115-.23*serve,z:-.39-.09*serve}
 }
-export function fixtures(x:number,z:number){
+export function fixtures(x:number,z:number,vacant?:number[]){
   if(x<2462||x>2772||z<1360||z>1405)return false
   for(const a of parking){
+    if(vacant?.includes(a.x))continue
     const dx=x-a.x,dz=z-a.z
     if(Math.abs(dx*a.s-dz*a.c)<a.halfLength&&Math.abs(dx*a.c+dz*a.s)<a.halfWidth)return true
   }
@@ -79,10 +87,20 @@ function bodyGap(p:XY,a:ReturnType<typeof servicePose>){
 }
 export function advanceService(v:Visit,following=false){
   const s=v.delivery??=122
+  // Pause for the landing on the eastbound leg only. Count down in
+  // simulation ticks so the same collection survives pause and reload.
+  const quayStop=sortingBench.x-2484
+  if(v.unloading){v.unloading--;return}
+  const gap=s<quayStop?quayStop-s:Infinity
   const near=(p:XY,r:number)=>serviceDistance(p,s)<r||serviceDistance(p,s+2.6)<r
   const stop=following||near(v.car,3.3)||(!v.driving&&near(v.foot,1.3))
-  v.deliverySpeed=approach(v.deliverySpeed??0,stop?0:2.55,stop?.082:.028)
-  v.delivery=(s+v.deliverySpeed/60)%lap
+  const target=stop?0:Math.min(2.55,Math.sqrt(4*gap))
+  v.deliverySpeed=approach(v.deliverySpeed??0,target,stop?.082:.035)
+  if(v.deliverySpeed/60>=gap){
+    v.delivery=quayStop
+    v.unloading=240
+    v.deliverySpeed=0
+  }else v.delivery=(s+v.deliverySpeed/60)%lap
 }
 export function promenade(i:number,t:number){
   const length=295,pace=1.03+.09*(i%4),walk=length/pace+1,half=walk+2.6
@@ -114,7 +132,7 @@ export function shopper(i:number,time:number){
 }
 
 export type QuayDriver=ReturnType<typeof servicePose>&{
-  travel:number,speed:number,braking:boolean,bike:boolean,wait?:number
+  slot?:number,travel:number,speed:number,braking:boolean,bike:boolean,wait?:number
 }
 
 // Keep separate stops on the return lane, with a gentler arc for cars.
@@ -146,7 +164,7 @@ function enterQuay(v:Visit){
       const travel=start+offset,pose=quayPose(travel,cars.length%2===1)
       if(bodyGap(v.car,pose)<8||!v.driving&&bodyGap(v.foot,pose)<5||
         serviceDistance(pose,v.delivery??122)<10)continue
-      cars.push({...pose,travel,speed:2,braking:false,bike:cars.length%2===1})
+      cars.push({slot:cars.length,...pose,travel,speed:2,braking:false,bike:cars.length%2===1})
       break
     }
   }
@@ -212,7 +230,12 @@ export function quayIndicator(a:QuayDriver){
   return 0
 }
 
-export function advanceQuay(v:Visit){
+// Individual headways and longer braking margins on the wet quay.
+export function quayCruise(bike:boolean,slot:number,wet:number){
+  return ((bike?6.7:5.7)+(slot<2?-.31:.28))*(1-.23*clamp(wet,0,1))
+}
+
+export function advanceQuay(v:Visit,wet=0){
   const cars=v.quayTraffic??=enterQuay(v)
   const truck=v.delivery??122
   const forward=(from:number,to:number)=>(to-from+lap)%lap
@@ -221,7 +244,7 @@ export function advanceQuay(v:Visit){
   const limit=priority?crossingGap(truck,v.deliverySpeed??0):Infinity
   advanceService(v,following||limit<1.5)
   if(v.delivery!>truck+limit){v.delivery=truck+limit;v.deliverySpeed=0}
-  for(const a of cars){
+  for(const [slot,a] of cars.entries()){
     let gap=forward(a.travel,v.delivery!)-6.4
     for(const b of cars)if(b!==a)gap=Math.min(gap,forward(a.travel,b.travel)-6.4)
     if(priority)gap=Math.min(gap,crossingGap(a.travel,a.speed))
@@ -238,11 +261,17 @@ export function advanceQuay(v:Visit){
       }
     }
     const bend=(a.travel+4)%(length+turn)>length-2||Math.abs(a.travel-pullIn)<(a.bike?11:16)
-    const target=Math.min(bend?3.1:a.bike?6.7:5.7,Math.sqrt(Math.max(0,gap)*7))
+    const caution=1-.28*clamp(wet,0,1)
+    const target=Math.min(bend?3.1*caution:quayCruise(a.bike,slot,wet),Math.sqrt(Math.max(0,gap)*7*caution))
     a.braking=target<a.speed-.02||gap<=0
     a.speed=approach(a.speed,target,(a.braking?4.8:1.55)/60)
     const next=a.travel+Math.min(a.speed/60,Math.max(0,gap))
-    if(a.travel<pullIn&&next>=pullIn){a.wait=a.bike?300:420;a.speed=0}
+    if(a.travel<pullIn&&next>=pullIn){
+      // A late collection takes longer, especially when loading in rain.
+      const hour=(9+v.tick/3600)%24
+      a.wait=(a.bike?300:420)+Math.round(96*wet)+(hour>=18||hour<7?120:0)
+      a.speed=0
+    }
     a.travel=next%lap
     Object.assign(a,quayPose(a.travel,a.bike))
   }

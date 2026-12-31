@@ -1,15 +1,21 @@
+import {exertion,hazards,refreshment,type Condition} from './freeRoam'
+import {encounter,type Encounter} from './encounters'
+import {prepareCoastalSurvey} from './coastalSurvey'
+import {promenade} from './moriani'
+import {routeObstacle} from './onegliaRoute'
 import {occupiedByLocal,passLocals} from './quayPeople'
 import {entrance,atCounter,venues} from './quayMenu'
+import {kerbRise} from './surfaceWeather'
 import {driveCar} from './carHandling'
 import {approachFixtures,gardenBoundary} from './streetApproaches'
 import {pavementHeight} from './streetPaving'
-import {pierAt} from './dante'
+import {pierAt,danteDoors} from './dante'
 import {advanceTrial,nearbyFrame,collect,trackedTin} from './sunday'
 import {career,damage,depot,handoff,impact,jobPrompt,pursuit,type Career,type Crush} from './imperiaCareer'
 import {cityTraffic,type Driver} from './cityTraffic'
 import {advanceTraffic,nearDante,trafficPose,carGap,type Motorist} from './piazzaTraffic'
 import {selected,type Vehicle} from './fleet'
-import {walks,galleryDistance} from './landmarkStops'
+import {walks,galleryDistance,foceObstacle,foceWalk,foceFrame} from './landmarkStops'
 import {attachStreets,roadFinish,streetMap} from './streetSurvey'
 import {seawall} from './colomboRoad'
 import {prepareSurvey} from './imperiaSurvey'
@@ -23,9 +29,10 @@ export type XY={x:number,z:number}
 export type Stop=XY&{name:string}
 type Body=XY&{speed:number,heading:number}
 export type Visit={
-  career?:Career,braking?:boolean,brakeLock?:boolean,driveLock?:boolean,slip?:number,impact?:number,hit?:{before?:Crush,side:number,force:number,direction:number,x:number,z:number,heading:number},altitude?:number,vertical?:number,
+  encounter?:Encounter,condition?:Condition,
+  metalHit?:{tick:number,side:number},onMetal?:boolean,engineLoad?:number,career?:Career,braking?:boolean,brakeLock?:boolean,driveLock?:boolean,slip?:number,impact?:number,hit?:{before?:Crush,side:number,force:number,direction:number,x:number,z:number,heading:number},altitude?:number,vertical?:number,
   swimming?:boolean,jump?:number,heldJump?:boolean,climb?:{start:XY,end:XY,tick:number},
-  horn?:XY&{tick:number},quayWalk?:number,quayTraffic?:QuayDriver[],motorists?:Driver[],traffic?:Motorist[],vehicle?:string,delivery?:number,deliverySpeed?:number,active:boolean,tick:number,car:Body,foot:Body,driving:boolean,travel:number,steer:number,goal?:Stop}
+  horn?:XY&{tick:number},quayWalk?:number,quayTraffic?:QuayDriver[],motorists?:Driver[],traffic?:Motorist[],vehicle?:string,delivery?:number,unloading?:number,deliverySpeed?:number,active:boolean,tick:number,car:Body,foot:Body & {foceDeck?:boolean},driving:boolean,travel:number,steer:number,goal?:Stop}
 type Street=[number,number,string,number,number[]]
 type Building=[number,number,number[],string]
 type Land=[string,number[]]
@@ -66,7 +73,9 @@ export const sights:Stop[]=[
   {name:'Piazza Duomo',x:390,z:2730},{name:'Via Parasio',x:390,z:2901},
   {name:'Logge di Santa Chiara',x:332,z:2980.65},{name:'Oratorio di San Pietro',x:313,z:2925},
   {name:'Passeggiata degli Innamorati',x:315,z:3088.5},{name:'Spianata Borgo Peri',x:2852,z:1365.5},
-  {name:'Porto Turistico',x:1040,z:2440}
+  {name:'Porto Turistico',x:1040,z:2440},
+  {name:'Borgo Foce · Largo Varese',x:165,z:3099},{name:'Borgo Marina · Casa Lamboglia',x:743,z:2638},
+  {name:'Borgo Foce · Scala',x:169.39,z:3091.07}
 ]
 export function inside(path:number[],x:number,z:number){
   let yes=false
@@ -133,7 +142,9 @@ export class Imperia{
       }
     }
   }
+  readonly promenade:ReturnType<typeof promenade>
   constructor(public data:District){
+    this.promenade=promenade(data.roads.find(r=>r[2]==='Via Domenico Moriani')?.[4]??[])
     // Trace the coastal arc between the southern and eastern extremes.
     const q=data.boundary
     let south=0,east=0
@@ -234,9 +245,9 @@ export class Imperia{
     }
     return floor
   }
-  blocked(x:number,z:number){
-    if(gardenBoundary(x,z)||seawall(x,z)||fixtures(x,z)||this.fixtures.get(tileKey(x,z))?.some(p=>(p.x-x)**2+(p.z-z)**2<p.r*p.r))return true
-    if(pierAt(x,z)||(x-2371)**2+(z-1148)**2<100)return true
+  blocked(x:number,z:number,vacant?:number[]){
+    if(this.promenade.blocked(x,z)||gardenBoundary(x,z)||seawall(x,z)||fixtures(x,z,vacant)||this.fixtures.get(tileKey(x,z))?.some(p=>(p.x-x)**2+(p.z-z)**2<p.r*p.r))return true
+    if(foceObstacle(x,z)||routeObstacle(x,z)||pierAt(x,z)||(x-2371)**2+(z-1148)**2<100)return true
     if(x>323&&x<398&&z>2974&&z<3007&&galleryDistance(x,z)<1.45)return false
     const t=this.tiles.get(tileKey(x,z))
     return t?.buildings.some(b=>inside(b[2],x,z))??false
@@ -344,13 +355,13 @@ export function loadImperia(){
     const r=await fetch('./imperia.bin')
     if(!r.ok||!r.body)throw Error('Missing district')
     const data=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json()
-    const [layer]=await Promise.all([streetMap(),preparePhotos(),prepareDetails(),prepareSurvey()])
+    const [layer]=await Promise.all([streetMap(),preparePhotos(),prepareDetails(),prepareSurvey(),prepareCoastalSurvey().catch(e=>console.warn(e))])
     installDistrict(data,layer)
   })().catch(e=>{loading=undefined;throw e})
 }
 function resetMotion(v:Visit){
   v.slip=0;v.altitude=v.vertical=v.jump=0;v.swimming=v.heldJump=v.brakeLock=v.driveLock=false
-  delete v.climb;delete v.impact;delete v.hit
+  delete v.foot.foceDeck;delete v.encounter;delete v.climb;delete v.impact;delete v.hit
   if(v.career){delete v.career.room;v.career.speeding=0}
 }
 export function travel(v:Visit,stop:XY & {name?:string}){
@@ -360,7 +371,7 @@ export function travel(v:Visit,stop:XY & {name?:string}){
   const {x,z,heading}=imperia.street(stop,true)
   // Face the cathedral on arrival at the west side of the piazza.
   const facing=distance(stop,sights[2])<1&&heading<0?heading+Math.PI:heading
-  if(local({x,z})&&serviceDistance({x,z},v.delivery??122)<4){v.delivery=x>2620?60:205;v.deliverySpeed=0}
+  if(local({x,z})&&serviceDistance({x,z},v.delivery??122)<4){v.delivery=x>2620?60:205;v.deliverySpeed=0;delete v.unloading}
   delete v.traffic;delete v.motorists;delete v.quayWalk;delete v.quayTraffic;delete v.horn
   v.car={x,z,heading:facing,speed:0};v.driving=true;v.steer=0;v.goal=undefined
   const walk=stop.name&&walks[stop.name]
@@ -372,6 +383,21 @@ export function travel(v:Visit,stop:XY & {name?:string}){
     }
   }
 }
+// Only the explicit itinerary button starts this chain. Ordinary map
+// destinations and delivery routes keep their normal arrival behaviour.
+export const onegliaStops=[
+  {x:2384.3,z:1202,name:'Via Belgrano · 1/5'},
+  {x:2418.4,z:1326.8,name:'Piazza De Amicis · 2/5'},
+  {x:2439.8,z:1348,name:'De Amicis · 3/5'},
+  {x:2420.8,z:1390.2,name:'Via del Cantiere · 4/5'},
+  {x:2622,z:1380.6,name:'Calata Cuneo · 5/5'}
+]
+export function startOneglia(v:Visit){
+  travel(v,sights[3])
+  Object.assign(v.car,{x:2355,z:1156,heading:2.66})
+  v.goal={...onegliaStops[0]}
+}
+
 export function switchVehicle(v:Visit,f?:Vehicle){
   resetMotion(v)
   const old=selected(v)
@@ -391,7 +417,7 @@ export function switchVehicle(v:Visit,f?:Vehicle){
 export function visitAction(v:Visit){
   const f=selected(v),name=f?.name??'Lampo'
   const room=career(v).room
-  if(room?.shop)return atCounter(room)?room.served?'Finish meal':'Order':room.z>1?'Leave':''
+  if(room?.shop)return atCounter(room)?room.served?room.shop==='books'?'Take purchase':'Finish meal':'Order':room.z>1?'Leave':''
   if(room)return room.z<=0?'Service':'Leave garage'
   if(v.career?.album?.trial)return ''
   if(nearbyFrame(v)>=0)return 'Open film tin'
@@ -402,7 +428,7 @@ export function visitAction(v:Visit){
   if(f?.air)return v.altitude===0?'Leave aircraft':'Back to road'
   const prompt=jobPrompt(v)
   if(prompt&&prompt!=='Bring a car'&&prompt!=='Stop here')return prompt
-  if(v.swimming||v.jump||v.climb)return ''
+  if(v.swimming||v.jump||v.climb||v.foot.foceDeck)return ''
   if(v.driving)return Math.abs(v.car.speed)<.35?'Exit '+name:''
   const shop=entrance(v.foot)
   if(shop&&!v.career?.patrol)return 'Enter '+venues[shop].name
@@ -462,11 +488,16 @@ export function move(v:Visit,i:Input,press:boolean,wet:boolean|number=false){
       if(room.shop){
         if(atCounter(room)){
           if(!room.served)return 'Open Service'
+          refreshment(v,room.served)
           delete room.served
           return 'Grazie!'
         }
         if(room.z<=1)return 'Walk to the counter or back to the entrance'
         delete career(v).room
+        if(room.shop==='coffee'||room.shop==='books'||room.shop==='home'){
+          v.foot.speed=0;v.foot.heading=danteDoors[room.shop].heading
+          return 'Piazza Dante'
+        }
         v.foot.speed=0;v.foot.heading=Math.PI
         return 'Calata Cuneo'
       }
@@ -476,7 +507,7 @@ export function move(v:Visit,i:Input,press:boolean,wet:boolean|number=false){
     const scale=Math.max(1,Math.hypot(i.steer,i.brake-i.forward))
     const x=i.steer/scale,z=(i.brake-i.forward)/scale
     const width=room.shop?3:3.6
-    const u=clamp(room.x+x/24,-width,width),w=clamp(room.z+z/24,room.shop?-.94:-1.3,2.4)
+    const u=clamp(room.x+x/24,-width,width),w=clamp(room.z+z/24,room.shop==='home'?-2.65:room.shop?-.94:-1.3,2.4)
     v.foot.speed=60*Math.hypot(u-room.x,w-room.z)
     if(x||z)v.foot.heading=Math.atan2(x,-z)
     room.x=u;room.z=w
@@ -487,10 +518,14 @@ export function move(v:Visit,i:Input,press:boolean,wet:boolean|number=false){
     return advanceTrial(v)||status
   }
   if(press&&nearbyFrame(v)>=0){v.tick++;return collect(v)}
-  const msg=advanceVisit(v,i,press,Number(wet))
+  exertion(v,i.run)
+  const msg=advanceVisit(v,v.condition?.tired&&i.run?{...i,run:false}:i,press,Number(wet))
+  const recovery=hazards(v)
+  if(recovery)return recovery
+  const crime=encounter(v,i.yaw,press?undefined:i.command)
   const f=selected(v)
   const alert=f?.boat||f?.air?'':pursuit(v)
-  return alert||msg
+  return alert||crime||msg
 }
 function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
   v.tick++
@@ -508,7 +543,7 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
   if(roundabout)advanceTraffic(v)
   network?.advance(v,p)
   const atPort=local(p)
-  if(atPort)advanceQuay(v)
+  if(atPort)advanceQuay(v,wet)
   const truck=(x:number,z:number)=>atPort&&(serviceDistance({x,z},v.delivery!)<.36||v.quayTraffic!.some(a=>quayGap({x,z},a)<.36))
   const traffic=(x:number,z:number)=>v.motorists?.some(a=>carGap({x,z},a)<(drive?.28:.32))||roundabout&&v.traffic?.some(a=>carGap({x,z},trafficPose(a.travel))<.32)
   if(v.climb){
@@ -520,13 +555,13 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
   if(!drive){
     const jump=i.hard&&!v.heldJump
     v.heldJump=i.hard
-    if(jump&&!v.jump){
+    if(jump&&!v.jump&&!v.foot.foceDeck){
       // Mantle a low fixture or the quay lip, never a building footprint.
       for(let d=.4;d<=2.6;d+=.2){
         const x=p.x+Math.sin(p.heading)*d,z=p.z-Math.cos(p.heading)*d
         if(imperia.tiles.get(tileKey(x,z))?.buildings.some(b=>inside(b[2],x,z)))break
         if(atPort&&occupiedByLocal(x,z))break
-        if(imperia.blocked(x,z)||!inside(imperia.data.boundary,x,z))continue
+        if(imperia.blocked(x,z,v.encounter?.vacant)||!inside(imperia.data.boundary,x,z))continue
         if(traffic(x,z)||truck(x,z)||distance({x,z},v.car)<1.17)break
         if(d>.5||v.swimming){
           v.climb={start:{x:p.x,z:p.z},end:{x,z},tick:0};p.speed=0
@@ -545,7 +580,8 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
     if(shop&&visitAction(v)==='Enter '+venues[shop].name){
       career(v).room={x:0,z:2,shop}
       v.foot.speed=0;v.foot.heading=0
-      return 'Walk up to the counter to order'
+      if(shop==='home')return 'Casa dei portici · Exit behind'
+      return shop==='books'?'Walk to the bookseller':'Walk up to the counter to order'
     }
     if(!drive&&visitAction(v)==='Enter garage'){
       career(v).room={x:0,z:2};v.foot.speed=0;v.foot.heading=0
@@ -555,7 +591,7 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
     if(drive){
       for(const side of [-1.65,1.65]){
         const x=p.x+side*Math.cos(p.heading),z=p.z+side*Math.sin(p.heading)
-        if(truck(x,z)||traffic(x,z)||imperia.blocked(x,z)||!inside(imperia.data.boundary,x,z)||atPort&&occupiedByLocal(x,z))continue
+        if(truck(x,z)||traffic(x,z)||imperia.blocked(x,z,v.encounter?.vacant)||!inside(imperia.data.boundary,x,z)||atPort&&occupiedByLocal(x,z))continue
         v.foot={...p,x,z};v.driving=false;return ''
       }
       return 'Move to an open stretch of road'
@@ -582,10 +618,13 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
       v.slip=0
       v.steer=approach(v.steer,i.steer*Math.min(.55,Math.atan(25/Math.max(1,p.speed**2)))*f.turn,.044*f.turn)
       p.heading+=p.speed*Math.tan(v.steer)/155
-    }else driveCar(v,i,f,targetSpeed,wet,(x,z)=>imperia.height(x,z))
+    }else driveCar(v,i,f,targetSpeed,wet,(x,z)=>imperia.height(x,z)+
+      (x>=2464&&x<=2772?kerbRise(x-2465,lip(x)-z):0))
   }else{
     const len=Math.hypot(gas,i.steer)
-    p.speed=approach(p.speed,Math.min(1,len)*(v.swimming?1.55:i.run?6:2.7),.36)
+    const stairs=v.foot.foceDeck&&foceFrame(p.x,p.z).d>0
+    const pace=v.swimming?1.55:stairs?(i.run?.83:.615):v.foot.foceDeck?1.12:i.run?6:2.7
+    p.speed=approach(p.speed,Math.min(1,len)*pace,.36)
     if(len)p.heading+=clamp(angle(i.yaw+Math.atan2(i.steer,gas)-p.heading),-.3,.3)
   }
   if(!p.speed)return ''
@@ -598,7 +637,7 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
   }
   const front=drive?Math.sign(ds)*(f?.bike?.9:1.75):0
   const water=!drive&&!inside(imperia.data.boundary,x,z)&&inside(imperia.sea,x,z)&&Math.max(Math.abs(x),Math.abs(z))<5050
-  const blocked=(xx:number,zz:number)=>truck(xx,zz)||traffic(xx,zz)||imperia.blocked(xx,zz)||!water&&!inside(imperia.data.boundary,xx,zz)
+  const blocked=(xx:number,zz:number)=>truck(xx,zz)||traffic(xx,zz)||imperia.blocked(xx,zz,v.encounter?.vacant)||!water&&!inside(imperia.data.boundary,xx,zz)
   const cornerBlocked=(cx:number,cz:number,side:number)=>{
     const k=side*(f?.bike?.32:.78)
     return blocked(cx+s*front+c*k,cz-c*front+s*k)
@@ -630,13 +669,30 @@ function advanceVisit(v:Visit,i:Input,press:boolean,wet:number){
     const normal=clearX===clearZ?1:Math.abs(clearX?c:s)
     return impact(v,Number(cornerBlocked(x,z,1))-Number(cornerBlocked(x,z,-1)),normal)
   }
+  if(!drive&&!v.swimming&&!v.jump){
+    const deck=foceWalk(p,x,z,!!v.foot.foceDeck)
+    if(deck?.above){
+      p.speed=Math.min(1.12,60*Math.hypot(deck.x-p.x,deck.z-p.z))
+      p.x=deck.x;p.z=deck.z;v.foot.foceDeck=true
+      return ''
+    }
+    if(deck){x=deck.x;z=deck.z}
+    if(v.foot.foceDeck&&!blocked(x,z)&&distance({x,z},v.car)>=1.17)delete v.foot.foceDeck
+  }
   if(!drive&&(blocked(x,z)||distance({x,z},v.car)<1.17)){
     p.speed=0;return ''
   }
   v.swimming=water
   p.x=x;p.z=z
   if(drive)v.travel+=ds
-  if(!v.career?.album?.trial&&!career(v).job&&v.goal&&distance(p,v.goal)<9&&!trackedTin(v)){const msg='Arrived · '+v.goal.name;delete v.goal;return msg}
+  if(!v.career?.album?.trial&&!career(v).job&&v.goal&&distance(p,v.goal)<9&&!trackedTin(v)){
+    const index=onegliaStops.findIndex(a=>a.name===v.goal!.name)
+    if(index>=0&&index+1<onegliaStops.length){
+      v.goal={...onegliaStops[index+1]}
+      return v.goal.name
+    }
+    const msg='Arrived · '+v.goal.name;delete v.goal;return msg
+  }
   return ''
 }
 

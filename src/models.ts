@@ -1,3 +1,5 @@
+import {opticalCoordinates,opticsFragment,cornealReflection,groom} from './portraitOptics'
+import {faceRelief,residentFinish} from './streetPortrait'
 import {anglerMaterial,weatheredAngler} from './angler'
 import {tailor,courierSurface,courierTargets} from './courier'
 import {residents,residentHair,gait,type Resident} from './residents'
@@ -221,6 +223,18 @@ function deckCap(angler=false){
   return mesh
 }
 
+// The shoulder strap and pouch belong to the courier. Leave skin indices
+// intact because facial targets and the simplified crowd share these vertices.
+function withoutHarness(index:T.BufferAttribute,range:number[]){
+  const [start,end]=range
+  const keep=[]
+  for(let n=0;n<index.count;n+=3){
+    const a=index.getX(n),b=index.getX(n+1),c=index.getX(n+2)
+    if((a<start||a>=end)&&(b<start||b>=end)&&(c<start||c>=end))keep.push(a,b,c)
+  }
+  return new T.Uint16BufferAttribute(keep,1)
+}
+
 function dye(mesh:T.SkinnedMesh,identity:Style){
   if(identity==='courier')return
   const local=residents[identity as Resident]
@@ -229,6 +243,9 @@ function dye(mesh:T.SkinnedMesh,identity:Style){
   const garment=new T.Color(named?.coat??{walker:'#2e6572',vendor:'#8c5440',crew:'#da9029'}[style])
   const cloth=new T.Color('#914522')
   const g=mesh.geometry=mesh.geometry.clone()
+  if((local||style==='crew')&&mesh.userData.harness&&g.index){
+    g.setIndex(withoutHarness(g.index,mesh.userData.harness))
+  }
   const {color,position,uv}=g.attributes
   const tone={walker:[.62,.49,.42],vendor:[1.18,1.05,1],crew:[.92,.88,.84]}[style]
   const grey=new T.Color('#888378'),hair=new T.Color(local?.hair??0)
@@ -262,20 +279,28 @@ function dye(mesh:T.SkinnedMesh,identity:Style){
         }
       }else if(region===-1){
         // Apply the same complexion to the face, neck, wrists and fingers.
-        const smooth=(identity==='Lina'||identity==='Emi')&&y>1.54&&z<-.018&&
-          (y<1.589||Math.abs(y-1.606)<.006&&Math.abs(x)<.03)
+        const smooth=(identity==='Lina'||identity==='Emi'||local?.cut==='bob'||local?.cut==='tail')&&
+          y>1.54&&z<-.018&&Math.abs(x)<.079&&
+          (y<1.588+.031*(x/.077)**2||Math.abs(y-1.606)<.007&&Math.abs(x)<.032)
         color.setXYZ(i,Math.min(1,(smooth?.44:r)*tone[0]),Math.min(1,(smooth?.19:color.getY(i))*tone[1]),
           Math.min(1,(smooth?.086:color.getZ(i))*tone[2]))
       }
       continue
     }
+    if(local&&y>.94&&y<1.46){
+      const looseness=local.cut==='bob'?.11:local.cut==='short'?-.055:.035
+      const hem=1-T.MathUtils.smoothstep(y,1.02,1.36)
+      const fold=.043*hem*Math.sin(74*y+13*position.getX(i)+local.jaw*9)
+      position.setZ(i,position.getZ(i)*(1+looseness*hem+fold))
+      position.setX(i,position.getX(i)*(1+.45*looseness*hem))
+    }
     if(y>.2&&y<.932){
-      color.setXYZ(i,r*denim[0],color.getY(i)*denim[1],color.getZ(i)*denim[2])
+      color.setXYZ(i,Math.min(1,r*denim[0]),Math.min(1,color.getY(i)*denim[1]),Math.min(1,color.getZ(i)*denim[2]))
     }
     if(y<.94||y>1.536||r<.062||r<color.getY(i)*2.77)continue
     // The exported RGB attribute is normalized uint8. Keep the brightest
     // reflective threads in gamut or green wraps and flashes magenta.
-    const shade=Math.min(1.28,r/cloth.r)
+    const shade=Math.min(1.28,1/Math.max(garment.r,garment.g,garment.b),r/cloth.r)
     if(style==='crew'&&(Math.abs(y-1.39)<.021||Math.abs(y-1.069)<.016)){
       color.setXYZ(i,.73*shade,.78*shade,.66*shade)
     }else if((identity==='marine'||identity==='linen')&&y>1.13&&y<1.38&&Math.floor(y*29)%2===0){
@@ -286,10 +311,12 @@ function dye(mesh:T.SkinnedMesh,identity:Style){
 
 // Work on the rest mesh once per wardrobe entry. Keep the existing scalp,
 // eyelids and lip seam continuous when shaping a smile or lifting the fringe.
-function portrait(g:T.BufferGeometry,style:Style){
+function portrait(g:T.BufferGeometry,style:Style,field?:Uint8Array){
   const {color,position,uv}=g.attributes
   const smile=style==='Lina'?.0045:style==='Emi'?.003:style==='Teo'?.002:.001
-  const parting=style==='Emi'?-.038:.033
+  const identity=Object.keys(residents).indexOf(style)
+  const profile=identity<0?0:Math.sin(identity*4.3+1)
+  const parting=identity>=0?.034*Math.cos(identity*2.7):style==='Emi'?-.038:.033
   const smooth=T.MathUtils.smoothstep
   for(let i=0;i<position.count;i++){
     const y=position.getY(i)
@@ -302,7 +329,8 @@ function portrait(g:T.BufferGeometry,style:Style){
       const split=1-smooth(Math.abs(x-parting-.24*z),.002,.016)
       const lift=crown*(1-split)*(style==='courier'?.011:.005)
       position.setXYZ(i,x-lift*.64,y+lift,z+lift*.28)
-      const sheen=(.72+.57*crown)*(1-.39*split*crown)
+      const lock=identity<0?1:.95+.12*Math.sin(720*(x-.24*z)+18*crown)
+      const sheen=lock*(.72+.57*crown)*(1-.39*split*crown)
       color.setXYZ(i,r*sheen,green*sheen,b*sheen)
     }else if(u===-1&&z<-.054){
       const a=Math.abs(x)
@@ -310,6 +338,10 @@ function portrait(g:T.BufferGeometry,style:Style){
       position.setY(i,y+smile*corner*(x<0?.85:1))
       const cheek=(1-smooth(Math.abs(a-.044),.006,.032))*(1-smooth(Math.abs(y-1.631),.003,.018))
       const orbit=(1-smooth(Math.abs(a-.031),.009,.029))*(1-smooth(Math.abs(y-1.656),.005,.014))
+      const bridge=(1-smooth(a,.004,.021))*(1-smooth(Math.abs(y-1.63),.004,.026))
+      const chin=(1-smooth(a,.008,.046))*(1-smooth(Math.abs(y-1.571),.003,.021))
+      const relief=field?faceRelief(field,x,y,z)*(.53+.21*profile):0
+      position.setZ(i,z+relief-profile*(.008*bridge-.004*cheek+.005*chin))
       const shade=1-.23*orbit-.18*smooth(y,1.681,1.724)
       color.setXYZ(i,r*shade*(1+.11*cheek),green*shade*(1-.09*cheek),b*shade)
     }
@@ -366,16 +398,29 @@ function blinkTarget(g:T.BufferGeometry,style:Style){
   g.morphAttributes.position=[...(g.morphAttributes.position??[]),delta]
 }
 
-export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:Style='courier',select?:ReturnType<typeof crowdDetail>){
+export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:Style='courier',select?:ReturnType<typeof crowdDetail>,field?:Uint8Array){
   const root=cloneSkin(original.scene) as T.Group
   const mesh=part(root,'Jacket') as T.SkinnedMesh
   if(!mesh.isSkinnedMesh||mesh.skeleton.bones.length!==18)throw Error('Invalid courier skin')
   const existing=wardrobe.get(style)
   if(existing)mesh.geometry=existing
   else{
+    const originalPoints=mesh.geometry.attributes.position
     dye(mesh,style==='angler'?'crew':style)
     if(style==='courier')mesh.geometry=mesh.geometry.clone()
-    portrait(mesh.geometry,style)
+    const seed=Array.from(style).reduce((a,c)=>a+c.charCodeAt(0),0)%17/17
+    opticalCoordinates(mesh.geometry,seed,originalPoints)
+    portrait(mesh.geometry,style,field)
+    if(residents[style as Resident]||field){
+      const {normal,position}=mesh.geometry.attributes
+      const sculpted=normal.clone()
+      mesh.geometry.computeVertexNormals()
+      for(let i=0;i<position.count;i++){
+        const w=position.getY(i)<1.54||position.getZ(i)>-.054?0:.45
+        normal.setXYZ(i,T.MathUtils.lerp(sculpted.getX(i),normal.getX(i),w),
+          T.MathUtils.lerp(sculpted.getY(i),normal.getY(i),w),T.MathUtils.lerp(sculpted.getZ(i),normal.getZ(i),w))
+      }
+    }
     if(style==='angler')weatheredAngler(mesh)
     if(style==='courier')tailor(mesh.geometry)
     if(style==='Teo'||style==='courier')receivingHand(mesh)
@@ -384,6 +429,7 @@ export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:
     wardrobe.set(style,mesh.geometry)
   }
   mesh.updateMorphTargets()
+  if(field&&style!=='angler'&&style!=='crew'&&style!=='sand'&&style!=='slate')groom(mesh,part(root,'Head'),residents[style as Resident]?.cut)
   const eyelids=mesh.morphTargetDictionary!.Blink
   const phase=Array.from(style).reduce((a,c)=>a+c.charCodeAt(0),0)*.071
   const local=residents[style as Resident]
@@ -460,7 +506,7 @@ export function person(original:GLTF,wardrobe:Map<Style,T.BufferGeometry>,style:
     if(mesh.morphTargetInfluences)mesh.morphTargetInfluences[0]=0
     speed=Math.abs(speed)
     seconds+=dt
-    const blink=(seconds+phase)%(3.35+.53*Math.cos(phase))
+    const blink=(seconds+phase+.14*Math.sin(seconds*.79+phase))%(3.35+.53*Math.cos(phase))
     mesh.morphTargetInfluences![eyelids]=T.MathUtils.smoothstep(blink,0,.065)*(1-T.MathUtils.smoothstep(blink,.09,.205))
     moving=speed>(moving?.08:.18)
     const free=action==='carry'||action==='idle'||action==='lift'||action==='signal'
@@ -605,14 +651,16 @@ export function crowdDetail(indices:Uint16Array){
 
 export async function loadPeople(){
   const textures=new T.TextureLoader()
-  const [courier,fabric,linenNR,far,face,profile,wear,anglerAtlas]=await Promise.all([
+  const [courier,fabric,linenNR,far,face,profile,wear,anglerAtlas,relief,denim,dermis]=await Promise.all([
     new GLTFLoader().loadAsync('./models/courier.glb'),
     textures.loadAsync('./models/linen.webp'),textures.loadAsync('./models/linen-nr.webp'),
     new T.FileLoader().setResponseType('arraybuffer').loadAsync('./models/courier-far.bin'),
     textures.loadAsync('./models/courier-face.webp').catch(()=>null),
     textures.loadAsync('./models/courier-profile.webp').catch(()=>null),
     textures.loadAsync('./models/courier-wear.webp').catch(()=>null),
-    textures.loadAsync('./models/angler.webp').catch(()=>null)
+    textures.loadAsync('./models/angler.webp').catch(()=>null),
+    new T.FileLoader().setResponseType('arraybuffer').loadAsync('./models/relief.bin'),
+    textures.loadAsync('./materials/denim.webp'),textures.loadAsync('./models/dermis.webp')
   ])
   const jacket=part(courier.scene,'Jacket') as T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>
   fabric.colorSpace=T.SRGBColorSpace
@@ -624,13 +672,19 @@ export async function loadPeople(){
   linenNR.anisotropy=4
   jacket.material.map=fabric
   jacket.material.normalMap=linenNR
+  const field=new Uint8Array(relief as ArrayBuffer)
+  denim.wrapS=denim.wrapT=T.RepeatWrapping
+  denim.anisotropy=4
   const quayLight={value:0}
   jacket.material.onBeforeCompile=shader=>{
     // Evaluate the harbour lights after skinning. The shared wardrobe
     // needs no extra scene lights or per-person material copies.
     shader.uniforms.quayLight=quayLight
-    shader.vertexShader='uniform float quayLight; varying float spillLF;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+    shader.uniforms.denimLF={value:denim}
+    shader.uniforms.dermisLF={value:dermis}
+    shader.vertexShader='attribute vec3 optics; varying vec3 opticalLF; uniform float quayLight; varying float spillLF; varying vec3 bindPoint;\n'+shader.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
+      bindPoint=position;opticalLF=optics;
       spillLF=0.;
       if(quayLight>.0){
         vec3 pLF=(modelMatrix*vec4(transformed,1.)).xyz;
@@ -645,9 +699,11 @@ export async function loadPeople(){
           spillLF=quayLight*(lamp*1.72+frontage*(.19+.57*max(0.,-nLF.z)));
         }
       }`)
-    shader.fragmentShader='varying float spillLF;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.fragmentShader='uniform float quayLight; varying vec3 opticalLF; uniform sampler2D dermisLF,denimLF; varying vec3 bindPoint; varying float spillLF;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       outgoingLight+=diffuseColor.rgb*vec3(1.,.51,.19)*spillLF;
       #include <opaque_fragment>`)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',opticsFragment)
+      .replace('#include <lights_fragment_end>',cornealReflection)
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
       float regionLF = -vMapUv.y;
       float clothLF = step(regionLF, 0.);
@@ -655,15 +711,35 @@ export async function loadPeople(){
       vec3 linenLF = texture2D(map, vMapUv).rgb / vec3(.285,.411,.614);
       diffuseColor.rgb *= mix(vec3(1.), linenLF, clothLF);
       vec3 weaveLF = texture2D(normalMap, vNormalMapUv).rgb;
+      if(clothLF>.5&&bindPoint.y<.965){
+        vec4 jeans=texture2D(denimLF,vMapUv*1.41);
+        float knee=1.-smoothstep(.0,.13,abs(bindPoint.y-.512));
+        diffuseColor.rgb*=clamp(.24+2.2*jeans.a,.53,1.52)*(1.+.17*knee);
+        float crease=sin(bindPoint.y*177.+bindPoint.z*41.+9.*sin(bindPoint.x*17.));
+        diffuseColor.rgb*=1.+.093*knee*crease;
+        weaveLF=jeans.rgb;
+      }
     `).replace('#include <roughnessmap_fragment>',`
       float bodyLF = regionLF > 3.5 ? .24 : (regionLF > 2.5 ? .63 : (regionLF > 1.5 ? .49 : .52));
       float roughnessFactor = mix(bodyLF, weaveLF.b, clothLF);
       float skinLF=1.-step(.25,abs(regionLF-1.));
+      float hLF=bindPoint.y;
+      float axLF=abs(bindPoint.x);
+      float faceLF=skinLF*smoothstep(.058,.096,-bindPoint.z)*(1.-smoothstep(.049,.067,axLF))
+        *smoothstep(1.555,1.574,hLF)*(1.-smoothstep(1.68,1.705,hLF));
+      faceLF*=smoothstep(.87,1.54,length(vec2((axLF-.032)/.019,(hLF-1.651)/.009)));
+      vec2 uvLF=vec2(.5+bindPoint.x*6.72,hLF<1.627?.4475+(hLF-1.627)*5.35:.4475+(hLF-1.627)*6.075);
+      vec4 scanLF=texture2D(dermisLF,uvLF);
       float grazingLF=1.-max(0.,dot(normalize(vViewPosition),normalize(vNormal)));
       diffuseColor.rgb*=1.+skinLF*vec3(.21,.045,.02)*grazingLF*grazingLF;
     `).replace('#include <normal_fragment_maps>',`
       vec2 xyLF = (weaveLF.rg * 2. - 1.) * clothLF;
       normal = normalize(tbn * vec3(xyLF, sqrt(max(0.,1. - dot(xyLF,xyLF)))));
+      // Screen-space height gradient in metres, independent of clothing UVs.
+      vec3 rxLF=cross(-dFdy(vViewPosition),normal),ryLF=cross(normal,-dFdx(vViewPosition));
+      float skinDetLF=dot(-dFdx(vViewPosition),rxLF);
+      vec3 gradLF=rxLF*dFdx(scanLF.a)+ryLF*dFdy(scanLF.a);
+      normal=normalize(normal-faceLF*.00042*sign(skinDetLF)*gradLF/max(abs(skinDetLF),1.e-10));
     `)
   }
   courier.scene.traverse(o=>{
@@ -673,10 +749,14 @@ export async function loadPeople(){
   const detail=crowdDetail(new Uint16Array(far as ArrayBuffer))
   if(face)face.colorSpace=T.SRGBColorSpace
   if(profile)profile.colorSpace=T.SRGBColorSpace
+  dermis.colorSpace=T.SRGBColorSpace
+  const finishes=[false,true].map(walker=>({
+    crowd:residentFinish(jacket.material,.88,walker),smooth:residentFinish(jacket.material,.06,walker)
+  }))
   const fisher=anglerAtlas?anglerMaterial(jacket.material,anglerAtlas):null
   const player=courierSurface(jacket.material,face,profile,wear)
-  return {coatWet:player.damp,quayLight,person:(style?:Style)=>{
-    const actor=person(courier,wardrobe,style,detail)
+  return {fabric,coatWet:player.damp,quayLight,person:(style?:Style)=>{
+    const actor=person(courier,wardrobe,style,detail,field)
     if(style==='angler'&&fisher){
       const cap=part(actor.root,'Oilskin cap') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
       cap.material.map=anglerAtlas
@@ -684,7 +764,10 @@ export async function loadPeople(){
       const coat=part(actor.root,'Jacket') as T.SkinnedMesh
       coat.material=fisher
     }
-    if(!style||style==='courier')(part(actor.root,'Jacket') as T.SkinnedMesh).material=player.mat
+    const cut=style&&residents[style as Resident]?.cut
+    const {crowd,smooth}=finishes[style==='walker'||(style&&residents[style as Resident]?.base==='walker')?1:0]
+    const resident=cut==='bob'||cut==='tail'?smooth:crowd
+    if(style!=='angler')(part(actor.root,'Jacket') as T.SkinnedMesh).material=(!style||style==='courier')?player.mat:resident
     return actor
   }}
 }

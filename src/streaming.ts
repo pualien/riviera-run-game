@@ -12,6 +12,9 @@ export function districtWindow(size:number){
       const center=(v:number,c:number)=>v<c*size-12||v>=(c+1)*size+12?Math.floor(v/size):c
       const u=center(x,a),v=center(z,b)
       if(u!==a||v!==b){
+        // Upload the leading part of the outer ring first on a drive.
+        const headingX=Number.isFinite(a)?Math.sign(u-a):0
+        const headingZ=Number.isFinite(b)?Math.sign(v-b):0
         a=u;b=v
         const wanted=new Set<number>()
         pending=[]
@@ -20,7 +23,11 @@ export function districtWindow(size:number){
           wanted.add(key)
           if(!resident.has(key))pending.push({i,j,key,d:Math.max(Math.abs(i-a),Math.abs(j-b))})
         }
-        pending.sort((p,q)=>p.d-q.d)
+        const priority=(t:typeof pending[number])=>{
+          const dx=t.i+.5-x/size,dz=t.j+.5-z/size
+          return dx*dx+dz*dz-.7*(dx*headingX+dz*headingZ)
+        }
+        pending.sort((p,q)=>p.d-q.d||priority(p)-priority(q))
         remove=[...resident].filter(k=>!wanted.has(k))
       }
       if(!pending.length)return false

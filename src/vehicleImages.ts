@@ -31,8 +31,8 @@ function registration(number:string){
 
 // Project in model space before suspension, steering and instance transforms.
 // The original batched parts have no UVs. Keep their draw calls and lamp states.
-export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds:T.Texture,model?:string){
-  const port=root.name==='Porto',blue=model==='Marina'
+export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds:T.Texture,model?:string,serial?:number){
+  const port=root.name==='Porto',blue=root.userData.coastalPaint!==undefined
   if(port||blue){
     const shell=root.getObjectByName('Coachwork') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
     const glass=root.getObjectByName('Glazing') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
@@ -45,16 +45,18 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
     glass.material.envMapIntensity=1.28
     glass.material.roughness=.085
   }
-  const cabin=root.getObjectByName('Cockpit')?.parent?.userData.cabinDimensions
-  const plate=registration(model?'IM'+String(100+model.charCodeAt(0)*3+model.length)+'RR':pickup?'IS482LF':'IS316LF')
+  const cabin=root.getObjectByName('Coachwork')?.parent?.userData.cabinDimensions
+  const plate=registration(serial?'IM'+String(serial%1000).padStart(3,'0')+'CN':model?'IM'+String(100+model.charCodeAt(0)*3+model.length)+'RR':pickup?'IS482LF':'IS316LF')
   const badge=paint(512,80,g=>{
     g.font='bold italic 66px Arial';g.fillStyle='white'
     if(model){g.textAlign='center';g.fillText(model.toUpperCase(),256,64,480)}
     else Array.from(pickup?'PORTO':'LAMPO').forEach((letter,i)=>g.fillText(letter,27+i*100,64))
   })
-  const enamel=repeatScan('enamel'),rubber=repeatScan('rubber')
+  const enamel=repeatScan('enamel'),rubber=repeatScan('rubber'),patina=repeatScan('patina')
+  const lacquer=new T.Color(root.userData.coastalPaint??0xf6d6b7)
   function detail(name:string,declaration:string,chunk:string,code:string){
     const mesh=root.getObjectByName(name) as T.Mesh<T.BufferGeometry,T.Material>
+    if(mesh.userData.bonnet)mesh.userData.deckScan=repeatScan('bonnet')
     const tread=name==='Road wheels'?sidewall(port):null
     if(tread)mesh.material.addEventListener('dispose',()=>tread.dispose())
     if(name==='Coachwork')mesh.material.addEventListener('dispose',()=>{plate.dispose();badge.dispose()})
@@ -62,12 +64,22 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
     const finish=mesh.material.onBeforeCompile.bind(mesh.material)
     mesh.material.onBeforeCompile=(s,renderer)=>{
       if(name==='Coachwork'){
+        s.uniforms.coastalTint={value:lacquer}
+        s.uniforms.patina={value:patina}
+        // Reserve >1 alpha in the floating-point scene buffer for the
+        // player's rigid shell. Road and water masks stay in [0,1].
+        if(!port&&!blue)s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',
+          '#include <opaque_fragment>\n gl_FragColor.a=2.;')
         s.uniforms.streetLightField={value:survey.light.texture}
         s.fragmentShader=streetReflection+s.fragmentShader.replace('#include <lights_physical_fragment>',`
           #include <lights_physical_fragment>
           ${port||blue?'':'float paintMask=vSurface.z*(1.-dust*.7)*(1.-wear);'}
           // Keep the lacquer off rubber trim, handles, lamps and cargo.
           material.clearcoat*=paintMask;
+          // Disturb the top coat only. The underlying stamped sheet remains smooth.
+          vec2 ripple=saltScan.rg-.5;
+          vec3 slope=normalize(cross(abs(normal.y)<.98?vec3(0.,1.,0.):vec3(1.,0.,0.),normal));
+          clearcoatNormal=normalize(clearcoatNormal+.18*paintMask*(ripple.x*slope+ripple.y*cross(normal,slope)));
           material.clearcoatRoughness=mix(material.clearcoatRoughness,.063,rain*paintMask);
           vec3 toEye=normalize(vViewPosition);
           vec3 reflected=inverseTransformDirection(reflect(-toEye,normal),viewMatrix);
@@ -104,18 +116,25 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
       finish(s,renderer)
     }
   }
-  detail('Coachwork','uniform sampler2D enamel, registration, badge; uniform vec2 plateY; uniform float rain, evening;',
+  detail('Coachwork','uniform vec3 coastalTint; uniform sampler2D patina,enamel, registration, badge; uniform vec2 plateY; uniform float rain, evening;',
     '#include <roughnessmap_fragment>',`
     vec2 uvBody=vec2(part.x+part.z*.63,part.y-part.z*.34);
     float scuff=texture2D(enamel,uvBody*.68).r;
-    float dust=(1.-smoothstep(.19,.62,part.y))*(1.-rain*.8);
+    vec4 saltScan=texture2D(patina,uvBody*vec2(.73,1.14));
+    float sprayZone=1.-smoothstep(.03,.54,abs(abs(part.z)-1.31));
+    float saltLine=.37+.21*sprayZone+.42*(saltScan.a-.28);
+    float dust=(1.-smoothstep(.12,saltLine+.16,part.y))*(1.-rain*.8);
+    dust*=clamp(.24+2.55*saltScan.a,.24,1.52);
+    roughnessFactor+=.22*(saltScan.b-.66);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.29,.215,.142),dust*scuff*.57);
     roughnessFactor=clamp(roughnessFactor+(scuff-.27)*.62+dust*.16-rain*.08,.1,.79);
     // Separate rubber, metal and paint finishes within the batched shell.
     float trim=1.-smoothstep(.012,.054,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));
-    roughnessFactor=mix(roughnessFactor*.78,.64,trim);
+    float fleck=(texture2D(enamel,uvBody*9.).r-.44)*(1.-smoothstep(.001,.008,length(fwidth(uvBody))));
+    diffuseColor.rgb*=1.+.18*fleck*(1.-trim);
+    roughnessFactor=mix(clamp(roughnessFactor*.78-.065*fleck,.08,.91),.64,trim);
     ${blue||port?`
-    vec3 enamelColor=${blue?'vec3(.0152,.0685,.1845)':'vec3(.7913,.6724,.4735)'};
+    vec3 enamelColor=${blue?'coastalTint':'vec3(.7913,.6724,.4735)'};
     float paintMask=1.-smoothstep(.012,.065,length(vColor.rgb-enamelColor));
     paintMask*=1.-dust*.7;
     // The amber indicators and reverse lenses share the metal body draw.
@@ -157,13 +176,16 @@ export function vehicleImages(root:T.Group,pickup:boolean,lights:Lighting,clouds
   detail('Glazing',streetReflection+'uniform sampler2D enamel,skyPhoto; uniform float rain,evening,wiped; uniform vec3 wiperPlane;','#include <lights_physical_fragment>',`
     float film=texture2D(enamel,part.xy*.32+part.z*.16).r;
     material.roughness+=.14*film*(1.-rain);
+    float rubberSeal=min(abs(part.y-wiperPlane.x+.019),abs(part.y-wiperPlane.x-.382));
+    float ceramic=(1.-smoothstep(.003,.024,rubberSeal))*step(.5,wiperPlane.x);
+    material.diffuseColor*=1.-ceramic*.73;
     vec3 eye=normalize(vViewPosition);
     vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
     vec2 skyUV=vec2(.722+atan(ray.x,-ray.z)*.159155,asin(clamp(ray.y,0.,.999))*.63662);
     vec3 cloud=texture2D(skyPhoto,skyUV).rgb*mix(vec3(.82,.94,1.),vec3(.42,.21,.23),evening);
     float fresnel=pow(1.-clamp(dot(eye,normal),0.,1.),3.);
     totalEmissiveRadiance+=localReflection(ray)*(.23+.52*fresnel)*(1.-evening*.87);
-    diffuseColor.a=mix(${blue||port?'.43':'.52'},.92,fresnel);
+    diffuseColor.a=mix(${blue||port?'.43':'.52'},.92,fresnel)+.055*ceramic;
     totalEmissiveRadiance+=cloud*(.057+.35*fresnel)*smoothstep(.0,.32,ray.y);
     
     // Resolve beads only at close range. The swept sectors follow the two

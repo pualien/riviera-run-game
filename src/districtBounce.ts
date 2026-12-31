@@ -4,7 +4,7 @@ import * as T from 'three'
 // the footprint and fade on upper storeys relative to the local observer.
 export function districtBounce(late:{value:number}){
   const atlas={value:null as T.DataTexture|null},strength={value:0},grade={value:0}
-  const east={value:0}
+  const east={value:0},sky={value:new T.Vector2()}
   const sample=`
     uniform sampler2D districtAtlas;
     uniform float districtEast;
@@ -30,13 +30,13 @@ export function districtBounce(late:{value:number}){
     material.customProgramCacheKey=()=>key+'-district-bounce-'+ground
     material.onBeforeCompile=function(shader,renderer){
       previous.call(this,shader,renderer)
-      Object.assign(shader.uniforms,{districtEast:east,districtAtlas:atlas,districtGain:strength,districtGrade:grade,districtLate:late})
+      Object.assign(shader.uniforms,{streetSky:sky,districtEast:east,districtAtlas:atlas,districtGain:strength,districtGrade:grade,districtLate:late})
       // Terrain already uses all 16 fragment samplers on some GPUs.
       if(ground)shader.vertexShader=sample+' varying vec4 streetProbe;\n'+shader.vertexShader.replace('#include <project_vertex>',`
         streetProbe=streetLightAt((modelMatrix*vec4(transformed,1.)).xz);
         #include <project_vertex>`)
       const source=ground?'varying vec4 streetProbe;':sample
-      shader.fragmentShader=source+'uniform float districtGain,districtGrade,districtLate;\n'+shader.fragmentShader
+      shader.fragmentShader=source+'uniform vec2 streetSky; uniform float districtGain,districtGrade,districtLate;\n'+shader.fragmentShader
         .replace('#include <lights_fragment_maps>',`
           #include <lights_fragment_maps>
           if(districtGain>0.){
@@ -46,12 +46,20 @@ export function districtBounce(late:{value:number}){
             float influence=districtGain*(1.-smoothstep(3.,16.,abs(streetPos.y-districtGrade)));
             float visible=1.-field.a*.68*influence;
             vec3 bounced=(irradiance+iblIrradiance)*field.rgb*influence*mix(.94,.28,districtLate);
-            irradiance=irradiance*visible+bounced;
+            // Warm return on the lower parts of walls, cool sky on
+            // upward faces. Cloud diffuses the directional street probes.
+            float vertical=1.-abs(streetN.y);
+            float shade=clamp(field.a*influence,0.,1.);
+            vec3 tint=mix(vec3(1.,.955,.86),vec3(1.19,.78,.54),streetSky.y);
+            bounced*=mix(vec3(1.),tint,vertical)*(1.-.49*streetSky.x);
+            vec3 skylight=mix(vec3(1.),vec3(.82,.93,1.08),shade*(1.-.58*streetSky.x));
+            irradiance=irradiance*visible*skylight+bounced;
             iblIrradiance*=visible;
           }`)
     }
   }
-  return {attach,update(ultra:boolean,y:number,sunEast:number){
+  return {attach,update(ultra:boolean,y:number,sunEast:number,cloud=0,amber=0){
+    sky.value.set(cloud,amber)
     east.value=sunEast
     if(ultra&&!requested)void load().catch(e=>console.warn(e))
     strength.value=ultra&&atlas.value?1:0

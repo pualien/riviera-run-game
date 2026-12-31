@@ -1,3 +1,4 @@
+import type {Staging} from './terraceScans'
 import * as T from 'three'
 import {batch} from './bikes'
 import {photograph} from './imperiaPhotos'
@@ -33,7 +34,7 @@ export function portGlass(lights:Lighting){
 const timber=0x613720,brass=0xc28b47,ivory=0xffefcf,black=0x232422
 // Local z points towards the water. Each room extends 3.2 m into the
 // existing footprint. Bake the rigid fittings into one draw per business.
-export function furnish(parent:T.Object3D,frame:T.Matrix4,width:number,count:number,bakery:boolean,lights:Lighting){
+export function furnish(parent:T.Object3D,frame:T.Matrix4,width:number,count:number,bakery:boolean,lights:Lighting,goods?:Staging){
   const p=batch(),span=width/count
   const jar=(x:number,y:number,z:number,i:number)=>{
     const tall=i%3!==0,h=tall?.22:.14,r=tall?.044:.064
@@ -85,6 +86,15 @@ export function furnish(parent:T.Object3D,frame:T.Matrix4,width:number,count:num
         const x=u+k*.94
         p.box(black,.88,.036,.54,x,1.04,-.73)
         for(let n=-1;n<=1;n++){
+          if(goods){
+            const id=k===0?'3DBread011':k<0?'3DPastry001':'3DBread001'
+            const count=k===0?2:5
+            for(let j=0;j<count;j++){
+              const offset=(j-(count-1)/2)*(.82/count)
+              goods.place(id,x+offset,1.058,-.73+n*.155,.09*Math.sin(j+u+n),k===0?2.36:1.16,1.27,frame)
+            }
+            continue
+          }
           const loaf=new T.SphereGeometry(1,10,5).scale(.32,.078,.082).rotateY(.12)
           p.append(loaf,n===0?0xd48c39:0xe6b55f,x,1.115,-.73+n*.155)
         }

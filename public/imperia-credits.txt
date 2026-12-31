@@ -37,7 +37,8 @@ details are projected onto the game model with perspective correction.
 Oneglia-piazza Dante Alighieri.jpg by Davide Papalini
 https://commons.wikimedia.org/wiki/File:Oneglia-piazza_Dante_Alighieri.jpg
 CC BY-SA 3.0 Unported https://creativecommons.org/licenses/by-sa/3.0/
-Resized as materials/dante.webp. The facade texture
+Resized as materials/dante.webp. Also used for the side arches, the projected
+view from the flat and simulated shop reflections in Via Belgrano. The facade texture
 adaptations (perspective mapping, panel selection, repetition and lighting)
 are also available under CC BY-SA 3.0.
 
@@ -93,6 +94,10 @@ The adapted landmark geometry and materials/maurizio-survey.json are shared
 under CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
 The source photos were matched, scaled and triangulated to estimate depth.
 The measurements are approximate and the surrounding geometry is modeled.
+maurizio-panels.webp and maurizio-splats.bin are derivatives of the same
+two photographs, shared under CC BY-SA 4.0. Rectified Bissegger colour
+panels, local contrast and sky masking. Relative depth from matched patches
+in both views. The pediment and portico insets are single-view crops.
 
 Street-level imagery by Đuro Jiří via Panoramax, CC BY-SA 4.0
 https://creativecommons.org/licenses/by-sa/4.0/
@@ -182,3 +187,123 @@ Trials 07_01 (walk), 18_08 and 19_08 (conversation).
 BVH conversion by Bruce Hahne (cgspeed), distributed via
 https://github.com/Shriinivas/cmubvh
 Selected channels resampled and retargeted to the game rig by scripts/quay-motion.mjs.
+
+Calata Cuneo terrace and dining rooms
+Photogrammetry by ambientCG, CC0 https://docs.ambientcg.com/license/
+https://ambientcg.com/view?id=3DApple001
+https://ambientcg.com/view?id=3DLemon001
+https://ambientcg.com/view?id=3DBread001
+https://ambientcg.com/view?id=3DBread011
+https://ambientcg.com/view?id=3DPastry001
+Furniture and materials from Poly Haven, CC0 https://polyhaven.com/license
+https://polyhaven.com/a/painted_wooden_chair_01 by Kuutti Siitonen
+https://polyhaven.com/a/round_wooden_table_01 by Ulan Cabanilla
+https://polyhaven.com/a/wine_barrel_01 by James Ray Cock
+https://polyhaven.com/a/worn_plaster_wall
+https://polyhaven.com/a/wood_table_001
+Converted to WebP and glTF for the game. These are representative objects and surfaces, not site measurements.
+
+Calata Cuneo residents and vehicle finishes
+Infinite, 3D Head Scan by Lee Perry-Smith (www.triplegangers.com), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+Converted by Morgan McGuire and Guedis Cardenas, adapted by Keijiro Takahashi
+https://github.com/keijiro/InfiniteScan/tree/150b6c46ebb6a011b93ed2e0fee9b612df78281b/Assets/InfiniteScan
+Modified for this game by projecting the frontal relief to a 128 × 128 depth field, then registering and blending it with the original animated faces.
+Denim Fabric 03 and Metal Plate 02 by Poly Haven, CC0
+https://polyhaven.com/a/denim_fabric_03
+https://polyhaven.com/a/metal_plate_02
+Converted to packed linear maps for fabric, road spray and clear coat.
+
+Calata Cuneo • Stereo reconstruction and scans
+Oneglia, calata Cuneo II - panoramio.jpg by Giancarlo Scola
+https://commons.wikimedia.org/wiki/File:Oneglia%2C_calata_Cuneo_II_-_panoramio.jpg
+Oneglia-calata Cuneo.jpg by Davide Papalini
+https://commons.wikimedia.org/wiki/File:Oneglia-calata_Cuneo.jpg
+Both CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+Matched control points and reconstructed balcony geometry for two façades.
+The survey data and derived balcony geometry are shared under CC BY-SA 3.0.
+
+Car by Artec Group inc. (www.artec3d.com)
+https://www.artec3d.com/3d-models/car
+CC BY 3.0 per license.txt in car_pbr.zip https://creativecommons.org/licenses/by/3.0/
+The online model page also lists CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Simplified, aligned, scaled and quantized the scanned mesh. Reduced and repacked
+photo-based textures, adjusted paint accents and added dynamic clear coat.
+Original markings retained. No endorsement implied.
+
+Infinite, 3D Head Scan by Lee Perry-Smith, CC BY 3.0, credited above.
+Also reprojected the lambertian and bump textures to a frontal RGBA atlas
+and adapted the skin response to the animated characters.
+
+Drivable cars • Additional adaptations of Artec Group inc. Car, credited above.
+Side and bonnet depth profiles resampled and fitted to the five drivable
+body shells. Bonnet insert mask derived from the photographic base colour.
+
+Oneglia • Piazza Dante to Calata Cuneo
+Island Tree 01 from Poly Haven, CC0 1.0
+https://polyhaven.com/a/island_tree_01
+Rob Tuytel (scanning and processing), Rico Cilliers (cleanup and processing).
+Simplified wood geometry, resampled foliage, scaled and converted diffuse maps.
+The coastal trees are representative plantings, not a local tree inventory.
+Storefronts, apartment, transit livery and service are fictional.
+
+Oneglia stereo profiles and facade depth grids. Adaptations under CC BY-SA 4.0
+https://creativecommons.org/licenses/by-sa/4.0/
+Dante also incorporates the Davide Papalini reference credited above.
+Panoramax photographers and image IDs used for the shipped profiles
+Đuro Jiří https://api.panoramax.xyz/api/collections/d070a924-0efb-49ef-a385-e9cf95b2fe65/items/15180fcf-c61b-42b8-acc7-cd400921a55c
+Niels Elgaard Larsen https://api.panoramax.xyz/api/collections/ba73c42e-6e8d-4cfc-a7d6-d163d44bfe28/items/4b5fa1d2-aa65-4067-8b12-40caab536631
+Đuro Jiří https://api.panoramax.xyz/api/collections/d070a924-0efb-49ef-a385-e9cf95b2fe65/items/55e6bbee-7bce-425d-8bd4-68d1d4da9269
+Đuro Jiří https://api.panoramax.xyz/api/collections/d070a924-0efb-49ef-a385-e9cf95b2fe65/items/622f8941-e349-4ba1-80e1-0c5141fc3875
+Đuro Jiří https://api.panoramax.xyz/api/collections/d070a924-0efb-49ef-a385-e9cf95b2fe65/items/935308f6-527b-4803-9516-bc39aa3207f3
+Đuro Jiří https://api.panoramax.xyz/api/collections/d070a924-0efb-49ef-a385-e9cf95b2fe65/items/9c8154d4-5296-4fec-907b-fc8b57e9c0df
+Đuro Jiří https://api.panoramax.xyz/api/collections/d070a924-0efb-49ef-a385-e9cf95b2fe65/items/ab69d9fb-c3a2-4c6e-987a-ccaea66bbe8b
+Đuro Jiří https://api.panoramax.xyz/api/collections/d070a924-0efb-49ef-a385-e9cf95b2fe65/items/bfbfa22c-7031-443b-be63-474c8cf90939
+Đuro Jiří https://api.panoramax.xyz/api/collections/d070a924-0efb-49ef-a385-e9cf95b2fe65/items/cb682281-5cf1-40e1-8868-033fca896620
+Đuro Jiří https://api.panoramax.xyz/api/collections/d070a924-0efb-49ef-a385-e9cf95b2fe65/items/e8e24ece-47b7-408d-94a8-e1faa3b653fc
+Đuro Jiří https://api.panoramax.xyz/api/collections/d070a924-0efb-49ef-a385-e9cf95b2fe65/items/f134abee-d1c0-42fd-a7fa-36f40901dfe9
+
+Via Generale Manuel Belgrano and Piazza Edmondo De Amicis
+Mapillary by LucianoC63 https://www.mapillary.com/app/user/LucianoC63
+Reprojected wall textures (materials/belgrano.webp), exposure correction
+and multi-view window coordinates (src/belgrano-survey.json).
+Adaptations under CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+https://www.mapillary.com/app/?pKey=658151227083710
+https://www.mapillary.com/app/?pKey=682600321100997
+https://www.mapillary.com/app/?pKey=1482759869657134
+https://www.mapillary.com/app/?pKey=1316395043100539
+https://www.mapillary.com/app/?pKey=1159409672845501
+https://www.mapillary.com/app/?pKey=4993858267504969
+https://www.mapillary.com/app/?pKey=2524277047965769
+
+West side of Via Belgrano (fourth atlas panel, two balconies).
+Additional rectification from the 1316395043100539 and 1482759869657134
+panoramas credited above. The WebGPU viewer projects the same source data.
+Plastered Wall 02 from Poly Haven, CC0 https://polyhaven.com/a/plastered_wall_02
+8K diffuse, 4K colour derivative, 4K packed OpenGL normal and roughness.
+
+Porto Maurizio • borghi.webp and pietro-splats.bin
+Oratorio di San Pietro, three photographs by Elistir, CC BY-SA 3.0
+https://commons.wikimedia.org/?curid=204741557
+https://commons.wikimedia.org/?curid=204741638
+https://commons.wikimedia.org/?curid=204741964
+Rectified inscription, fresco details and patch correspondences. The
+displacement scale is estimated. https://creativecommons.org/licenses/by-sa/3.0/
+Casa Lamboglia by Al*from*Lig, CC BY-SA 4.0
+https://commons.wikimedia.org/?curid=136948656
+Cropped and rectified street wall and commemorative plaque.
+Borgo Foce by Tanja&Stefan, CC BY 3.0
+https://commons.wikimedia.org/?curid=52674123
+Cropped and rectified balconies. https://creativecommons.org/licenses/by/3.0/
+The adapted atlas and relief data are released under CC BY-SA 4.0
+https://creativecommons.org/licenses/by-sa/4.0/
+Calata Cuneo additional Gaussian samples use the same Panoramax pairs
+credited in the Oneglia section and are shared under CC BY-SA 4.0.
+
+Foce waterfront and Casa Lamboglia, 6 March 2026. Images by Đuro Jiří via Panoramax.
+Cropped, colour adjusted, rectified and triangulated. The adapted atlas and relief data
+are shared under CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+Foce f41 https://panoramax.openstreetmap.fr/images/8a/ab/b9/2e/ac66-40a6-9e1e-cb7347cdbd0b.jpg
+Foce f45 https://panoramax.openstreetmap.fr/images/e4/01/5c/7e/55fa-4e07-b98e-a1d5dd3e1511.jpg
+Marina m1 https://panoramax.openstreetmap.fr/images/d9/f7/fb/df/ce40-4822-b4ac-bfdc9ff5738e.jpg
+Marina m13 https://panoramax.openstreetmap.fr/images/84/d3/85/af/38ca-4a2f-ad1c-18b3f7baf643.jpg

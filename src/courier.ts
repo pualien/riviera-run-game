@@ -42,7 +42,14 @@ export function tailor(g:T.BufferGeometry){
       radial.set(x*1.35,y-1.677,(z+.009)*.84).normalize()
       normal.fromBufferAttribute(g.attributes.normal,i).lerp(radial,.71).normalize()
       g.attributes.normal.setXYZ(i,normal.x,normal.y,normal.z)
-      light=.57+.38*top
+      // Flatten the swept wedge above the temple, then break up the
+      // lower contour without pulling the scalp away from the head.
+      const taper=1-smooth(y,1.66,1.745)
+      const tips=k<0?0:smooth(k%21,10,20)
+      const trim=.004*Math.sin(387*x+137*z)+.002*Math.sin(289*z)
+      p.setXYZ(i,p.getX(i)*(1-.045*side),p.getY(i)+.002*top+trim*taper*tips,
+        p.getZ(i)+front*(.004*sweep+.003*side)-.004*taper*side)
+      light=.49+.33*top
     }else if(region===2&&Math.abs(r-lace.r)<.003&&Math.abs(green-lace.g)<.003){
       // Four braided cords per boot, seven cross sections of six vertices.
       // Bend the existing tubes into pairs of crossed laces on the vamp.
@@ -67,6 +74,11 @@ export function tailor(g:T.BufferGeometry){
         const dx=(a-.032)*.16
         p.setXYZ(i,x+Math.sign(x)*dx,y-.00038+.08*(y-1.6521),z+.38*dx)
       }
+      // The upper lid overlaps the iris in a relaxed gaze. Keep the
+      // tear line and the lid geometry on the same shallow arc.
+      const line=1.651+.0785*(a-.032)
+      const dy=p.getY(i)-line
+      p.setY(i,line+dy*(dy>0?.76:.84)-.00028)
       // Soft shadow under the upper lid, leaving the corneal glint clear.
       light=r>.7?1:1-.18*smooth(r,.12,.55)-.4*smooth(y,1.65,1.655)
     }else if(region===1&&y>.89&&y<1.07&&a>.19){
@@ -99,6 +111,17 @@ export function tailor(g:T.BufferGeometry){
       p.setZ(i,p.getZ(i)+.004*tip)
       p.setX(i,p.getX(i)*(1+.084*jaw*(1-smooth(y,1.563,1.586))))
       const orbit=1-smooth(Math.abs(y-1.651),.003,.014)
+      if(a>.014&&a<.05&&z<-.094){
+        const line=1.651+.0785*(a-.032),dy=y-line
+        const lid=1-smooth(Math.abs(dy),.005,.011)
+        p.setY(i,p.getY(i)-lid*(dy*(dy>0?.32:.16)+.00028))
+      }
+      // Round the nose tip, narrow the mandibular angle and soften the
+      // plane change at the chin. Preserve the authored mouth corners.
+      const nose=smooth(-z,.121,.145)*(1-smooth(a,.004,.016))
+      p.setZ(i,p.getZ(i)+.0045*nose+.004*jaw*chin)
+      p.setX(i,p.getX(i)*(1-.078*jaw*smooth(a,.014,.052)))
+      p.setY(i,p.getY(i)+.004*jaw*chin)
       light*=1-.09*orbit*smooth(a,.01,.024)*(1-smooth(a,.043,.058))
     }else if(region<=0){
       // Preserve the material identity through wardrobe colour changes.
@@ -114,8 +137,8 @@ export function tailor(g:T.BufferGeometry){
       if(fabric[i]===1){
         const shoulder=smooth(y,1.22,1.39)*(1-smooth(y,1.40,1.48))*smooth(a,.14,.26)
         const waist=(1-smooth(Math.abs(y-1.13),.01,.16))*(1-smooth(a,.155,.194))
-        p.setX(i,p.getX(i)+Math.sign(x)*(.014*shoulder-.008*waist*smooth(a,.08,.16)))
-        p.setY(i,p.getY(i)+.009*shoulder)
+        p.setX(i,p.getX(i)-Math.sign(x)*(.009*shoulder+.008*waist*smooth(a,.08,.16)))
+        p.setY(i,p.getY(i)-.014*shoulder)
       }else if(fabric[i]===2&&y<.56){
         const calf=1-smooth(Math.abs(y-.384),.014,.125)
         const ankle=1-smooth(Math.abs(y-.243),.012,.098)
@@ -130,6 +153,14 @@ export function tailor(g:T.BufferGeometry){
       const inner=smooth(a,.14,.196)*(1-smooth(a,.2,.26))*(1-smooth(y,1.29,1.42))
       light=1-.29*strapShadow-.17*yoke-.28*inner
     }
+    if(region===1&&y>1.49){
+      const throat=(1-smooth(y,1.541,1.6))*(1-smooth(-z,.049,.097))
+      const neckShadow=smooth(y,1.501,1.553)*(1-smooth(y,1.558,1.617))
+      const ear=smooth(a,.07,.084)*(1-smooth(Math.abs(z+.009),.016,.031))
+      p.setX(i,p.getX(i)*(1-.076*throat)-Math.sign(x)*ear*.002)
+      p.setZ(i,p.getZ(i)+.005*throat)
+      light*=1-.31*neckShadow-.11*ear
+    }
     if(light!==1)color.setXYZ(i,color.getX(i)*light,color.getY(i)*light,color.getZ(i)*light)
   }
   g.setAttribute('garment',new T.BufferAttribute(fabric,1))
@@ -137,8 +168,11 @@ export function tailor(g:T.BufferGeometry){
 
 // Rest coordinates keep beard grain, washed canvas and rain stains attached
 // to the same point on the moving skin. Reuse the existing linen samplers.
+const clothBends=new WeakMap<T.Material,T.Vector4>()
 export function courierSurface(source:T.MeshStandardMaterial,face:T.Texture|null,profile:T.Texture|null,wear:T.Texture|null){
   const mat=source.clone(),damp={value:0}
+  const bends=new T.Vector4(0,0,0,0)
+  clothBends.set(mat,bends)
   mat.customProgramCacheKey=()=>`courier-canvas-${!!face}-${!!profile}-${!!wear}`
   mat.onBeforeCompile=(s,r)=>{
     source.onBeforeCompile(s,r)
@@ -155,11 +189,12 @@ export function courierSurface(source:T.MeshStandardMaterial,face:T.Texture|null
       s.fragmentShader='uniform sampler2D portraitLF;\n'+s.fragmentShader
     }
     s.uniforms.coatWet=damp
+    s.uniforms.clothBend={value:bends}
     const surface='varying vec3 restPoint; varying float panel;\n'
     s.vertexShader=surface+'attribute float garment;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       restPoint=position;panel=garment;`)
-    s.fragmentShader=surface+'uniform float coatWet;\n'+s.fragmentShader.replace('#include <metalnessmap_fragment>',`
+    s.fragmentShader=surface+'uniform vec4 clothBend; uniform float coatWet;\n'+s.fragmentShader.replace('#include <metalnessmap_fragment>',`
       #include <metalnessmap_fragment>
       vec3 site=restPoint;
       float widthLF=max(length(dFdx(site)),length(dFdy(site)));
@@ -186,6 +221,22 @@ export function courierSurface(source:T.MeshStandardMaterial,face:T.Texture|null
           float diagonal=site.y+.34*ax+.21*site.z+.009*sin(35.*site.x+19.*site.z);
           float ridge=sin(97.*diagonal+1.6*sin(27.*diagonal+23.*site.x));
           float fold=bunch*(.68*ridge+.32*sin(164.*(site.y-.39*site.x)+36.*site.z));
+          // Compress the inside of a bent joint and pull the outer panel
+          // smooth. Use the actual rig so changes of pace keep the folds in sync.
+          vec2 flex=site.x<0.?clothBend.xz:clothBend.yw;
+          float compression=jacket?sleeve*flex.x:flex.y;
+          float insideFold=smoothstep(-.046,.044,jacket?-site.z:site.z);
+          float crease=sin(offset*(139.+43.*compression)+57.*ax+23.*site.z);
+          fold=mix(fold,insideFold*crease*1.35,compression*bunch);
+          // Paired back yoke stitches, worn cuff edges and a diagonal twill.
+          float backPanel=jacket?smoothstep(.07,.135,site.z)*(1.-sleeve):0.;
+          float yoke=abs(site.y-1.386+.028*ax);
+          float doubleRow=backPanel*(1.-smoothstep(.0007,.0024,abs(yoke-.005)));
+          float edgeY=jacket?mix(.967,1.108,sleeve):.164;
+          float abrasion=1.-smoothstep(.002,.021,abs(site.y-edgeY));
+          float twill=sin(2510.*(site.y+.56*site.x-.39*site.z))*(1.-smoothstep(.00042,.0012,widthLF));
+          diffuseColor.rgb*=1.+.042*twill+.18*abrasion-.21*doubleRow;
+          diffuseColor.rgb+=vec3(.089,.057,.032)*doubleRow*fineLF*smoothstep(-.32,.1,sin(812.*site.x));
           float seamDist=jacket?abs(ax-.017):abs(site.z-.014);
           float seamArea=jacket?smoothstep(.088,.13,-site.z)*(1.-smoothstep(1.4,1.46,site.y)):smoothstep(.14,.18,ax);
           float seam=seamArea*(1.-smoothstep(.0008,.0038,seamDist));
@@ -195,7 +246,7 @@ export function courierSurface(source:T.MeshStandardMaterial,face:T.Texture|null
           float flap=jacket?smoothstep(.129,.144,-site.z)*(1.-smoothstep(.0008,.003,piping)):0.;
           seam=max(seam,flap);
           stitch+=flap*fineLF*smoothstep(-.4,.15,cos(865.*(site.y+ax)));
-          relief=.0023*fold-.00125*seam;
+          relief=.0023*fold-.00125*seam-.00065*doubleRow+.000048*twill;
           diffuseColor.rgb*=1.+.14*fold-.29*seam+.39*stitch;
           roughnessFactor=clamp(roughnessFactor-.045*fold,.29,1.);
         }
@@ -243,11 +294,18 @@ export function courierSurface(source:T.MeshStandardMaterial,face:T.Texture|null
         float coverage=smoothstep(.058,.098,-site.z)*(1.-smoothstep(.049,.071,ax));
         coverage*=smoothstep(1.545,1.561,h)*(1.-smoothstep(1.696,1.712,h));
         // Keep the animated lids and the actual eyeballs free of baked eyes.
-        float socket=length(vec2((ax-.032)/.019,(h-1.651)/.006));
-        coverage*=smoothstep(1.,1.55,socket);
+        float socket=length(vec2((ax-.032)/.016,(h-1.651)/.0048));
+        coverage*=smoothstep(1.,1.46,socket);
         coverage*=smoothstep(.035,.17,diffuseColor.r);
         diffuseColor.rgb=mix(diffuseColor.rgb,pigment*vec3(.79,.76,.71),coverage*.89);
-        relief=.00012*coverage*fineLF*(pigment.g-.2);
+        // Preserve the diffuse red in thin tissue, but separate dry
+        // beard stubble and the smoother, slightly oily forehead.
+        float templeLF=smoothstep(.04,.073,ax);
+        float flushLF=(cheek+.54*nose)*(1.-templeLF);
+        diffuseColor.rgb*=1.+vec3(.048,-.037,-.023)*flushLF;
+        float foreheadLF=smoothstep(1.666,1.682,h)*(1.-templeLF);
+        roughnessFactor=clamp(roughnessFactor-.085*foreheadLF+.058*(pore-.5)*fineLF,.33,.79);
+        relief=coverage*fineLF*(.00019*(pigment.g-.2)+.000035*(pore-.5));
         `:''}
       }else if(skinLF>.5&&site.y>1.536&&site.z>.018){
         float hairline=1.573+.024*abs(site.x)*12.+.004*grain;
@@ -259,21 +317,6 @@ export function courierSurface(source:T.MeshStandardMaterial,face:T.Texture|null
         float roots=1.-smoothstep(1.62,1.758,site.y);
         diffuseColor.rgb*=(.86+.44*grain+.15*fibre)*(1.-.26*roots);
         roughnessFactor=.58+.09*roots-.07*fibre-.21*coatWet;
-      }else if(regionLF>3.5){
-        vec2 iris=vec2(ax-.032,site.y-1.65172);
-        float radius=length(iris);
-        float lid=smoothstep(.001,.004,iris.y);
-        float corner=smoothstep(.006,.014,abs(iris.x));
-        if(diffuseColor.r<.12){
-          float rays=sin(39.*atan(iris.y,iris.x)+grain*3.);
-          float rim=1.-smoothstep(.0041,.0055,radius);
-          float ring=smoothstep(.0026,.0034,radius)*rim;
-          diffuseColor.rgb=vec3(.012,.008,.006)+vec3(.103,.051,.017)*ring*(.92+.25*rays*fineLF);
-          roughnessFactor=.18;
-        }else if(diffuseColor.r<.72){
-          diffuseColor.rgb*=mix(vec3(.82,.83,.88),vec3(.58,.4,.36),corner);
-        }
-        diffuseColor.rgb*=1.-.49*lid;
       }else if(abs(regionLF-2.)<.25){
         float sole=1.-smoothstep(.029,.034,site.y);
         float welt=1.-smoothstep(.002,.005,abs(site.y-.037));
@@ -321,18 +364,49 @@ export function courierSurface(source:T.MeshStandardMaterial,face:T.Texture|null
         sideWeight*=1.-smoothstep(.004,.036,site.z);
         sideWeight*=smoothstep(1.548,1.574,site.y);
         float ear=length(vec2((site.z+.009)/.023,(site.y-1.628)/.035));
-        sideWeight*=.15+.85*smoothstep(.72,1.22,ear);
+        float earWeight=smoothstep(.073,.086,ax)*(1.-smoothstep(.75,1.15,ear));
+        sideWeight=max(sideWeight,earWeight);
         vec2 sideUV=vec2(.376-3.78*site.z,.47+4.4*(site.y-1.628));
+        sideUV=mix(sideUV,vec2(.395-5.22*(site.z+.009),.466+4.64*(site.y-1.628)),earWeight);
         vec3 temple=texture2D(profileLF,sideUV).rgb;
-        diffuseColor.rgb=mix(diffuseColor.rgb,temple*vec3(.78,.75,.72),.87*sideWeight);
+        diffuseColor.rgb=mix(diffuseColor.rgb,temple*vec3(.77,.73,.695),.94*sideWeight);
       }else if(abs(regionLF-3.)<.25){
         // Sample along the locks rather than across the head.
         vec2 curls=vec2(.26+1.32*(site.y-1.68),.79+.092*sin(vMapUv.x*6.28));
         vec3 locks=texture2D(profileLF,curls).rgb;
-        diffuseColor.rgb=diffuseColor.rgb*.61+locks*.67;
+        diffuseColor.rgb=diffuseColor.rgb*.55+locks*.51;
+        roughnessFactor+=.115;
+      }
+      // Wrap a clean strip of the profile under the jaw. Fade into
+      // the beard and nape before reaching the ear projection.
+      if(skinLF>.5&&site.y>1.49&&site.y<1.587){
+        float v=clamp((site.y-1.495)*14.,0.,1.);
+        float blend=(1.-smoothstep(1.543,1.587,site.y))*smoothstep(-.097,-.052,site.z);
+        vec3 neckLF=texture2D(profileLF,vec2(.364-1.39*site.z+.3*ax,.026+.073*v)).rgb;
+        float cord=1.-smoothstep(.0,.012,abs(site.z+.052-.044*v));
+        float jawHeight=1.542+.019*smoothstep(-.067,.035,site.z);
+        float shade=.52+.26*smoothstep(1.512,1.536,site.y)-.45*smoothstep(jawHeight-.019,jawHeight+.006,site.y);
+        shade+=.09*cord*smoothstep(.02,.05,ax)+.048*(grain-.5);
+        diffuseColor.rgb=mix(diffuseColor.rgb,neckLF*shade,.81*blend);
+        roughnessFactor=mix(roughnessFactor,.59,blend);
       }
       `:''}
       `).replace('#include <clearcoat_normal_fragment_begin>',`
+      // Keep the eye socket in shadow beneath the brow. The existing
+      // reflection pass still supplies the corneal catchlights.
+      if(regionLF>3.5){
+        float lid=smoothstep(-.65,.53,irisXY.y);
+        float canthus=smoothstep(1.52,2.77,abs(irisXY.x));
+        if(opticalLF.z<0.){
+          diffuseColor.rgb*=vec3(.67,.62,.58)*(1.-.49*lid);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.137,.049,.033),canthus*.68);
+          roughnessFactor=.39;
+        }else{
+          float radial=1.-smoothstep(.79,.99,eyeRadius);
+          diffuseColor.rgb*=vec3(.92,.55,.31)*(.56+.44*radial);
+          roughnessFactor=.22;
+        }
+      }
       // Add the relief gradient to the linen normal after skinning.
       vec3 dxLF=dFdx(-vViewPosition),dyLF=dFdy(-vViewPosition);
       vec3 alongLF=cross(dyLF,normal),acrossLF=cross(normal,dxLF);
@@ -469,6 +543,7 @@ export function courierMotion(root:T.Group){
   const spine=root.getObjectByName('Spine')!,neck=root.getObjectByName('Neck')!,head=root.getObjectByName('Head')!
   const mesh=root.getObjectByName('Jacket') as T.SkinnedMesh
   const targets=mesh.morphTargetDictionary!,values=mesh.morphTargetInfluences!
+  const bends=clothBends.get(mesh.material as T.Material)
   const legs=['L','R'].map(side=>({
     thigh:root.getObjectByName('Thigh'+side)!,shin:root.getObjectByName('Shin'+side)!,
     boot:root.getObjectByName('Boot'+side)!,arm:root.getObjectByName('Arm'+side)!,
@@ -521,6 +596,7 @@ export function courierMotion(root:T.Group){
       load+=(push-load)*(1-Math.exp(-dt*19))
       sway+=(load-sway)*(1-Math.exp(-dt*9))
     }
+    bends?.set(0,0,0,0)
     if(swimming&&!climbing)return
     pelvis.copy(hips.position)
     joints.forEach((b,i)=>base[i].copy(b.quaternion))
@@ -560,11 +636,16 @@ export function courierMotion(root:T.Group){
     const pitch=.15*start-.105*brake
     const steer=weight*(1-jump)*lead
     const bank=turn*moving*(.05+.095*run)
+    // Let the planted foot take the load before the opposite arm swings.
+    const transfer=stride*Math.sin(step-.26)
+    const settle=stride*(1-run)*Math.sin(2*step-.62)
     const roll=stride*(.024+.019*run)*Math.sin(step-.42)
     const twist=(.053+.028*run)*stride*Math.cos(step-.36)
     // The chest follows the new line before the hips, with a smaller
     // counter-roll at the neck to keep the horizon steady.
-    spine.rotation.x-=pitch
+    spine.rotation.x-=pitch+.015*settle
+    neck.rotation.x+=.011*settle
+    head.rotation.z-=.012*transfer
     spine.rotation.y-=steer*.38
     spine.rotation.z+=roll
     neck.rotation.x+=pitch*.72
@@ -577,6 +658,13 @@ export function courierMotion(root:T.Group){
     legs.forEach(({arm,elbow,wrist},i)=>{
       const side=i===0?-1:1
       const forward=-side*Math.cos(step-.43)
+      // Reduce the backward arc next to the satchel and let the hand
+      // trail the elbow on the return swing.
+      const trail=-side*stride*Math.cos(step-1.19)
+      const guard=i===0?stride*Math.max(0,-forward):0
+      arm.rotation.z+=side*(.049*guard+.024*stride)
+      elbow.rotation.x+=.075*guard+.049*trail
+      wrist.rotation.y-=side*.079*trail
       arm.rotation.x+=.12*load+.085*(load-sway)
       arm.rotation.z+=side*(.12*brake+.045*start+weight*Math.abs(bank)*.48)
       elbow.rotation.x+=.16*start+.085*brake
@@ -613,20 +701,64 @@ export function courierMotion(root:T.Group){
         arm.rotation.z+=(i===0?-.2:.2)*landing
       }
     })
+    if(bends){
+      legs.forEach(({elbow,shin},i)=>{
+        bends.setComponent(i,T.MathUtils.smoothstep(elbow.rotation.x,.18,1.31))
+        bends.setComponent(i+2,T.MathUtils.smoothstep(-shin.rotation.x,.19,1.66))
+      })
+    }
     spine.rotation.z-=weight*bank
     spine.rotation.x+=weight*(.013*breath*(1-moving)-.114*landing-.09*jump)
-    const idleLook=(look*.52+.083*Math.sin(time*.98)*(1-moving))*(1-response.attention)
+    // Fixations jump between points, pause, then the head catches up.
+    // Use simulation time so a pause never advances the gaze.
+    const rest=weight*(1-moving)*(1-response.attention)*(1-jump)
+    const cycle=time%8.7
+    const glanceAt=(t:number)=>T.MathUtils.smoothstep(t,.68,.76)-T.MathUtils.smoothstep(t,1.44,1.53)
+    const eyes=glanceAt(cycle)*.34-glanceAt(cycle-3.68)*.53+glanceAt(cycle-6.02)*.18
+    const followAt=(t:number)=>T.MathUtils.smoothstep(t,.83,1.14)-T.MathUtils.smoothstep(t,1.53,1.92)
+    const follow=(followAt(cycle)-followAt(cycle-3.68)*1.5)*.064
+    const shift=rest*(.019*Math.sin(.93*time)+.012*Math.sin(1.51*time+.38))
+    spine.rotation.z+=shift
+    neck.rotation.z-=.62*shift
+    head.rotation.z+=rest*.012*Math.sin(time*.68+.2)
+    const idleLook=look*.52*(1-response.attention)+rest*(.031*Math.sin(time*.98)+follow)
     neck.rotation.y-=response.yaw*.4
     head.rotation.y-=weight*(idleLook+turn*.16)+response.yaw*.6
     head.rotation.x+=response.pitch-.044*response.smile-.048*response.squint
     const lids=1-values[targets.Blink]
     values[targets.Smile]=response.smile
-    values[targets.Squint]=Math.max(response.squint,.33*response.smile)*lids
-    values[targets.Glance]=clamp((response.eyes-response.yaw)*2.65+steer*.48,-1,1)*lids
+    values[targets.Squint]=Math.max(response.squint,.33*response.smile,rest*(.14+.055*breath))*lids
+    values[targets.Glance]=clamp((response.eyes-response.yaw)*2.65+steer*.48+rest*(eyes+.035*Math.sin(time*5.21)),-1,1)*lids
     head.rotation.x+=weight*(.058*landing-.018*breath)
-    bag.position.set(-.088,.016+weight*.012*moving*Math.cos(step*2),.159+weight*.014*run)
-    bag.rotation.set(-.11-.13*sway+weight*(.062*moving*Math.sin(step*2)-.18*jump),-.31-.12*steer,
+    const lag=stride*Math.sin(step-.96)
+    bag.position.set(-.088+.013*lag,.016+.012*stride*Math.cos(step*2-.82),.159+weight*.014*run+.007*Math.abs(lag))
+    bag.rotation.set(-.11-.13*sway+weight*(.062*moving*Math.sin(step*2)-.18*jump),-.31-.12*steer+.059*lag,
       .13+weight*(.066*moving*Math.sin(step)-bank*.62),'YXZ')
   }
-  return {reset,face,update}
+  // Lock alternate soles to tread centres, lift over the nosing, then
+  // solve the original two equal leg segments without extending a boot.
+  function stairs(t:number,count:number,run:number,rise:number,down:number){
+    const ease=T.MathUtils.smoothstep
+    const weight=ease(t,0,.92)*(1-ease(t,count-.55,count+.42))*ease(Math.abs(down),.56,.95)
+    if(!weight)return
+    const height=hips.position.y
+    hips.position.y+=weight*(.847+.022*Math.sin(t*Math.PI*2)-height)
+    spine.rotation.x+=weight*.094*down
+    legs.forEach(({thigh,shin,boot},i)=>{
+      const start=2*Math.floor((t-i)/2)+i
+      const swing=clamp(t-start-1,0,1)
+      const advance=ease(swing,0,1)
+      const along=start+.5+2*advance-t
+      const z=along*run*down+.049
+      const y=(start+1-t+2*ease(swing,0,.84))*rise+.097+.093*Math.sin(Math.PI*swing)
+      const drop=hips.position.y-y
+      const bend=Math.acos(clamp(Math.hypot(drop,z)/(.455*2),0,1))
+      const hip=Math.atan2(-z,drop)+bend
+      thigh.rotation.x+=weight*(hip-thigh.rotation.x)
+      shin.rotation.x+=weight*(-2*bend-shin.rotation.x)
+      boot.position.lerp(target.set(0,-.455,0),weight)
+      boot.rotation.x+=weight*(2*bend-hip-boot.rotation.x)
+    })
+  }
+  return {reset,face,update,stairs}
 }

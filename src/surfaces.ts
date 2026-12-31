@@ -82,8 +82,8 @@ function masonry(textures:Awaited<ReturnType<typeof scan>>,metres:number,wet:{va
 
 export async function surfaces(){
   const loader=new T.TextureLoader()
-  const [plaster,tar,pavers,blocks,bark,clouds]=await Promise.all([
-    scan(loader,'render'),scan(loader,'road'),scan(loader,'walk'),scan(loader,'stone'),scan(loader,'bark'),loader.loadAsync('./materials/sky.webp')
+  const [plaster,tar,pavers,blocks,bark,clouds,quayLime,quayWood]=await Promise.all([
+    scan(loader,'render'),scan(loader,'road'),scan(loader,'walk'),scan(loader,'stone'),scan(loader,'bark'),loader.loadAsync('./materials/sky.webp'),scan(loader,'quay-lime'),scan(loader,'quay-wood')
   ])
   clouds.colorSpace=T.SRGBColorSpace
   clouds.wrapS=T.RepeatWrapping
@@ -154,7 +154,7 @@ export async function surfaces(){
         gl_FragColor.a=1.-puddle*.95;
       `)
   }
-  return {wall,stone,wood,road,pavers,wet,pool,driver,lamps,clouds}
+  return {wall,stone,wood,road,pavers,quayLime,quayWood,wet,pool,driver,lamps,clouds}
 }
 
 export function paving(material:T.Material){
@@ -369,6 +369,9 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
       const marine=uniforms.marine.value=(1-T.MathUtils.smoothstep(p.y,6,115))*
         (.12+.26*warmth+.27*cloud+.11*light.east*warmth)
       fog.density=.00104+.00028*warmth+cloud*cloud*.0025+marine*.00091
+      const haze=cloud*cloud*(1-T.MathUtils.smoothstep(p.y,5,21))*
+        (1-T.MathUtils.smoothstep(Math.hypot(p.x-2440,p.z-1270),240,460))
+      fog.density+=haze*(.0028+.00076*Math.sin(uniforms.cloudTime.value*.16+p.z*.013))
       fog.color.set(0xb7cade).lerp(overcastTint.set(0xb38381),warmth).lerp(overcastTint.set(0x9caec0),cloud)
       sun.intensity=(4.65-2.2*warmth)*(1-cloud*.78)
       const grazing=1-T.MathUtils.smoothstep(sunDir.y,.04,.32)
@@ -376,7 +379,7 @@ export function atmosphere(scene:T.Scene,clouds:T.Texture,coast?:{shore:T.Textur
         .lerp(overcastTint.set(0xff743e),grazing)
       sun.intensity*=1-.29*grazing
       // Soften the elongated edges of shadows on the quay.
-      sun.shadow.radius*=1+.34*grazing
+      sun.shadow.radius*=1+.34*grazing+.64*cloud
       wide.shadow.radius=1.6+.48*grazing
       fill.color.lerp(overcastTint.set(0x9dbfff),grazing*(1-cloud))
       fill.intensity=.84-.2*warmth+cloud*.31

@@ -1,9 +1,11 @@
+import {coveredArcade} from './dante'
 import * as T from 'three'
 import {blocks} from './calata'
 import {galleryDistance} from './landmarkStops'
 
 // The covered passage runs through otherwise solid building footprints.
 export function sheltered(x:number,z:number){
+  if(coveredArcade(x,z))return true
   if(x>=2464&&x<=2771&&z>1358&&z<1383){
     for(const [a,b,u,w] of blocks){
       if(x<a||x>u)continue
@@ -20,8 +22,13 @@ export function showerStrength(seconds:number){
 
 // Match the five 90-second periods in conditions(). Derive the whole
 // front from simulation time so a restored game has the same puddles.
-export function coastalWeather(tick:number,cycle:boolean,showers:boolean,wet:boolean){
-  const seconds=tick/60,phase=seconds%450
+export function coastalWeather(tick:number,cycle:boolean,showers:boolean,wet:boolean,site?:{x:number,z:number}){
+  // A front moves inland from the water. Use the same clock for road
+  // adhesion, cloud extinction and the lagged drying curve.
+  const range=site?Math.hypot(site.x-2440,site.z-1270):Infinity
+  const influence=cycle&&site?1-T.MathUtils.smoothstep(range,245,485):0
+  const lag=site?influence*T.MathUtils.clamp((1380-site.z)*.049+(2460-site.x)*.012,-7,14):0
+  const seconds=tick/60,phase=((seconds-lag)%450+450)%450
   const ramp=(a:number,b:number)=>T.MathUtils.smoothstep(phase,a,b)
   const rain=showerStrength(seconds)*(cycle?ramp(180,192)*(1-ramp(255,270)):+showers)
   const cloud=cycle?.5*ramp(149,184)*(1-ramp(265,340))+.43*rain:

@@ -191,3 +191,19 @@ test('Calata shop interiors coincide with exactly one surveyed edge and stay beh
     })
   }
 })
+
+test('Piazza arches span the entire ground floor and meet the sloping pavement',async()=>{
+  const {StreetFronts}=await import('../src/imperiaPhotos')
+  const wall=new StreetFronts('piazza')
+  wall.wall(new T.Vector2(0,0),new T.Vector2(17,0),8,24,1,true,undefined,t=>9-t)
+  const count=wall.vertices.length/3
+  assert.equal(wall.uvs.length,count*2)
+  assert.ok(wall.uvs.every(u=>u>=0&&u<=1))
+  for(const start of [0,count/2]){
+    const base=wall.vertices[start*3+1]
+    assert.equal(base,9-start/count)
+    assert.equal(wall.vertices[(start+2)*3+1],13.3)
+    assert.ok(wall.uvs[start*2+1]<.33)
+    assert.ok(wall.uvs[(start+2)*2+1]>.47)
+  }
+})

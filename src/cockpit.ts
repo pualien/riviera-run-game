@@ -1,3 +1,4 @@
+import {drivetrain} from './drivetrain'
 import * as T from 'three'
 import {batch} from './bikes'
 import {lampoWheel} from './lampo'
@@ -130,6 +131,16 @@ export function cockpit(body:T.Group,waist:number,model?:string){
       #include <metalnessmap_fragment>
       metalnessFactor=mix(.025,.73,bright);`)
   }
+  // Rubber grips and raised index marks on the indicator and wiper stalks.
+  const stalks=batch()
+  for(const side of [-1,1]){
+    stalks.rail(charcoal,.009,v(x,y,z-.084),v(x+side*.213,y+.035,z-.063))
+    for(let k=0;k<8;k++){
+      const a=x+side*(.167+k*.007)
+      stalks.rail(k===3?alloy:rubber,k%2?.014:.016,v(a,y+.035,z-.063),v(a+side*.007,y+.035,z-.063))
+    }
+  }
+  stalks.add(interior,.54,.11)
   const wheel=batch(),axis=new T.Group()
   axis.position.set(x,y,z);axis.rotation.x=-.24
   interior.add(axis)
@@ -152,7 +163,6 @@ export function cockpit(body:T.Group,waist:number,model?:string){
     rim.rotation.z=-steer*3.1
     const kmh=Math.abs(velocity)*3.6
     speed.rotation.z=angle(Math.min(1,kmh/200))
-    const gear=Math.min(5,Math.floor(kmh/32))
-    rev.rotation.z=angle(Math.min(.96,.105+kmh/(54+gear*30)))
+    rev.rotation.z=angle(drivetrain(velocity).rpm/8000)
   }
 }

@@ -148,3 +148,36 @@ test('Impact compression progresses over six ticks and depends on closing speed'
   v.tick+=3
   assert.deepEqual(visibleCrush(v),final)
 })
+
+test('Scanned deck follows the struck corner and leaves independent steering after repair',()=>{
+  for(const f of [undefined,...fleet.filter(item=>item.category==='Cars')]){
+    const ride=f&&buildRide(f)
+    const car=ride?.cabin??makeLampo()
+    const shell=car.body.getObjectByName('Coachwork') as T.Mesh
+    const wheels=car.root.getObjectByName('Road wheels') as T.InstancedMesh
+    const pos=shell.geometry.attributes.position
+    assert.ok(shell.userData.bonnet instanceof T.Vector3)
+    const pristine=pos.array.slice()
+    const state=()=>Array.from(wheels.instanceMatrix.array)
+    const start=state()
+    car.update(0,.35,false,0,false,0)
+    const turn=state()
+    assert.notDeepEqual(turn.slice(0,32),start.slice(0,32))
+    assert.deepEqual(turn.slice(32),start.slice(32))
+    car.update(0,.35,false,.7,false,1,undefined,[.92,0,0,0])
+    assert.notDeepEqual(state().slice(0,16),turn.slice(0,16))
+    assert.deepEqual(state().slice(16),turn.slice(16))
+    const delta=shell.geometry.morphAttributes.position![0]
+    let folds=0
+    for(let i=0;i<pos.count;i++){
+      if(pos.getZ(i)<-1.42&&pos.getZ(i)>-1.76&&pos.getX(i)<0&&pos.getY(i)>.73&&
+        Math.abs(delta.getY(i)*shell.morphTargetInfluences![0])>.01)folds++
+    }
+    assert.ok(folds>40)
+    car.update(0,0,false,0,false,2,undefined,[0,0,0,0])
+    assert.deepEqual(state(),start)
+    assert.deepEqual(shell.morphTargetInfluences,[0,0,0,0])
+    assert.deepEqual(pos.array,pristine)
+    ride?.dispose()
+  }
+})

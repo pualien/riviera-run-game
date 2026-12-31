@@ -1,3 +1,5 @@
+import {parking,carStopX,stopX,crossingX} from './calata'
+
 // Metres east of the start of the apron, distance inland from the water.
 export const covers=[[14,14.4],[37,10.6],[69,13.8],[92,10.3],[121,15.2],[151,10.5],
   [167,14.9],[198,9.7],[218,13.9],[249,15.4],[277,10.4],[299,14.1]]
@@ -24,12 +26,24 @@ export function moistureClock(){
 }
 
 // Metres along/across the quay. Keep the recessed channel above the base terrain.
+const entrances=[...parking.map(a=>[a.x,a.kind==='scooter'?1.1:3.3]),[carStopX,7],[stopX,5]]
+export function kerbRise(x:number,d:number){
+  const lane=Math.abs(d-12.4)
+  if(lane<=6||lane>=6.78)return 0
+  let clearance=Math.abs(x+2465-crossingX)-1.9
+  if(d>12.4)for(const [center,half] of entrances){
+    clearance=Math.min(clearance,Math.abs(x+2465-center)-half)
+  }
+  const ramp=Math.min(1,Math.max(0,clearance/1.4))
+  return .079*ramp*Math.min(1,(lane-6)/.055,(6.78-lane)/.5)
+}
+
 export function apronHeight(x:number,d:number){
   const lane=Math.abs(d-12.4)
   const crown=.014*Math.max(0,1-lane/5.6)
   const drain=Math.max(0,1-Math.abs(lane-5.67)/.34)
   const fall=.5+.5*Math.cos((x-156)*Math.PI/9)
-  return 1.216+crown-drain*(.005+.005*fall)
+  return 1.216+kerbRise(x,d)+crown-drain*(.005+.005*fall)
 }
 
 // Shared by the mapped beach and the sloped extension under the water.

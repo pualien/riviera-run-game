@@ -1,11 +1,13 @@
+import {condition,equip,colours,robTill,resale,sellRide} from './freeRoam'
 import {venues,atCounter,order} from './quayMenu'
 import {album,buyProperty,cancelTrial,chapter,courses,frames,properties,seconds,startChapter,startTrial,titles,trackedTin} from './sunday'
 import {storyPage} from './storyPage'
 import {sights} from './imperia'
+import {available,offerCrime,weapons} from './encounters'
 import {accept,career,conditions,damage,depot,jobPrompt,jobStop,offer,price,repairCost,service} from './imperiaCareer'
 import {categories,fleet,selected} from './fleet'
 import {berth,switchVehicle} from './imperia'
-import {imperia,travel,person} from './imperia'
+import {imperia,travel,person,startOneglia} from './imperia'
 import {mapBody,mapEvents,renderMap,traceVisit} from './imperiaMap'
 import {stations} from './radio'
 import {distance} from './motion'
@@ -18,7 +20,7 @@ import './style.css'
 const defaults = {
   muted:false, station:0, music:.5, volume:.65, voices:true, captions:true, opaque:true, large:false,
   reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
-  sensitivity:1, cockpit:false, invert:false, guide:false, left:false, wet:false, showers:false, dusk:false, cycle:false, weather:true, ultra:false, diagnostics:false,
+  sensitivity:1, cinema:false, cockpit:false, invert:false, guide:false, left:false, wet:false, showers:false, dusk:false, cycle:false, weather:true, ultra:false, diagnostics:false,
 }
 export type Settings = typeof defaults
 type Actions = Record<'start'|'pause'|'resume'|'save'|'retry'|'discard'|'recover'|'horn', () => void>
@@ -38,6 +40,7 @@ const hud = `
     <div id="top">
       <div id="mission">
         <div id="task">${icon('compass')}<span><b id="objective"></b><span id="detail"></span></span></div>
+        <div id="vitals" hidden><span id="health"></span><span id="vest"></span><span id="breath"></span><b id="balance"></b></div>
         <div id="direction"></div>
       </div>
       <div id="clock" hidden>${icon('clock')}<b id="counter"></b></div>
@@ -53,6 +56,9 @@ const hud = `
       <button id="gas" aria-label="Accelerate">${icon('accelerate')}Drive</button>
     </div>
     <div id="motion"><button id="jump">Jump</button><button id="rise">Climb</button><button id="lower">Descend</button></div>
+    <div id="encounter" hidden><button id="weapon" data-action="weapon"></button><button id="fire" data-action="fire"></button><button id="take" data-action="take"></button></div>
+    <div id="hurt" hidden></div>
+    <div id="lock" hidden></div>
     <button id="action" data-action="interact"><kbd>E</kbd><span id="offer"></span></button>
     <aside id="messages">
       <div id="unsaved" role="alert"></div>
@@ -142,6 +148,11 @@ export class UI {
       }
     })
   }
+  toggleCinema(){
+    this.settings.cinema=!this.settings.cinema
+    this.apply()
+    this.post(this.settings.cinema?'Cinematic camera on':'Cinematic camera off',1.5)
+  }
   toggleCockpit(){
     this.settings.cockpit=!this.settings.cockpit
     this.apply()
@@ -201,12 +212,12 @@ export class UI {
   }
   private launch() {
     const v=this.state.imperia!,c=career(v),trial=album(v).trial
-    const subtitle=trial?courses[trial.course].name:c.job?(c.job.loaded?'To ':'Collect at ')+(c.job.loaded?c.job.end:c.job.pickup).name:titles[chapter(v)]
+    const subtitle=trial?courses[trial.course].name:c.job?(c.job.loaded?'To ':'Collect at ')+(c.job.loaded?c.job.end:c.job.pickup).name:'Free roam'
     return `<section class="launch">
       <h1 class="sr-only">Riviera Run</h1>
       <div class="opening-copy">
         <b>${icon('compass')}${this.hasSave ? this.location : 'Borgo Marina'}</b>
-        <span>${this.hasSave ? '€'+c.cash+' · '+subtitle : 'Your first delivery awaits at the marina.'}</span>
+        <span>${this.hasSave ? '€'+c.cash+' · '+subtitle : 'Explore Imperia at your own pace.'}</span>
         ${this.error ? '<p class="problem">' + this.error + '</p>' : ''}
       </div>
       ${button('start',(this.hasSave?'Continue':'Explore Imperia')+icon('forward'),undefined,'primary')}
@@ -233,7 +244,7 @@ export class UI {
           const v=s.imperia
           body=heading('Imperia')+'<div class="record">€'+career(v).cash+' · '+career(v).done+' jobs · '+(v.driving?(selected(v)?.name??'Lampo'):'On foot')+'</div>'+
             '<div class="options">'+button('resume','Resume','resume','primary')+button('im-map','Map','compass')+
-            button('im-work','Jobs & garage')+button('im-page-Story','Story & city')+button('im-fleet','Vehicles')+button('tune','Radio')+button('save','Save now','save')+button('recover','Back to road','recover')+
+            button('im-work','Free roam')+button('im-dispatch','Jobs & garage')+button('im-page-Story','Story & city')+button('im-fleet','Vehicles')+button('tune','Radio')+button('save','Save now','save')+button('recover','Back to road','recover')+
             button('controls','Controls','controls')+button('settings','Settings','settings')+
             button('offline','Offline play','offline')+'</div>'+this.ledger()
         }
@@ -257,8 +268,8 @@ export class UI {
           <p>Press M or tap Map to find a street or landmark. Set a route or travel there by road. Stop before stepping out.</p>
           <dl>${[
             ['Move · steer','WASD / arrows or pad'],['Run','Shift or pad edge'],
-            ['Accelerate','W / ↑ or Drive'],['Brake','S / ↓ or Brake'],['Firm brake','Space'],['Jump · climb','Space or Jump'],['Jobs & garage','F or Jobs'],['Altitude','Q / Z or Climb / Descend'],
-            ['Interact','E or action button'],['Look','Drag or I / J / K / L'],['Recenter','C or crosshair'],['First-person view','V in any vehicle'],
+            ['Accelerate','W / ↑ or Drive'],['Brake','S / ↓ or Brake'],['Firm brake','Space'],['Draw · switch · holster','Y'],['Punch · fire · auto reload','T'],['Rob · steal slow vehicle','X'],['Jump · climb','Space or Jump'],['Free roam','F or City'],['Altitude','Q / Z or Climb / Descend'],
+            ['Interact','E or action button'],['Look','Drag or I / J / K / L'],['Recenter','C or crosshair'],['First-person view','V in any vehicle'],['Cinematic camera','P'],
             ['Radio','B or Pause → Radio'],['Horn','G'],['Recover','Hold R for 1 s or Pause'],['Local map','M'],['Guidance','H'],['Pause · back','Escape'],
           ].map(([label,key])=>`<dt>${label}</dt><dd>${key}</dd>`).join('')}</dl>
           `
@@ -278,7 +289,7 @@ export class UI {
     const groups:Record<string,[keyof Settings,string][]> = {
       'Sound & captions':[['muted','Mute sound'],['volume','Sound volume'],['music','Radio volume'],['voices','Local synthetic voices'],['captions','Captions'],['opaque','Opaque captions']],
       'Accessibility':[['large','Larger text'],['reduced','Reduced motion'],['guide','Route guidance'],['left','Left-handed controls']],
-      'Camera':[['cockpit','First-person vehicle view (V)'],['sensitivity','Look sensitivity'],['invert','Invert vertical look']],
+      'Camera':[['cockpit','First-person vehicle view (V)'],['cinema','Cinematic camera (P)'],['sensitivity','Look sensitivity'],['invert','Invert vertical look']],
       Imperia:[['cycle','Automatic time and weather (overrides manual settings)'],['wet','Wet streets'],['showers','Rain showers'],['dusk','Dusk']],
       'Performance':[['diagnostics','Show performance']],
     }
@@ -302,6 +313,17 @@ export class UI {
     const notice=(message:string)=>{play();this.post(message,4)}
     if(c.room?.shop){
       const room=c.room,shop=venues[c.room.shop]
+      if(room.shop==='home'){
+        if(key==='rest'){
+          const body=condition(v)
+          body.health=body.energy=100;body.tired=false
+          v.tick+=6*3600
+          this.settings.cycle=true;this.apply()
+          return notice('Rested six hours · '+conditions(v.tick).time)
+        }
+        return this.activity({title:'Casa dei portici',body:button('im-rest','Rest six hours · Restore health')+button('resume','Back')})
+      }
+      if(key==='till')return notice(robTill(v)||'Unavailable')
       if(key.startsWith('order-')){
         const item=order(v,key.slice(6))
         return notice(item?shop.staff+' · Ecco a te! '+item.label+' · €'+c.cash:'Order unavailable')
@@ -310,7 +332,7 @@ export class UI {
       const ready=atCounter(room)&&!room.served
       const hint=room.served?'Finish your order at the counter first.':ready?'Cosa ti preparo?':'Walk up to the counter to order.'
       const list=shop.menu.map(item=>'<button data-action="im-order-'+item.id+'" '+(!ready||item.price>c.cash?'disabled':'')+'>'+item.label+' · '+(item.price?'€'+item.price:'Free')+'</button>').join('')
-      return this.activity({title:shop.name+' · €'+c.cash,body:'<p>'+shop.staff+' · '+hint+'</p>'+list+button('resume','Back')})
+      return this.activity({title:shop.name+' · €'+c.cash,body:'<p>'+shop.staff+' · '+hint+'</p>'+list+(ready&&!j?button('im-till','Rob register · Police alert'):'')+button('resume','Back')})
     }
     if(c.room&&!['work','counter','repair','leave'].includes(key)&&!key.startsWith('buy-'))return notice('Leave the garage first')
     if(c.patrol)return notice('Police · Pull over or lose the patrol')
@@ -353,7 +375,31 @@ export class UI {
       if(startTrial(v,course)){this.input.recenter();return notice(courses[course].name+' · Go!')}
       return play()
     }
-    if(key==='work'){
+    if(key==='sell')return notice(sellRide(v)||'Bring the vehicle to the garage')
+    if(key.startsWith('equip-'))return notice(equip(v,key.slice(6))||'Unavailable')
+    if(key.startsWith('wear-')){
+      const jacket=key.slice(5)
+      if(jacket==='marine'||jacket==='rust'||jacket==='lemon')s.life.outfit=jacket
+      return notice('Jacket · '+jacket)
+    }
+    if(key==='time'){
+      this.settings.cycle=!this.settings.cycle
+      this.apply()
+      return notice(this.settings.cycle?'Live weather · '+conditions(v.tick).time:'Manual weather')
+    }
+    if(key==='work'&&!c.room&&!j){
+      const body=condition(v)
+      const paint=f&&!f.air&&!f.boat&&!f.pedal?'<h3>Respray · €25</h3>'+colours.map(([name])=>button('im-equip-'+name,name)).join(''):''
+      return this.activity({title:'Free roam · €'+c.cash,body:
+        '<p>Health '+body.health+' / 100 · Armour '+body.armour+' / 60</p>'+
+        button('im-map','Map')+button('im-fleet','Vehicles')+button('im-time',this.settings.cycle?'Manual weather':'Live time and weather')+
+        (d&&!v.driving?button('im-enter','Enter '+d.name+' garage'):button('im-depot','Route to garage'))+
+        (resale(v)?button('im-sell','Sell stolen ride · €'+resale(v)):'')+
+        '<h3>Equipment</h3>'+button('im-equip-vest','Body armour · €40')+
+        '<h3>Jacket</h3>'+['marine','rust','lemon'].map(name=>button('im-wear-'+name,name)).join('')+paint+
+        '<p>Eat at the quay or rest at Casa dei portici to recover.</p>'+button('resume','Resume')})
+    }
+    if(key==='work'||key==='dispatch'){
       if(c.room){
         if(c.room.z>0)return notice('Walk toward the service desk')
         key='counter'
@@ -435,8 +481,13 @@ export class UI {
       play()
       this.post((f?.name??'Lampo')+(f?.air?' · Steer and adjust speed':f?.boat?' · Stop by a turquoise pin to dock':''),3)
     }else if(key==='clear'){delete v.goal;play()}
+    else if(key==='oneglia'&&!j&&!c.room&&!a.trial){
+      startOneglia(v)
+      this.input.recenter()
+      return notice('Piazza Dante · Follow Via Belgrano to the harbour')
+    }
     else if(key==='map'){
-      this.activity({title:'Imperia',body:(j?'<p>Finish or cancel your job before travelling.</p>':v.goal?button('im-clear','Clear route'):'')+mapBody})
+      this.activity({title:'Imperia',body:(j?'<p>Finish or cancel your job before travelling.</p>':v.goal?button('im-clear','Clear route'):'')+(!j&&!c.room&&!a.trial?button('im-oneglia','Piazza Dante → Calata Cuneo'):'')+mapBody})
       mapEvents(this.menu,v,(stop,go)=>{
         if(j)return notice('Job active · Cancel in Jobs to change route')
         if(go){travel(v,stop);this.input.recenter()}
@@ -449,6 +500,7 @@ export class UI {
     }
   }
   private activate(action:string) {
+    if(action==='weapon'||action==='fire'||action==='take'){this.input.command=action;return}
     if(action.startsWith('im-')){this.openImperia(action.slice(3));return}
     if(action==='tune'){
       this.activity({title:'Coast radio',body:'<p>Listen on the move.</p>'+
@@ -591,7 +643,7 @@ export class UI {
     this.menu.querySelector<HTMLElement>('[data-action="redownload"]')!.hidden = !retryable
     this.menu.querySelector<HTMLElement>('[data-action="install"]')!.hidden = !install
   }
-  update(state:State,prompt:string){
+  update(state:State,prompt:string,yaw=0){
     this.state=state
     if(!this.playing)return
     const v=state.imperia!,p=person(v),goal=v.goal,t=v.tick
@@ -604,7 +656,7 @@ export class UI {
     const f=selected(v)
     const c=career(v),j=c.job,room=c.room,weather=conditions(t)
     const trial=c.album?.trial
-    const context=trial?'Course':room?.shop?'Menu':room?'Service':depot(v)&&!v.driving?'Garage':'Jobs'
+    const context=trial?'Course':room?.shop==='home'?'Rest':room?.shop==='books'?'Books':room?.shop?'Menu':room?'Service':j?'Jobs':'City'
     text(get('work'),(this.input.touch?'':'F · ')+context)
     visible(get('im-map'),!room)
     visible(get('motion'),!room)
@@ -614,15 +666,32 @@ export class UI {
     text(get('objective'),trial?courses[trial.course].name:room?(room.shop?venues[room.shop].name:'Officina')+' · €'+c.cash:j?(j.loaded?j.kind==='taxi'?'Drop off':'Deliver':'Collect')+' · €'+j.fee:f?.boat?'Ligurian Sea':f?.air?'Above Imperia':imperia.street(p,false,!v.driving).name||'Imperia')
     const detail=goal?Math.round(distance(p,goal))+' m · '+goal.name:
       (v.driving?(f?.name??'Lampo'):v.swimming?(imperia.beachFloor(p)>-.5?'Wading':'Swimming'):'On foot · '+(f?.name??'Car')+' '+Math.round(distance(p,v.car))+' m')+' · © OpenStreetMap'
-    text(get('detail'),room?.shop?(room.served?venues[room.shop].menu.find(item=>item.id===room.served)?.label??'':atCounter(room)?'Order at the counter':'Counter ahead · Exit behind'):room?(room.z>0?'Walk to the service desk':'Open Service to buy or repair'):detail)
+    text(get('detail'),room?.shop?(room.shop==='home'?'Explore · Exit behind':room.served?venues[room.shop].menu.find(item=>item.id===room.served)?.label??'':atCounter(room)?'Order at the counter':'Counter ahead · Exit behind'):room?(room.z>0?'Walk to the service desk':'Open Service to buy or repair'):detail)
     const clue=goal&&trackedTin(v)&&distance(p,goal)<32?'Search on foot':''
     const turn=j&&j.loaded&&!c.done&&depot(v)&&Math.sin(p.heading)>.4?'Turn around toward the museum':''
     const info=[clue,turn,f?.boat&&berth(v)?'Stop to dock':'',this.settings.cycle?weather.time:'',damage(v)?damage(v)+'% damage':'',f?.air?Math.round(v.altitude??0)+' m'+(this.input.touch?'':' · Q ↑ Z ↓'):''].filter(Boolean).join(' · ')
-    text(get('direction'),trial?seconds(t-trial.start):room?'':c.patrol?'Police · '+Math.round(distance(c.patrol.car,p))+' m · Pull over':c.speeding>60?'Slow down · Police alert':jobPrompt(v)||info||(
-      goal&&!traceVisit(v).length?'No road route':!goal&&!c.done&&depot(v)?'Jobs · Meet Lina':
+    const body=condition(v),patrol=c.patrol
+    visible(get('vitals'),!room&&(!v.driving||!!patrol||body.health<100||body.armour>0))
+    text(get('health'),'♥ '+body.health)
+    text(get('vest'),body.armour?'◆ '+body.armour:'')
+    text(get('breath'),body.energy<99?(body.tired?'Rest ':'Run ')+Math.floor(body.energy)+'%':'')
+    text(get('balance'),'€'+c.cash)
+    visible(get('hurt'),!this.settings.reduced&&t-(body.hurt??-100)<22)
+    text(get('direction'),trial?seconds(t-trial.start):room?'':patrol?'★'.repeat(patrol.level??1)+' · '+(patrol.away?'Searching':patrol.close<0?'Police alerted':Math.round(distance(patrol.car,p))+' m · '+(v.driving?'Pull over':'Stop or escape')):c.speeding>60?'Slow down · Police alert':jobPrompt(v)||info||(
+      goal&&!traceVisit(v).length?'No road route':
       this.settings.guide&&!goal?'Open Map to choose a destination':''))
     text(get('kmh'),String(Math.round(Math.abs(v.car.speed)*3.6)))
     text(get('gear'),v.car.speed<0?'R':'D')
+    visible(get('encounter'),available(v))
+    if(available(v)){
+      const e=v.encounter,w=e?.weapon??0,take=offerCrime(v,yaw)
+      const key=(k:string)=>this.input.touch?'':k+' · '
+      text(get('weapon'),key('Y')+(w?weapons[w]:'Draw'))
+      visible(get('fire'),true)
+      text(get('fire'),key('T')+(!w?'Punch':e?.reload?'Reloading':'Fire · '+e?.rounds[w]))
+      visible(get('take'),!!take)
+      text(get('take'),key('X')+take)
+    }
     text(get('offer'),prompt)
     visible(get('action'),!!prompt)
     this.root.classList.toggle('near',!!prompt)

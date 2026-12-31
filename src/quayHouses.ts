@@ -1,3 +1,4 @@
+import survey from './quay-survey.json'
 import * as T from 'three'
 import {batch} from './bikes'
 
@@ -17,7 +18,16 @@ export const houses=new Map([
 type House=NonNullable<ReturnType<typeof houses.get>>
 type Trim=(color:number,x:number,y:number,z:number,w:number,h:number,d:number,tilt?:number)=>void
 
-export function frontage(house:House,width:number,height:number,trim:Trim){
+export function measuredFront(id:number){
+  if(id!==10&&id!==11)return
+  const slabs=survey[id],levels=slabs.map(s=>s.height)
+  // The yellow building has windows but no continuous lower slab.
+  if(id===10)levels.unshift(2*levels[0]-levels[1])
+  return {slabs,levels}
+}
+
+export function frontage(house:House,width:number,height:number,trim:Trim,id:number){
+  const front=measuredFront(id)
   const center=width/2
   // Projecting stucco courses, a recessed shadow line and a gutter.
   trim(house.trim,center,height-.42,.86,width,.24,.21)
@@ -25,6 +35,26 @@ export function frontage(house:House,width:number,height:number,trim:Trim){
   trim(house.trim,center,height-.22,1.04,width,.14,.29)
   trim(house.iron,center,height+.12,1.2,width,.126,.15)
   for(const x of [.21,width-.21])trim(house.trim,x,(height+4.4)/2,.83,.26,height-4.4,.109)
+  if(front){
+    for(const {left,right,height:y,depth:d} of front.slabs){
+      const x=(left+right)/2,w=right-left,z=.79+d
+      trim(house.trim,x,y-.09,z-d/2,w,.18,d)
+      trim(0xa18573,x,y-.14,z,w,.035,.04)
+      const bars=Math.ceil(w/.146)
+      for(let i=0;i<=bars;i++){
+        const u=left+i*w/bars
+        trim(house.iron,u,y+.51,z-.04,i%7?.022:.046,1.02,.027)
+        if(i%7===3)trim(house.trim,u,y-.27,.79+d*.39,.145,.19,d*.85,.24)
+      }
+      for(const h of [.09,.89,1.02]){
+        trim(house.iron,x,y+h,z-.04,w,.041,.046)
+        for(const u of [left,right])trim(house.iron,u,y+h,.79+d/2,.041,.041,d)
+      }
+      for(const u of [left,right])for(let t=.13;t<d-.09;t+=.14)
+        trim(house.iron,u,y+.51,.79+t,.022,1.02,.027)
+    }
+    return
+  }
   if(house.terrace<0)return
   const y=4.56+house.terrace*3.23,w=width-.62
   trim(house.trim,center,y-.103,1.48,w,.178,1.56)
@@ -95,9 +125,28 @@ export function fittings(parent:T.Group,frame:T.Matrix4,house:House,width:number
     const a=utility(t)
     p.box(0x595449,.11,.14,.22,a.x,a.y,1.23)
   }
+  // The Calata photo shows shallow dishes clamped outside the rail.
+  if(id===13&&house.terrace>=0){
+    const x=width*.79,y=4.56+house.terrace*3.23
+    const centre=v(x,y+1.18,2.52)
+    const rotation=new T.Euler(-.48,.45,0,'YXZ')
+    const dish=new T.LatheGeometry(Array.from({length:9},(_,i)=>
+      new T.Vector2(.046*i,.0015*i*i)),32).rotateX(Math.PI/2)
+    dish.applyMatrix4(new T.Matrix4().makeRotationFromEuler(rotation))
+    p.append(dish,0xd3cfc3,centre.x,centre.y,centre.z)
+    const feed=centre.clone().add(v(0,-.071,.39).applyEuler(rotation))
+    p.rail(house.iron,.024,v(x,y+.22,2.29),v(x,y+1.16,2.29))
+    p.rail(house.iron,.032,v(x,y+1.11,2.29),centre)
+    p.rail(0xa6a196,.013,v(x,y+.85,2.52),feed)
+    p.oval(0xdacdb6,.043,.039,.061,feed.x,feed.y,feed.z)
+    for(let i=1;i<width-1;i+=1.36){
+      p.rail(house.iron,.023,v(i,y-.83,.84),v(i,y-.21,2.13))
+      p.box(house.iron,.096,.18,.069,i,y-.8,.84)
+    }
+  }
   // Salt-stained condenser cabinets mounted between the upper bays.
   if(id%2&&width>8){
-    const bays=Math.round(width/3.5),x=width/bays,y=9.95
+    const bays=id===11?4:Math.round(width/3.5),x=width/bays,y=9.95
     p.box(0xdacfb7,.79,.53,.39,x,y,1.12)
     p.box(0xa89876,.82,.055,.42,x,y+.27,1.12)
     const drum=new T.CylinderGeometry(.206,.206,.035,16).rotateX(Math.PI/2)
@@ -125,7 +174,7 @@ export function fittings(parent:T.Group,frame:T.Matrix4,house:House,width:number
       }
     }
   }else{
-    const base=4.52+house.line*3.23
+    const base=measuredFront(id)?.levels[house.line]??4.52+house.line*3.23
     const start=(width-3.5)*.5
     const laundry=(t:number)=>v(start+3.5*t,base+2.17-.16*4*t*(1-t),1.82)
     for(const t of [0,1]){
@@ -156,4 +205,47 @@ export function fittings(parent:T.Group,frame:T.Matrix4,house:House,width:number
   const mesh=p.add(parent,.91,0)
   mesh.material.side=T.DoubleSide
   mesh.applyMatrix4(frame)
+}
+
+// Additional wear follows the outboard wall, even when the facade is split
+// into separate spandrel, jamb and lintel instances. Keep the district bake.
+export function portRender(source:T.MeshStandardMaterial,scan:T.Texture){
+  const wall=source.clone()
+  wall.customProgramCacheKey=()=>source.customProgramCacheKey()+'-salt'
+  wall.onBeforeCompile=(s,r)=>{
+    source.onBeforeCompile(s,r)
+    s.uniforms.saltRelief={value:scan}
+    s.fragmentShader='uniform sampler2D saltRelief;\n'+s.fragmentShader.replace('#include <metalnessmap_fragment>',`
+      #include <metalnessmap_fragment>
+      vec2 siteM=vMapUv*2.23;
+      float storey=mod(heightLF-4.4,3.23);
+      float ledge=1.-smoothstep(.0,.68,storey);
+      float lintel=smoothstep(2.07,3.13,storey);
+      vec4 cracks=texture2D(saltRelief,siteM/4.7);
+      float streak=texture2D(saltRelief,siteM*vec2(.72,.053)).a;
+      float deposit=(1.-smoothstep(.19,.42,streak))*(.27+.54*lintel+.18*wallWet);
+      float missing=(1.-smoothstep(.16,.29,cracks.a))*(.4+.42*ledge);
+      diffuseColor.rgb*=1.-vec3(.18,.22,.24)*deposit-.095*lintel-.08*ledge;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.205,.157),missing);
+      roughnessFactor=clamp(roughnessFactor+.1*missing-.12*deposit*wallWet,.45,1.);`)
+  }
+  return wall
+}
+
+export function paintTrim(material:T.MeshStandardMaterial,wood:T.Texture){
+  material.onBeforeCompile=s=>{
+    s.uniforms.joinery={value:wood}
+    const vars='varying vec3 trimSite; varying float longEdge;\n'
+    s.vertexShader=vars+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      trimSite=(instanceMatrix*vec4(position,1.)).xyz;
+      longEdge=step(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));`)
+    s.fragmentShader=vars+'uniform sampler2D joinery;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 plank=vec2(trimSite.x+.57*trimSite.z,trimSite.y);
+      float veins=texture2D(joinery,mix(plank.yx,plank,longEdge)*vec2(.84,.43)).r;
+      float painted=1.-smoothstep(.12,.48,diffuseColor.g);
+      diffuseColor.rgb*=mix(1.,clamp(.65+veins*6.8,.72,1.37),.29+.48*painted);
+      diffuseColor.rgb+=vec3(.032,.023,.013)*smoothstep(.116,.19,veins)*painted;`)
+  }
 }

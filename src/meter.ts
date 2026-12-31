@@ -13,7 +13,7 @@ export function lightMeter(source:T.Texture,vertexShader:string){
       uniform bool resetMeter;
       uniform float warmth;
       void main(){
-        float sum=0.,total=0.;
+        float sum=0.,total=0.,bright=0.;
         for(int i=0;i<96;i++){
           vec2 uv=(vec2(i%12,i/12)+.5)/vec2(12.,8.);
           vec2 offset=uv-vec2(.5,.46);
@@ -21,9 +21,10 @@ export function lightMeter(source:T.Texture,vertexShader:string){
           vec3 color=texture2D(source,uv).rgb;
           float lum=dot(color,vec3(.2126,.7152,.0722));
           sum+=weight*log2(clamp(lum,.012,1.3));
+          bright+=weight*smoothstep(.86,2.8,lum);
           total+=weight;
         }
-        float targetEV=clamp((log2(mix(.24,.112,warmth))-sum/total)*.33,-.33,.48);
+        float targetEV=clamp((log2(mix(.24,.112,warmth))-sum/total)*.33-.42*bright/total,-.43,.48);
         float last=texture2D(previous,vec2(.5)).r;
         float rate=targetEV<last?3.7:1.55;
         float ev=resetMeter?targetEV:mix(last,targetEV,1.-exp(-elapsed*rate));

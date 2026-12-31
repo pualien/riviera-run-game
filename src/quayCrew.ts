@@ -2,7 +2,7 @@ import {landingCycle} from './landing'
 export {landingCycle} from './landing'
 import * as T from 'three'
 import {batch} from './bikes'
-import {sortingBench,serviceTables,tableService} from './calata'
+import {terraceBeat,sortingBench,serviceTables,tableService} from './calata'
 import type {loadPeople} from './models'
 import {reach} from './residents'
 
@@ -164,6 +164,11 @@ export function waiter(parent:T.Group,models:Pick<Awaited<ReturnType<typeof load
   station.position.set(table.x,1.226,table.z+1.04)
   parent.add(station)
   actor.jacket(index%2?'#f4e4cb':'#eeeeea')
+  const apron=batch(),cloth=index%2?0x263e38:0x49252b
+  apron.append(new T.CylinderGeometry(.209,.24,.376,16,1,true,2.01,2.26).scale(1,1,.84),cloth,0,-.157,0)
+  apron.append(new T.CylinderGeometry(.209,.209,.061,16).scale(1,1,.84),cloth,0,.043,0)
+  apron.box(0xc3ac84,.125,.009,.012,.06,-.082,-.176)
+  apron.add(actor.root.getObjectByName('Hips')!,.87,0)
   const shadow=new T.Mesh(new T.PlaneGeometry(1.05,.82).rotateX(-Math.PI/2),shade)
   shadow.position.y=.006
   station.add(actor.root,shadow)
@@ -188,7 +193,10 @@ export function waiter(parent:T.Group,models:Pick<Awaited<ReturnType<typeof load
     actor.detail(range)
     actor.update(reduced?0:dt,speed)
     spine.rotation.x=-.14-.35*serve
-    head.rotation.set(-.19-.24*serve,look*.74*(1-serve),0)
+    const beat=terraceBeat(Math.round(time*60),index)
+    const attention=reduced?0:beat.weight*(1-serve)
+    const nod=attention*Math.sin(time*(beat.reply?9:5))*.085
+    head.rotation.set(-.19-.24*serve+nod,lerp(look*.74*(1-serve),.53,attention),-.055*attention)
     load.position.set(0,y,z)
     left(-.21,y,z)
     right(.21,y,z)

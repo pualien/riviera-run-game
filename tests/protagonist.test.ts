@@ -327,3 +327,23 @@ test('Lampo driver reaches the rim with both hands and releases the pose in othe
   pose(false)
   assert.ok(root.getObjectByName('ArmL')!.quaternion.equals(rest))
 })
+
+test('Idle fixations hold on pause and respect blinking and reduced motion',async()=>{
+  const actor=person(await rig,new Map()),motion=courierMotion(actor.root)
+  const mesh=actor.root.getObjectByName('Jacket') as SkinnedMesh
+  const indices=mesh.morphTargetDictionary!,values=mesh.morphTargetInfluences!
+  function idle(time:number,dt=1/60,reduced=false,blink=0){
+    motion.reset()
+    motion.face(dt,0,false)
+    actor.update(dt,0)
+    values[indices.Blink]=blink
+    motion.update(time,dt,0,0,0,0,0,false,false,reduced,false)
+    return values[indices.Glance]
+  }
+  const first=idle(.8)
+  assert.ok(first>.24)
+  assert.equal(idle(.8,0),first)
+  assert.ok(idle(4.55)<-.38)
+  assert.equal(Math.abs(idle(4.55,1/60,false,1)),0)
+  assert.equal(Math.abs(idle(4.55,1/60,true)),0)
+})

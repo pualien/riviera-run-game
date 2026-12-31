@@ -1,3 +1,4 @@
+import {lensGLSL,shutter} from './cinema'
 import {berthGLSL} from './berths'
 import {offshoreGLSL} from './seaState'
 import {temporal} from './temporal'
@@ -46,16 +47,18 @@ function scatter(source:T.Texture,horizontal:boolean){
 }
 
 // One depth buffer serves contact occlusion and reflections. No duplicate scene renders.
-export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,sea:{shore:T.DataTexture,windForce:{value:number}}){
+export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,sea:{focusRange:number,vehicleBody?:T.Group,shore:T.DataTexture,windForce:{value:number}}){
   const capable=renderer.extensions.has('EXT_color_buffer_float')
   const target=new T.WebGLRenderTarget(1,1,{
     type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1),samples:2,
     minFilter:T.LinearFilter,magFilter:T.LinearFilter
   })
+  const motion=shutter()
   const history=temporal(target,vertexShader)
   const meter=lightMeter(target.texture,vertexShader)
   const glowX=scatter(target.texture,true),glowY=scatter(glowX.target.texture,false)
   const uniforms={
+    cinema:{value:false},focusRange:{value:5},shutterAmount:motion.amount,shutterTransform:motion.transform,
     shore:{value:sea.shore},windForce:sea.windForce,
     exposureMap:{value:null as T.Texture|null},automatic:{value:false},rainCloud:{value:0},
     glow:{value:glowY.target.texture},sunView:{value:new T.Vector3()},
@@ -92,11 +95,12 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,sea:{
       float z=zAt(uv);
       return vec3((1.-2.*uv-proj[2].xy)*z/vec2(proj[0][0],proj[1][1]),z);
     }
+    ${lensGLSL}
     // Estimate local color bleed from the same hemisphere as contact shading.
     // Reject depth discontinuities and limit energy from specular highlights.
     vec3 indirect(vec3 p,vec3 norm,vec3 color){
       vec3 bounce=vec3(0.);
-      float occlusion=0.;
+      float occlusion=0.,contact=0.;
       float angle=6.283*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       vec2 dir=vec2(cos(angle),sin(angle));
       float range=clamp(.65*proj[1][1]*size.y/(-p.z),6.,ultra?176.:88.);
@@ -108,12 +112,13 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,sea:{
         float len=length(delta);
         float weight=max(0.,dot(norm,delta)/(len+.0008)-.066)*(1.-smoothstep(.0,1.3,len));
         occlusion+=weight;
+        contact+=weight*(1.-smoothstep(.018,.28,len));
         if(ultra&&weight>0.)bounce+=min(textureLod(colorTex,uv,0.).rgb,vec3(1.6))*weight;
         dir=mat2(-.737,.675,-.675,-.737)*dir;
       }
       float fade=1.-smoothstep(20.,57.,-p.z);
-      float visibility=1.-min(.63,occlusion*2.016/float(taps))*fade;
-      return color*pow(visibility,1.27)+min(color,vec3(.8))*bounce*(.78*fade/float(taps));
+      float visibility=1.-min(.63,(occlusion*1.87+contact*.84)/float(taps))*fade;
+      return color*pow(visibility,1.27)+min(color,vec3(.8))*bounce*(1.04*visibility*fade/float(taps));
     }
     vec3 reflection(vec3 p,vec3 n,vec3 fallback){
       vec3 direction=reflect(normalize(p),n);
@@ -168,6 +173,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,sea:{
       vec4 raw=texture2D(colorTex,coord);
       raw.a=texture2D(rawTex,coord).a;
       vec3 col=filtered(raw.rgb);
+      if(cinema)col=lensSample(p,col,raw.a);
       vec3 ray=normalize(p);
       bool water=raw.a<.025;
       if(p.z > -60.)col=indirect(p,n,col);
@@ -197,6 +203,20 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,sea:{
       vec3 glowLight=texture2D(glow,coord).rgb;
       col+=glowLight*vec3(.131,.111,.084)*mix(2.6,1.,day);
       float mu=max(0.,dot(ray,sunView))*(1.-rainCloud*.38);
+      // Integrate low marine haze over the visible segment, clipped at geometry.
+      if(ultra&&abs(eye.x-2618.)<154.&&abs(eye.z-1385.)<40.&&p.z< -8.){
+        float span=min(155.,length(p));
+        vec3 stride=normalize(world-eye)*span*.2;
+        float mist=0.;
+        for(int j=0;j<5;j++){
+          vec3 point=eye+stride*(float(j)+.5);
+          mist+=exp(-.20*max(0.,point.y))*smoothstep(1380.,1410.,point.z+.064*(point.x-2610.));
+        }
+        float opacity=1.-exp(-mist*span*(.00019+.00042*rainCloud));
+        vec3 air=mix(vec3(.18,.113,.087),vec3(.57,.68,.77),day)+vec3(.44,.27,.12)*pow(mu,8.);
+        float district=(1.-smoothstep(122.,154.,abs(eye.x-2618.)))*(1.-smoothstep(26.,40.,abs(eye.z-1385.)));
+        col=mix(col,air,opacity*district*smoothstep(8.,20.,-p.z));
+      }
       if(mu>.73 && sunView.z<-.1){
         vec4 sc=proj*vec4(sunView,0.);
         vec2 sunUv=.5+.5*sc.xy/sc.w;
@@ -227,6 +247,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,sea:{
       vec2 uv=coord-.5;
       if(automatic)col*=exp2(texture2D(exposureMap,vec2(.5)).r);
       col*=1.108-.85*dot(uv,uv);
+      if(cinema)col*=vec3(1.026,1.008,.984)*(1.-.33*dot(uv,uv));
       gl_FragColor=vec4(col,1.);
       #include <tonemapping_fragment>
       vec3 film=gl_FragColor.rgb;
@@ -240,20 +261,25 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,sea:{
   const ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
   quad.frustumCulled=false
   renderer.info.autoReset=false
-  function render(scene:T.Scene,wet:boolean,high:boolean,time:number,warmth:number,ultra=false,dt=0,obscuration=0,reduced=false){
+  function render(scene:T.Scene,wet:boolean,high:boolean,time:number,warmth:number,ultra=false,dt=0,obscuration=0,reduced=false,cinema=false,cockpit=false){
     renderer.info.reset()
-    uniforms.automatic.value=high&&capable&&ultra&&!reduced
+    const taa=high&&capable&&ultra&&!reduced
+    uniforms.automatic.value=high&&capable&&(ultra||cinema)&&!reduced
+    uniforms.cinema.value=cinema
+    uniforms.focusRange.value=cockpit?12:sea.focusRange
     uniforms.rainCloud.value=obscuration
-    if(!uniforms.automatic.value){meter.reset();history.reset()}
-    if(!high||!capable){renderer.render(scene,camera);return}
+    if(!taa)history.reset()
+    if(!uniforms.automatic.value)meter.reset()
+    if(!high||!capable){motion.reset();renderer.render(scene,camera);return}
     const size=renderer.getDrawingBufferSize(uniforms.size.value)
     target.setSize(size.x,size.y)
     uniforms.ultra.value=ultra
     uniforms.wetness.value=+wet
-    if(uniforms.automatic.value&&history.begin(camera,time,dt))meter.reset()
+    if(taa&&history.begin(camera,time,dt)){meter.reset();motion.reset()}
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
-    uniforms.colorTex.value=uniforms.automatic.value?history.resolve(renderer,camera,ortho):target.texture
+    motion.track(camera,time,cinema&&!reduced&&dt>0)
+    uniforms.colorTex.value=taa?history.resolve(renderer,camera,ortho,sea.vehicleBody):target.texture
     if(uniforms.automatic.value)uniforms.exposureMap.value=meter.measure(renderer,ortho,dt,warmth)
     uniforms.sunView.value.copy(sunDir).transformDirection(camera.matrixWorldInverse)
     uniforms.time.value=time
@@ -266,7 +292,7 @@ export function finish(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,sea:{
     renderer.render(glowY.mesh,ortho)
     renderer.setRenderTarget(null)
     renderer.render(quad,ortho)
-    if(uniforms.automatic.value)camera.updateProjectionMatrix()
+    if(taa)camera.updateProjectionMatrix()
   }
-  return {render,reset(){history.reset();meter.reset()},dispose(){history.dispose();meter.dispose();glowX.dispose();glowY.dispose();target.dispose();quad.geometry.dispose();quad.material.dispose()}}
+  return {render,reset(){motion.reset();history.reset();meter.reset()},dispose(){history.dispose();meter.dispose();glowX.dispose();glowY.dispose();target.dispose();quad.geometry.dispose();quad.material.dispose()}}
 }

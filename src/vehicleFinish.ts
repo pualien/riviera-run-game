@@ -22,12 +22,18 @@ export function finishVehicle(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMateria
   const material=new T.MeshPhysicalMaterial({vertexColors:true,clearcoat:1,clearcoatRoughness:.105,side:mesh.material.side})
   mesh.material.dispose()
   mesh.material=material
+  const bonnet=mesh.userData.bonnet
+  if(bonnet)material.defines={...material.defines,SCANNED_DECK:1}
   const dents=new T.Vector4()
   mesh.geometry.computeBoundingBox()
   const bounds=mesh.geometry.boundingBox!
   const ends=new T.Vector2(-bounds.min.z,bounds.max.z)
   if(marine)material.defines={...material.defines,MARINE_FINISH:1}
   material.onBeforeCompile=shader=>{
+    if(bonnet){
+      shader.uniforms.deckFit={value:bonnet}
+      shader.uniforms.deckScan={value:mesh.userData.deckScan}
+    }
     shader.uniforms.dents={value:dents}
     shader.uniforms.panelEnds={value:ends}
     const varyings='varying vec3 vSurface; varying vec3 vPanel;\n'
@@ -35,7 +41,7 @@ export function finishVehicle(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMateria
       #include <begin_vertex>
       vSurface=surface;
       vPanel=position;`)
-    shader.fragmentShader=varyings+'uniform vec4 dents; uniform vec2 panelEnds;\n'+shader.fragmentShader
+    shader.fragmentShader=varyings+'uniform sampler2D deckScan; uniform vec3 deckFit; uniform vec4 dents; uniform vec2 panelEnds;\n'+shader.fragmentShader
       .replace('#include <roughnessmap_fragment>',`
         #ifdef MARINE_FINISH
           // The grain follows the planks from stern to bow. Fade the
@@ -48,6 +54,16 @@ export function finishVehicle(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMateria
             float fibre=sin(annual)+.6*sin(annual*2.7)+.31*sin(annual*6.4);
             diffuseColor.rgb*=vec3(.86,.76,.66)*(1.+.12*sin(plank*21.)+.108*fine*fibre);
           }
+        #endif
+        #ifdef SCANNED_DECK
+          vec2 uvDeck=vec2((vPanel.z+2.03)/(deckFit.x+2.03),.5+vPanel.x/1.53);
+          float panelHeight=deckFit.y+(vPanel.z-deckFit.x)*deckFit.z;
+          float bezel=smoothstep(.0,.13,uvDeck.x)*(1.-smoothstep(.85,1.,uvDeck.x));
+          bezel*=1.-smoothstep(.3,.47,abs(uvDeck.y-.5));
+          bezel*=smoothstep(-.012,.013,vPanel.y-panelHeight)*step(.86,vSurface.z);
+          float measured=texture2D(deckScan,uvDeck).r;
+          float insert=1.-smoothstep(.43,.75,measured);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.044,.058)*clamp(.24+3.1*measured,.42,1.7),bezel*insert);
         #endif
         vec2 endWear = vPanel.z < 0.0 ? dents.xy : dents.zw;
         float wear=mix(endWear.x,endWear.y,smoothstep(-.64,.64,vPanel.x))

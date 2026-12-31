@@ -195,17 +195,18 @@ test('Piazza Dante arcades each replace one real wall in either winding',()=>{
   for(const a of arcades){
     assert.equal(walls.filter(w=>w===a).length,1)
     assert.equal(danteWall(a.u,a.v,a.x,a.z),a)
-    assert.equal(a.names.length,8)
+    assert.equal(a.names.length,a.bays-1)
   }
 })
 
-test('All thirty piers block movement and leave all 27 arcade bays open',()=>{
+test('All piers block movement and leave the surveyed 7 + 9 + 9 bays open',()=>{
+  assert.deepEqual(arcades.map(a=>a.bays),[7,9,9])
   for(const a of arcades){
-    for(let i=0;i<=9;i++){
+    for(let i=0;i<=a.bays;i++){
       const x=a.x+i*a.span*a.dx-2.1*a.dz,z=a.z+i*a.span*a.dz+2.1*a.dx
       assert.ok(city.blocked(x,z))
       assert.ok(pierAt(x,z))
-      if(i<9)assert.ok(!city.blocked(x+a.dx*a.span/2,z+a.dz*a.span/2))
+      if(i<a.bays)assert.ok(!city.blocked(x+a.dx*a.span/2,z+a.dz*a.span/2))
     }
   }
 })
@@ -309,4 +310,37 @@ test('Scooter waits in the free bay, yields before merging and returns to the la
   Object.assign(v.car,start)
   for(let n=0;n<300;n++)advanceQuay(v)
   assert.ok(bike.x<stopX-8&&bike.speed>0)
+})
+
+test('Via Moriani preserves both approaches and a continuous two-way pedestrian lane',()=>{
+  const walk=city.promenade
+  assert.ok(Math.abs(walk.length-497)<.1)
+  assert.equal(walk.rise(0),0)
+  assert.equal(walk.rise(walk.length),0)
+  assert.ok(walk.lift(315,3088.5)>2)
+  for(const {a,b,at} of walk.spans){
+    const steps=Math.ceil((b.s-a.s)*4)
+    for(let i=0;i<=steps;i++)for(const d of [-.5,0,.5]){
+      const {x,z,s}=at(i/steps,d)
+      assert.ok(inside(city.data.boundary,x,z)&&!city.blocked(x,z),String(s))
+      assert.ok(Math.abs(walk.lift(x,z)-walk.rise(s))<.06,String(s))
+    }
+    const rail=at(.5,1.43),wall=at(.5,-1.69)
+    assert.ok(walk.blocked(rail.x,rail.z)&&walk.blocked(wall.x,wall.z),String(a.s))
+  }
+  for(const s of walk.benches){
+    const {a,b,at}=walk.spans.find(({a,b})=>s>=a.s&&s<=b.s)!
+    const seat=at((s-a.s)/(b.s-a.s),-1.09)
+    assert.ok(walk.blocked(seat.x,seat.z))
+  }
+})
+
+test('New district trees are on land outside buildings and carriageways',async()=>{
+  const {districtTrees}=await import('../src/onegliaRoute')
+  for(const [x,z] of districtTrees){
+    assert.ok(inside(city.data.boundary,x,z)&&city.blocked(x,z))
+    assert.ok(!city.data.buildings.some(b=>inside(b[2],x,z)))
+    const road=city.street({x,z})
+    assert.ok(road.d>road.width/2+1)
+  }
 })

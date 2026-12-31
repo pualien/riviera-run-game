@@ -1,3 +1,6 @@
+import {foceBoats} from './landmarkStops'
+import {terraceScans} from './terraceScans'
+import {terraceCloth} from './terrace'
 import {quayEdge} from './berths'
 import type {Level} from './boatMotion'
 import {survey,cathedral} from './imperiaSurvey'
@@ -35,6 +38,17 @@ function marinaFittings(scene:T.Scene){
     fittings.rail(iron,.042,p(x+1.23,.91,0),p(x+1.23,1.06,0))
     fittings.rail(iron,.035,p(x+1.06,1.06,0),p(x+1.40,1.06,0))
   }
+  // Water and power cabinets on the outer face of the harbour wall.
+  for(const x of [786,797,810,821,837,854]){
+    const at=p(x,.72,-.34)
+    fittings.box(cream,.45,1.43,.44,x,at.y,at.z,.064)
+    fittings.box(0x315e74,.36,.53,.06,x,at.y+.35,at.z+.222)
+    for(const side of [-1,1]){
+      fittings.box(0xa6c8cf,.112,.115,.073,x+side*.085,at.y+.4,at.z+.27)
+      fittings.box(iron,.065,.11,.08,x+side*.085,at.y+.19,at.z+.27)
+    }
+    fittings.box(0x8e9690,.5,.15,.46,x,at.y-.64,at.z)
+  }
   const x=marinaBell.x
   fittings.rail(iron,.04,p(x,1.65,-.06),p(x,2.52,-.06))
   fittings.rail(iron,.032,p(x,2.48,-.06),p(x+.48,2.48,-.06))
@@ -59,8 +73,59 @@ function marinaFittings(scene:T.Scene){
   fittings.add(scene,.67,.17)
 }
 
-export function waterfront(scene:T.Scene,level:Level){
+// Covered tenders hauled out above the tide. Build each cross section
+// from the keel out to both gunwales and crown the canvas over the ridge.
+function foceLanding(scene:T.Scene){
+  const row=batch()
+  const covers=[0x37aeb2,0xe5dac0,0x29748e,0x49b8b2,0xb4bd73,0xde8b40,0x2d99ad]
+  for(const [i,b] of foceBoats.entries()){
+    const skin=covers[i%covers.length],base=imperia.height(b.x,b.z)
+    const at=(u:number,y:number,d:number)=>new T.Vector3(b.x+u*Math.cos(b.yaw)+d*Math.sin(b.yaw),
+      base+y,b.z+d*Math.cos(b.yaw)-u*Math.sin(b.yaw))
+    const section=(j:number)=>{
+      const t=j/12,d=(t-.5)*(4.15+.28*Math.sin(i))
+      const w=.95*Math.sin(Math.PI*t)**.66+.017,h=.77+.28*Math.pow(1-t,4)+.13*t*t
+      return [[0,.09],[-w*.78,.29],[-w,h-.105],[-w,h],[0,h+.155], [w,h],[w,h-.105],[w*.78,.29],[0,.09]]
+        .map(([u,y])=>at(u,y,d))
+    }
+    const colors=[slate,cream,0x254751,skin,skin,0x254751,cream,slate]
+    const first=section(0)
+    const layers=colors.map((_,k)=>[...first[k].toArray(),...first[k+1].toArray()])
+    const triangles:number[]=[]
+    let a=first
+    for(let j=1;j<=12;j++){
+      const c=section(j)
+      const n=(j-1)*2
+      triangles.push(n,n+2,n+1,n+1,n+2,n+3)
+      for(let k=0;k<8;k++){
+        layers[k].push(...c[k].toArray(),...c[k+1].toArray())
+        if(k===3||k===5)row.rail(0x67503c,.027,a[k],c[k])
+      }
+      if(j===4||j===8){
+        for(const k of [3,4])row.rail(0xead8af,.014,c[k],c[k+1])
+        row.rail(0x655240,.107,at(-.68,.083,(j-6)*.34),at(.68,.083,(j-6)*.34))
+      }
+      a=c
+    }
+    for(const end of [first,a])row.rail(0x5c4832,.032,end[0],end[4])
+    const ring=first[4].clone().add(new T.Vector3(0,-.22,-.036))
+    row.append(new T.TorusGeometry(.062,.014,5,12).rotateY(b.yaw),0xaba991,ring.x,ring.y,ring.z)
+    const knot=at(.34,.18,-1.47)
+    row.rail(0xb59869,.019,ring,knot)
+    row.rail(0xb59869,.019,knot,at(.59,.12,-.68))
+    layers.forEach((v,k)=>{
+      const g=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(v,3))
+      g.setIndex(triangles)
+      g.computeVertexNormals()
+      row.append(g,colors[k])
+    })
+  }
+  row.add(scene,.74,.03).name='Foce · barche in secca'
+}
+
+export function waterfront(scene:T.Scene,level:Level,weave:T.Texture){
   marinaFittings(scene)
+  foceLanding(scene)
   const berths:number[][]=[]
   // Hand-placed runs along the inner edges of the two ports.
   for(const [x,z,u,v,count] of [
@@ -75,7 +140,7 @@ export function waterfront(scene:T.Scene,level:Level){
     }
   }
   const bob=berthFleet(scene,berths,level)
-  const quay=batch(),lamps=batch(),centres:T.Vector3[]=[]
+  const canvas=batch(),quay=batch(),lamps=batch(),centres:T.Vector3[]=[]
   for(let n=0;n<29;n++){
     const x=788+n*3.65,z=x<824?2587-(x-796)*.09:2584-(x-824)*.458
     const y=imperia.height(x,z)
@@ -92,8 +157,12 @@ export function waterfront(scene:T.Scene,level:Level){
   for(let n=0;n<58;n++){
     const x=2495+4*n,z=1398-(x-2495)*.064
     const y=imperia.height(x,z)
-    quay.box(0x47433b,.38,.48,.38,x,y+.2,z)
-    quay.box(0x2d3230,.56,.11,.44,x,y+.48,z)
+    // Cast-iron posts with a flared foot, a worn rim and anchor bolts.
+    quay.append(new T.CylinderGeometry(.193,.233,.066,10),0x6a4836,x,y+.043,z)
+    quay.append(new T.CylinderGeometry(.144,.18,.39,10),n%3?0x3c3934:0x544238,x,y+.259,z)
+    quay.append(new T.CylinderGeometry(.242,.172,.07,12),0x272d2e,x,y+.452,z)
+    quay.append(new T.CylinderGeometry(.207,.243,.047,12),0x635d51,x,y+.51,z)
+    for(const side of [-1,1])quay.append(new T.CylinderGeometry(.021,.022,.035,6),0x94826b,x+.19*side,y+.084,z)
     if(n%5===0){
       quay.box(0x30403e,.14,4.6,.14,x,y+2.25,z)
       quay.box(0x293d39,1.3,.12,.19,x,y+4.5,z)
@@ -108,26 +177,55 @@ export function waterfront(scene:T.Scene,level:Level){
       }
     }
   }
+  const terrace=terraceScans()
   for(const [index,{x,z,block}] of cafes.entries()){
     const y=imperia.height(x,z)
     const fabric=[0x963c2b,0x29615b,0x36506b,0xb0834b][block%4]
     const dining=diningBlocks.has(block)
     const served=index%3!==0
     // Tailored panels and a hanging valance, all baked into the quay batch.
-    for(let i=0;i<10;i++){
-      const angle=i*Math.PI/5,tint=i%2&&block%3?cream:fabric
-      quay.append(new T.CylinderGeometry(.11,1.94,.56,1,1,true,angle,Math.PI/5),tint,x,y+2.79,z)
-      quay.append(new T.CylinderGeometry(1.94,1.94,.142,1,1,true,angle,Math.PI/5),tint,x,y+2.44,z)
+    const panels=dining?10:8,arc=2*Math.PI/panels
+    const radius=dining?1.87:1.55+.10*(block%3)
+    const drop=dining?.58:.43
+    for(let i=0;i<panels;i++){
+      const angle=i*arc+block*.35,tint=i%2&&block%3?cream:fabric
+      const cloth=new T.CylinderGeometry(.11,radius,drop,4,3,true,angle,arc)
+      const hem=new T.CylinderGeometry(radius,radius,.16,4,1,true,angle,arc)
+      for(const g of [cloth,hem]){
+        const p=g.attributes.position
+        for(let j=0;j<p.count;j++){
+          const fold=Math.sin(Math.PI*(j%5)/4)
+          const out=g===hem?1:Math.floor(j/5)/3
+          const sag=.07*fold*out+(g===hem&&j>=5?.05*fold:0)
+          p.setY(j,p.getY(j)-sag)
+        }
+        g.computeVertexNormals()
+      }
+      canvas.append(cloth,tint,x,y+3.07-drop/2,z)
+      canvas.append(hem,tint,x,y+2.99-drop,z)
     }
     quay.append(new T.CylinderGeometry(.115,.115,.07,10),copper,x,y+3.09,z)
     quay.box(0x604836,.067,3.04,.067,x,y+1.52,z)
-    quay.append(new T.CylinderGeometry(.14,.31,.095,12),0x383632,x,y+.05,z)
+    const detailed=block===10||block===11
+    if(!detailed)quay.append(new T.CylinderGeometry(.14,.31,.095,12),0x383632,x,y+.05,z)
     if(served){
       quay.append(new T.CylinderGeometry(.049,.064,.208,9),0x345349,x+.13,y+.946,z-.18)
       quay.append(new T.CylinderGeometry(.021,.028,.108,8),0x345349,x+.13,y+1.10,z-.18)
       quay.append(new T.CylinderGeometry(.051,.055,.084,9),cream,x+.13,y+.94,z-.18)
     }
-    quay.append(new T.CylinderGeometry(.71,.71,.12,16),dining?cream:0x78503a,x,y+.78,z)
+    if(detailed){
+      terrace.place('round_wooden_table_01',x,y,z,.16*index,1.015,.837)
+      for(const d of [-1,1]){
+        if(dining)terrace.place('3DBread001',x+d*.4,y+.883,z+d*.08,index+d)
+        else{
+          quay.append(new T.CylinderGeometry(.147,.106,.019,20),cream,x+d*.38,y+.85,z+d*.1)
+          terrace.place('3DPastry001',x+d*.38,y+.86,z+d*.1,d*.4,1.4)
+        }
+      }
+      terrace.place('3DLemon001',x+.19,y+.84,z+.16,index)
+      terrace.place('3DLemon001',x+.09,y+.84,z+.19,index+.56,.91)
+      if(!dining)terrace.place('3DApple001',x+.17,y+.84,z+.27,index,.83)
+    }else quay.append(new T.CylinderGeometry(.71,.71,.12,16),dining?cream:0x78503a,x,y+.78,z)
     if(dining){
       // A runner over the linen, with a folded napkin at each place.
       quay.box(fabric,.36,.006,1.36,x,y+.844,z)
@@ -143,14 +241,25 @@ export function waterfront(scene:T.Scene,level:Level){
         const cx=x+d*.52,cz=z-d*.18
         quay.append(new T.CylinderGeometry(.104,.105,.032,10),cream,cx,y+.86,cz)
         quay.append(new T.CylinderGeometry(.059,.046,.09,9),cream,cx,y+.916,cz)
+        quay.append(new T.TorusGeometry(.026,.006,5,12),cream,cx+.056*d,y+.926,cz)
         quay.append(new T.CircleGeometry(.048,9).rotateX(-Math.PI/2),0x3e2418,cx,y+.962,cz)
       }
-      quay.box(0x664032,.46,.08,.45,x+d,y+.45,z)
-      for(const l of [-.20,.20])quay.box(0x353435,.037,.58,.032,x+d*1.22,y+.72,z+l)
-      for(let slat=0;slat<4;slat++)quay.box(0x78503a,.04,.067,.44,x+d*1.22,y+.66+.093*slat,z)
-      for(const l of [-.17,.17])for(const k of [-.17,.17])quay.box(0x292f2f,.044,.45,.044,x+d+k,y+.23,z+l)
+      const seat=block%3===0?0x365450:block%3===1?0x623924:0x965736
+      const inset=served?1:.91+.18*Math.sin(index*3+d)
+      const chairX=x+d*inset
+      if(detailed){
+        terrace.place('painted_wooden_chair_01',chairX,y,z,-d*Math.PI/2+(served?0:.14),1.04,1.03)
+        continue
+      }
+      for(let board=0;board<5;board++)quay.box(seat,.084,.05,.444,chairX+.091*(board-2),y+.454,z)
+      for(const side of [-1,1])quay.box(0x393635,.404,.051,.035,chairX,y+.41,z+.186*side)
+      for(const l of [-.20,.20])quay.box(0x353435,.037,.58,.032,chairX+d*.22,y+.72,z+l)
+      for(let slat=0;slat<4;slat++)quay.box(seat,.04,.067,.44,chairX+d*.22,y+.66+.093*slat,z)
+      for(const l of [-.17,.17])for(const k of [-.17,.17])quay.box(0x292f2f,.044,.45,.044,chairX+k,y+.23,z+l)
     }
   }
+  const furniture=terrace.publish(scene)
+  const flutter=terraceCloth(canvas.add(scene,.89,0),weave)
   quay.add(scene,.76,.14)
   const bulbs=lamps.add(scene,.35,.08)
   bulbs.material.emissive.set(0xffbf72)
@@ -183,7 +292,9 @@ export function waterfront(scene:T.Scene,level:Level){
   const halos=new T.InstancedMesh(new T.PlaneGeometry(),glow,centres.length)
   centres.forEach((v,i)=>halos.setMatrixAt(i,new T.Matrix4().setPosition(v)))
   scene.add(halos)
-  return (time:number,late:number)=>{
+  return (time:number,late:number,reduced:boolean,wet:number,px:number,pz:number)=>{
+    furniture.visible=Math.hypot(px-2622,pz-1371)<155
+    flutter(reduced?0:time,wet)
     halos.visible=late>.001
     glow.uniforms.power.value=late
     bulbs.material.emissiveIntensity=late*4.1
@@ -243,7 +354,7 @@ export function landmarks(scene:T.Scene){
   church.append(new T.SphereGeometry(14,32,14,0,Math.PI*2,0,Math.PI/2),copper,46,29.6,0)
   drum(46,45,0,2.8,6,cream);drum(46,49,0,3,3,copper,.25);drum(46,52,0,.14,4,slate)
   const mesh=church.add(scene,.84,.04)
-  portico(mesh,front,wall,lintel,eave)
+  const panels=portico(mesh,front,wall,lintel,eave)
   mesh.rotation.y=.19;mesh.position.set(433,imperia.height(433,2729),2729)
   const fountain=batch()
   const {x,z}=fountainSite,y=imperia.height(x,z)
@@ -276,10 +387,47 @@ export function landmarks(scene:T.Scene){
   const ripples=new T.InstancedMesh(new T.RingGeometry(.86,1,18).rotateX(-Math.PI/2),water,32)
   ripples.position.set(x,y+1.142,z)
   const pose=new T.Object3D()
-  scene.add(jets,ripples)
+  // Central plume visible above the lateral streams in the square photo.
+  // Time of flight ends at basin height. Keep the particles on the GPU.
+  const seeds=new Float32Array(1800*3)
+  for(let i=0;i<seeds.length;i++)seeds[i]=(Math.sin(19.241*i)*4321.72)%1*.5+.5
+  const drops=new T.BufferGeometry()
+  drops.setAttribute('position',new T.BufferAttribute(seeds,3))
+  drops.boundingSphere=new T.Sphere(new T.Vector3(0,3,0),4)
+  const seconds={value:0}
+  const spray=new T.Points(drops,new T.ShaderMaterial({
+    transparent:true,depthWrite:false,uniforms:{seconds},
+    vertexShader:`
+      uniform float seconds;
+      varying float mist;
+      void main(){
+        float speed=7.6+position.y*2.15;
+        float age=fract(position.x+seconds*9.81/(speed+sqrt(speed*speed+12.)))*
+          (speed+sqrt(speed*speed+12.))/9.81;
+        float a=position.z*6.2831853;
+        vec2 drift=vec2(cos(a),sin(a))*age*(.18+.65*(1.-position.y));
+        drift.x+=.12*age*age*sin(seconds*1.8-age);
+        vec4 p=modelViewMatrix*vec4(drift.x,.612+age*(speed-4.905*age),drift.y,1.);
+        gl_Position=projectionMatrix*p;
+        gl_PointSize=clamp(47./max(.1,-p.z),1.,6.);
+        mist=.42-.12*age;
+      }`,
+    fragmentShader:`
+      uniform float seconds;
+      varying float mist;
+      void main(){
+        gl_FragColor=vec4(.85,.96,1.,mist*(1.-smoothstep(.15,.5,length(gl_PointCoord-.5))));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }))
+  spray.position.copy(jets.position)
+  scene.add(jets,ripples,spray)
   fountain.add(scene,.74,.12)
-  return (time:number,px:number,pz:number)=>{
+  return {dispose:panels.dispose,update(time:number,px:number,pz:number,ultra:boolean){
+    panels.show(ultra&&Math.hypot(px-433,pz-2729)<135)
     if(Math.abs(x-px)>180||Math.abs(z-pz)>180)return
+    seconds.value=time
     jets.scale.y=1+.03*Math.sin(time*3.1)
     for(let i=0;i<32;i++){
       const angle=Math.floor(i/2)*Math.PI/8
@@ -290,7 +438,7 @@ export function landmarks(scene:T.Scene){
       ripples.setMatrixAt(i,pose.matrix)
     }
     ripples.instanceMatrix.needsUpdate=true
-  }
+  }}
 }
 
 // Grain and wavelets use world coordinates, so changing streaming cells cannot

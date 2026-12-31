@@ -1,3 +1,4 @@
+import {routeWalks} from './onegliaRoute'
 import {arcades} from './dante'
 import {shops,cafeTables} from './streetApproaches'
 
@@ -30,7 +31,8 @@ const squares=arcades.map(a=>[1.9,a.length-1.9].map(t=>[a.x+a.dx*t-a.dz*1.08,a.z
 export const districtWalks=[
   ...squares,
   [786,794.2,804.6,814.6,824.2,833.4,846].map(x=>[x,harbourPoint(x,1.42).z]),
-  [[415,2562.5],[392,2577],[370.8,2590.4],[351,2608],[336,2621],[302,2647]]
+  [[415,2562.5],[392,2577],[370.8,2590.4],[351,2608],[336,2621],[302,2647]],
+  ...routeWalks
 ].map(points=>{
   let length=0
   const legs=points.slice(1).map(([u,v],i)=>{
@@ -51,7 +53,7 @@ export function districtWalker(path:number,slot:number,time:number){
   const station=dir>0?progress:length-progress
   let leg=legs[0]
   for(const a of legs)if(a.start<=station)leg=a
-  const {x,z,dx,dz,start}=leg,offset=dir*blend*(path<3?.205:path===3?.34:.67)
+  const {x,z,dx,dz,start}=leg,offset=dir*blend*(path<3?.205:path===3?.34:path>=5?.16:.67)
   const heading=Math.atan2(dz,dx)+dir*blend*Math.PI/2
   return {x:x+dx*(station-start)-dz*offset,z:z+dz*(station-start)+dx*offset,heading,speed:pace*blend}
 }

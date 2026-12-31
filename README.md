@@ -8,13 +8,23 @@ On foot, follow the harbour bell along Banchina Medaglie d’Oro, listen for the
 
 Imperia is the only playable map. Pause to save locally. Continue restores your position in the same browser and profile. Older profiles with no Imperia visit start at the marina.
 
-## First shift
+## Free roam
 
-Press **F** or tap **Jobs** at Borgo Marina. Accept Lina’s delivery and press **E** while stopped to collect the charts. Turn around, follow the amber route to Museo Navale, then stop within 16 m and press **E** to earn €220. This unlocks rotating taxi and delivery work. Jobs, money, damage and purchases save with your local profile.
+Press **F** or tap **City** for the map, vehicles, clothing, armour and live weather. Respray a fleet car or motorbike for €25. Stop at a garage and get out nearby to sell a stolen vehicle after losing the patrol.
+
+Press **T** unarmed to throw a punch. Sprinting uses stamina. Slow down to catch your breath. Eat at a café, bakery or restaurant to recover health, or rest for six hours at Casa dei portici. A serious collision can injure you. At zero health you recover at Borgo Marina for up to €75.
+
+The alert rises to five stars. From three stars, police can fire when you keep moving in sight. Stop to surrender or break sight behind buildings until the search ends. Shops with staffed counters also have a register you can rob. The same register takes six in-game hours to refill.
+
+## Optional first shift
+
+Open **Pause → Jobs & garage** at Borgo Marina. Accept Lina’s delivery and press **E** while stopped to collect the charts. Turn around, follow the amber route to Museo Navale, then stop within 16 m and press **E** to earn €220. This unlocks rotating taxi and delivery work. Jobs, money, damage and purchases save with your local profile.
 
 On Calata Cuneo, listen to the groups beside the fishing boats and walk up to the middle entrance of the Focacceria or Trattoria del Pescatore. Press **E** or tap **Enter**. Walk forward to the counter and interact to order. Water is free. Other orders use your in-game earnings. Finish at the counter, then walk back and interact to leave. Switch on **Rain showers** to see umbrellas on the waterfront and Via Cascione.
 
 At Borgo Marina or Calata Cuneo, step out, choose **Garage**, then enter. Walk toward the desk and open **Service**. Buy a car or repair the current vehicle. Choose an owned car in **Pause → Vehicles** for a €45 bonus per job. The original free fleet remains available.
+
+On foot, press **Y** to cycle between pistol, scattergun and holster. Turn the camera with **J/L** or drag to aim. The ring turns amber over a pedestrian in range. Press **T** to fire. Empty weapons reload automatically. Face a nearby walker while armed and press **X** to rob them, or holster and use **X** beside a slow car or scooter to take it. Try the parking bays at Calata Cuneo. The stolen vehicle replaces your current ride and stays out of your purchased collection. Shots, theft and robbery alert the police. Stop to face a fine or escape the patrol.
 
 Use **Space** on foot to jump or climb a low obstacle. Walk into the sea to swim. On the road, wet pavement increases braking distance and sustained speeding can start a police pursuit. Turn on **Settings → Imperia → Automatic time and weather** for a 24-minute day. Watch the clouds gather before a shower. As puddles form, braking distances increase, then shorten again while the road dries. At sunset, look west from Calata Cuneo to see the quay lamps come on.
 

@@ -429,3 +429,25 @@ html,body { margin:0; width:100%; height:100%; }
 @media(max-width:600px) and (min-height:680px) {
   #app.first-person.driving #messages { bottom:auto; top:calc(var(--t) + 244px); }
 }
+
+#encounter {position:absolute;right:var(--r);top:max(calc(var(--t) + 188px),35%);display:grid;gap:6px}
+#app #encounter button {font-size:13px;padding:8px 12px;min-height:40px;background:#0b2433e8;color:white;border:1px solid #ffffff50}
+#app #encounter #take {background:var(--amber);color:var(--ink)}
+#lock {position:absolute;translate:-50% -50%;border:2px solid white;box-shadow:0 0 3px #000;border-radius:50%;width:9px;height:9px;pointer-events:none}
+#lock.locked {width:19px;height:19px;border-color:#ffc260;background:#ffb24933}
+@media(max-height:500px){
+  #app.touch #encounter {top:calc(var(--t) + 108px);gap:3px}
+  #app:not(.touch) #encounter {top:calc(var(--t) + 61px);right:calc(var(--r) + 94px);gap:3px}
+  #app #encounter button {min-height:33px;padding:5px 9px}
+}
+#vitals {display:flex;align-items:center;width:fit-content;margin-top:5px;padding:5px 10px;background:#0a2737ed;border-radius:8px;color:#a6e9c2;font:650 13px/1.3 system-ui;font-variant-numeric:tabular-nums}
+#vitals > :not(:empty) + :not(:empty),#vitals #balance,#vitals #breath:not(:empty) {margin-left:10px}
+#vitals #balance {color:var(--amber)}
+#vitals #vest {color:#b4dbff}
+#vitals #breath {color:white}
+#hurt {pointer-events:none;position:absolute;inset:0;background:radial-gradient(ellipse,transparent 52%,#94130980);animation:wound .36s ease-out forwards}
+@keyframes wound {to{opacity:0}}
+
+@media(min-height:591px){
+  #app.touch:has(#vitals:not([hidden])) #im-map {top:calc(var(--t) + 145px)}
+}

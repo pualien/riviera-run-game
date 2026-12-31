@@ -1,3 +1,4 @@
+import {hiddenFromPatrol} from './freeRoam'
 import type {Room} from './quayMenu'
 import {album,finishJob,type Album,type Chapter} from './sunday'
 import {selected,type Vehicle} from './fleet'
@@ -11,7 +12,7 @@ export const crush=(v:Visit)=>v.career?.crush?.[v.vehicle??'lampo']
 export type Career={
   crush?:Record<string,Crush>,
   cash:number,done:number,owned:string[],damage:Record<string,number>,job?:Job,
-  speeding:number,patrol?:{trail:XY[],car:XY & {heading:number},close:number,away:number},
+  speeding:number,patrol?:{level?:number,lastShot?:number,hidden?:boolean,trail:XY[],car:XY & {heading:number},close:number,away:number},
   room?:Room,album?:Album
 }
 export function career(v:Visit):Career{
@@ -121,12 +122,13 @@ export function pursuit(v:Visit){
     c.patrol={trail:[],car:{x:p.x,z:p.z,heading:p.heading},away:0,close:-100}
     return 'Police · Pull over or lose the patrol'
   }
+  const level=a.level??1
   const last=a.trail.at(-1)??a.car
   if(distance(last,p)>1)a.trail.push({x:p.x,z:p.z})
   if(a.trail.length>240)a.trail.shift()
   const q=a.trail[0]
   if(q&&a.close>=0&&distance(a.car,p)>5){
-    const d=distance(q,a.car),step=Math.min(19/60,d)
+    const d=distance(q,a.car),step=Math.min((19+(level-1)*1.85)/60,d)
     const base=Math.atan2(q.x-a.car.x,a.car.z-q.z)
     let heading=base
     for(const delta of [0,.45,-.45,.95,-.95]){
@@ -138,14 +140,16 @@ export function pursuit(v:Visit){
     if(d<=step+.001)a.trail.shift()
   }
   const gap=distance(a.car,p)
-  a.close=a.close<0?a.close+1:gap<9?a.close+1:0
-  a.away=gap>75?a.away+1:0
+  if(a.level&&a.close>=0&&v.tick%10===0)a.hidden=gap<55&&hiddenFromPatrol(v)
+  a.close=a.close<0?a.close+1:gap<9&&!a.hidden&&(!a.level||Math.abs(p.speed)<.5)?a.close+1:0
+  a.away=a.hidden||gap>75+(level-1)*8?a.away+1:0
   if(a.close>=150){
-    const fee=Math.min(c.cash,50)
+    const fee=Math.min(c.cash,50*level)
     c.cash-=fee;delete c.patrol;v.car.speed=0
+    if(v.encounter)v.encounter.weapon=0
     return fee?'Stopped · €'+fee+' fine':'Stopped · Warning'
   }
-  if(a.away>240){delete c.patrol;return 'Patrol lost'}
+  if(a.away>240+(level-1)*45){delete c.patrol;return 'Patrol lost'}
   return ''
 }
 

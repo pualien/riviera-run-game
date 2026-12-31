@@ -63,8 +63,6 @@ export function anglerMaterial(source:T.MeshStandardMaterial,atlas:T.Texture){
         mask*=smoothstep(.98,1.48,socket)*(1.-smoothstep(1.689,1.706,hA));
         diffuseColor.rgb=mix(diffuseColor.rgb,pigment*.84,.965*mask);
         roughnessFactor=.58+.22*beard;
-      }else if(regionLF>3.5){
-        diffuseColor.rgb*=1.-.42*smoothstep(1.647,1.656,hA);
       }else if(clothLF>.5&&hA>.17&&!(aA>.23&&hA<1.)){
         // Mirrored repeats stay inside the two fabric swatches on the right.
         bool bib=hA<1.325||(hA<1.49&&abs(aA-.104)<.019);

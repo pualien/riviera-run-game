@@ -1,7 +1,15 @@
+import {danteDoors} from './dante'
 import {blocks} from './calata'
 import type {Visit,XY} from './imperia'
 
 export const venues={
+  coffee:{name:'Caffè Dante',staff:'Elsa',menu:[
+    {id:'espresso',label:'Espresso',price:1},{id:'cornetto',label:'Cornetto',price:2},{id:'water',label:'Acqua',price:0}
+  ]},
+  books:{name:'Libreria',staff:'Ada',menu:[
+    {id:'map',label:'Carta di Oneglia',price:2},{id:'book',label:'Racconti liguri',price:6}
+  ]},
+  home:{name:'Casa dei portici',staff:'',menu:[] as {id:string,label:string,price:number}[]},
   bakery:{name:'Focacceria',block:10,staff:'Rosa',menu:[
     {id:'focaccia',label:'Focaccia ligure',price:3},
     {id:'olive',label:'Focaccia alle olive',price:4},
@@ -15,8 +23,12 @@ export const venues={
 }
 export type Venue=keyof typeof venues
 export type Room=XY&{shop?:Venue,served?:string}
-export const atCounter=(room:Room)=>room.z<=0&&Math.abs(room.x)<1.9
+export const atCounter=(room:Room)=>room.shop!=='home'&&room.z<=0&&Math.abs(room.x)<1.9
 export function entrance(p:XY){
+  if(p.x<2411)for(const id of ['coffee','books','home'] as const){
+    const q=danteDoors[id]
+    if(Math.hypot(p.x-q.x,p.z-q.z)<1.02)return id
+  }
   if(p.x<2613||p.x>2630||p.z<1367||p.z>1371)return
   for(const shop of ['bakery','trattoria'] as const){
     const [a,b,c,d]=blocks[venues[shop].block]

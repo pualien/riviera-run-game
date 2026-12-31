@@ -69,6 +69,7 @@ export type State = {
   radio: boolean
 }
 export type Input = {
+  command?:import('./encounters').Command
   steer: number // -1 left, 1 right
   forward: number // 0..1
   brake: number // 0..1, also backward

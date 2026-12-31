@@ -1,3 +1,7 @@
+import {danteGlass} from './danteGlass'
+import {prepareIsland} from './onegliaView'
+import {prepareQuayScan} from './quayScan'
+import {prepareTerrace} from './terraceScans'
 import {photograph} from './imperiaPhotos'
 import {streetObjects} from './streetSurvey'
 import * as T from 'three'
@@ -7,11 +11,11 @@ import {imperia,type XY} from './imperia'
 const assets=new Map<string,T.Mesh>()
 export async function prepareDetails(){
   const loader=new GLTFLoader()
-  await Promise.all(['rock_07','planter_pot_clay'].map(async name=>{
+  await Promise.all([prepareIsland(),prepareQuayScan(),prepareTerrace(loader),...['rock_07','planter_pot_clay'].map(async name=>{
     if(assets.has(name))return
     const model=await loader.loadAsync('./materials/scans/'+name+'.gltf')
     assets.set(name,model.scene.children[0] as T.Mesh)
-  }))
+  })])
 }
 
 export type Elevation={x:number,z:number,dx:number,dz:number,sign:number,width:number,
@@ -20,7 +24,7 @@ export type DetailCell={faces:Elevation[],stones:XY[]}
 
 // Reuse fixed-size instance buffers across travel and block streaming. Geometry
 // follows the same edge directions and facade atlas spacing as the far walls.
-export function streetDetails(scene:T.Scene,small:boolean){
+export function streetDetails(scene:T.Scene,small:boolean,late:{value:number}){
   const transform=new T.Object3D(),color=new T.Color()
   function pool(source:T.Mesh,limit:number){
     const mesh=new T.InstancedMesh(source.geometry,source.material,limit)
@@ -51,7 +55,7 @@ export function streetDetails(scene:T.Scene,small:boolean){
   const pots=pool(assets.get('planter_pot_clay')!,small?12:28)
   const rocks=pool(assets.get('rock_07')!,small?24:60)
   const fixtures=pool(new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.72})),small?1200:3200)
-  const posts=pool(new T.Mesh(new T.CylinderGeometry(.45,.5,10),new T.MeshStandardMaterial({roughness:.5,metalness:.27})),small?340:930)
+  const posts=pool(new T.Mesh(new T.CylinderGeometry(.45,.5,1,10),new T.MeshStandardMaterial({roughness:.5,metalness:.27})),small?340:930)
   // Rectify the receding masonry courses in the two roadside photographs.
   function masonryStrip(name:string,far:number,near:number,ratio:number,top:number,endTop:number,base:number,endBase:number){
     const g=new T.BoxGeometry(1,1,1,1,1,12)
@@ -69,15 +73,38 @@ export function streetDetails(scene:T.Scene,small:boolean){
   const dressed=masonryStrip('civezza',265,367,1.93,140,68,227,262)
   const rough=masonryStrip('cavassi',129,4,2.7,116,82,151,241)
   const glass=new T.MeshStandardMaterial({emissive:0xffbb69})
-  const bulbs=pool(new T.Mesh(new T.CylinderGeometry(.54,.42,8),glass),128)
+  const bulbs=pool(new T.Mesh(new T.CylinderGeometry(.54,.42,1,8),glass),128)
   bulbs.mesh.castShadow=false
-  const batches=[masonry,pots,rocks,fixtures,bulbs,posts,dressed,rough]
+  // Independent of the cached stonework so the nearest glazing wins
+  // even when a cell changes order. Reuse the portico reflection shader.
+  const panes=pool(new T.Mesh(new T.PlaneGeometry(),danteGlass(late)),small?120:420)
+  panes.mesh.castShadow=false
+  function windows(f:Elevation){
+    if(!f.plaster)return
+    const {x,z,sign,dx,dz,width,roof,base}=f
+    const count=Math.max(1,Math.round(width/3.45)),bay=width/count
+    for(let j=0;j<count;j++){
+      const u=(j+.5)*bay-width*.5
+      for(let top=roof;top>base+2.8;top-=3.25){
+        if(j===Math.floor(count*.5)&&top<base+5.6&&width>=4.2||j%3===2)continue
+        panes.put(x+dx*u-dz*sign*.062,top-1.64,z+dz*u+dx*sign*.062,
+          -Math.atan2(dz,dx)+(sign<0?Math.PI:0),bay*.41,1.8,1,0xffffff)
+      }
+    }
+  }
+  const batches=[panes,masonry,pots,rocks,fixtures,bulbs,posts,dressed,rough]
+  // Place the rock scan at the waterline along Le Ratteghe. Use a
+  // separate budget so cliff details do not evict the inland stones.
+  const reef=pool(assets.get('rock_07')!,small?48:112)
+  batches.push(reef)
+  const ledges:XY[]=[]
   const shore:XY[]=[],q=imperia.sea
   for(let i=2;i<q.length-8;i+=2){
     const dx=q[i+2]-q[i],dz=q[i+3]-q[i+1],length=Math.hypot(dx,dz)
     for(let d=0;d<length;d+=2.2){
       const x=q[i]+dx*d/length,z=q[i+1]+dz*d/length
-      if(imperia.height(x,z)>1.65)shore.push({x,z})
+      if(x>292&&x<613&&z>2935&&z<3123)ledges.push({x,z})
+      else if(imperia.height(x,z)>1.65)shore.push({x,z})
     }
   }
   function facade(f:Elevation):Parameters<typeof pots.put>|undefined{
@@ -173,6 +200,7 @@ export function streetDetails(scene:T.Scene,small:boolean){
     for(const f of faces.sort((a,b)=>d(a)-d(b))){
       const start=mesh.count
       if(start===capacity)break
+      windows(f)
       const cached=previous.get(f)
       if(cached){
         const n=Math.min(capacity-start,cached.matrices.length/16)
@@ -192,6 +220,10 @@ export function streetDetails(scene:T.Scene,small:boolean){
       }
     }
     previous=next
+    for(const {x,z} of ledges.filter(v=>d(v)<range*range).sort((a,b)=>d(a)-d(b))){
+      const size=12+3.1*Math.sin(x*11+z)
+      reef.put(x,-.38,z,x*2,size*1.35,size*1.15,size,0xcac0b1)
+    }
     for(const v of stones.sort((a,b)=>d(a)-d(b))){
       const {x,z}=v,h=imperia.height(x,z),s=5.1+2.9*Math.sin(x*92+z)
       rocks.put(x,h-s*.048,z,x+z,s,s*.86,s,0xd7d1c5)

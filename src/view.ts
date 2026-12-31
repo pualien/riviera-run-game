@@ -1,3 +1,5 @@
+import {limeStream} from './limeStream'
+import {danteRoom} from './danteRooms'
 import {diningRoom} from './quayDining'
 import type {Venue} from './quayMenu'
 import type {CoastalWeather} from './coastalRain'
@@ -40,6 +42,7 @@ export async function makeView(canvas:HTMLCanvasElement){
   })
   const contactMat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:blob})
   const riviera=imperiaView(camera,m,tex,contactMat,renderer,small)
+  const lime=limeStream(tex.wall,renderer.capabilities.maxTextureSize,new URLSearchParams(location.search).get('textures')==='8k')
   const post=finish(renderer,camera,riviera)
   riviera.scene.environment=map
   const dining=new Map<Venue,ReturnType<typeof diningRoom>>()
@@ -63,13 +66,14 @@ export async function makeView(canvas:HTMLCanvasElement){
       const next=enabled&&ultraAvailable
       if(next===ultra)return
       ultra=next
+      lime.set(next)
       resize(1)
     },
     get yaw(){return yaw},get scale(){return scale},
-    render(s:State,dt:number,look:{x:number,y:number,center:boolean,cockpit?:boolean},weather:CoastalWeather,reduced=false,night=0,cycle=false){
+    render(s:State,dt:number,look:{x:number,y:number,center:boolean,cinema?:boolean,cockpit?:boolean},weather:CoastalWeather,reduced=false,night=0,cycle=false){
       const shop=s.imperia?.career?.room?.shop
       if(shop){
-        if(!dining.has(shop))dining.set(shop,diningRoom(shop,m,map,contactMat))
+        if(!dining.has(shop))dining.set(shop,shop==='home'||shop==='books'?danteRoom(shop==='home',m,map,contactMat):diningRoom(shop,m,map,contactMat,tex.quayWood))
         const room=dining.get(shop)!
         room.update(s,dt,camera.aspect,reduced)
         renderer.render(room.scene,room.camera)
@@ -86,8 +90,8 @@ export async function makeView(canvas:HTMLCanvasElement){
       yaw=riviera.view(s,dt,look,small||scale<.88,first,ultra,weather,reduced,night,cycle)
       if(first)post.reset()
       first=false
-      post.render(riviera.scene,tex.wet.value>0,scale>.76&&!lowTier,s.imperia!.tick/60,riviera.warmth,ultra,dt,Math.max(weather.cloud,night),reduced)
+      post.render(riviera.scene,tex.wet.value>0,scale>.76&&!lowTier,s.imperia!.tick/60,riviera.warmth,ultra,dt,Math.max(weather.cloud,night),reduced,!!look.cinema,!!look.cockpit&&!!s.imperia?.driving)
     },
-    dispose(){T.ShaderChunk.lights_fragment_begin=original;garage?.dispose();dining.forEach(room=>room.dispose());riviera.dispose();map.dispose();blob.dispose();contactMat.dispose();post.dispose();renderer.dispose()}
+    dispose(){lime.dispose();T.ShaderChunk.lights_fragment_begin=original;garage?.dispose();dining.forEach(room=>room.dispose());riviera.dispose();map.dispose();blob.dispose();contactMat.dispose();post.dispose();renderer.dispose()}
   }
 }

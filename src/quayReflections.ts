@@ -9,7 +9,7 @@ export function quayReflections(scene:T.Scene,renderer:T.WebGLRenderer,walker:T.
   const centre=new T.Vector3(Infinity,0,0)
   function register(root:T.Group){
     const material=(name:string)=>(root.getObjectByName(name) as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>).material
-    cars.push({root,paint:material('Coachwork'),glass:material('Glazing')})
+    cars.push({root,paint:material('Coachwork'),glass:root.getObjectByName('Glazing')?material('Glazing'):material('Coachwork')})
   }
   function update(p:{x:number,z:number},enabled:boolean,light:number,rain:boolean){
     let closest:T.Group|undefined,range=18

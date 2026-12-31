@@ -1,3 +1,4 @@
+import {flank,bonnet} from './panelSurvey'
 import {laminatedGlass} from './laminatedGlass'
 import {crumple,refinePanels} from './crumple'
 import {finishVehicle} from './vehicleFinish'
@@ -249,6 +250,7 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
     for(let i=1;i<12;i++)if(i!==6)stations.push(-.76+i*1.52/12)
   }
   stations.push(1.92,2.03)
+  if(player)for(let i=1;i<20;i++)stations.push(-2.03+(nose+2.03)*i/20)
   if(cambered)stations.sort((a,b)=>a-b)
   const heightAt=(z:number)=>waist-Math.max(0,-z+nose)*(sport?.124:.071)-Math.max(0,z-1.81)*.12
   const widthAt=(z:number)=>.907-.37*Math.max(0,Math.abs(z)-1.856)
@@ -256,13 +258,16 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
     const delta=Math.abs(Math.abs(z)-1.31)
     const low=delta<=arch+.00001?wheels.r+Math.sqrt(Math.max(0,arch*arch-delta*delta)):sill
     const w=widthAt(z),h=heightAt(z)
-    if(sport){
+    if(sport||player){
       // A convex door skin rolls out into the wheel shoulders. Hold the
       // window rail and bottom sill at their original attachment points.
       const flare=.052*Math.exp(-((delta/.42)**2))
-      const profile=[[0,0],[.23,.003],[.51,.012],[.73,.014],[.84,.022],
+      const profile=player
+        ?[[0,0],[.12,.001],[.17,.002],[.23,.003],[.31,.005],[.42,.009],[.51,.012],[.64,.013],[.73,.014],[.84,.022],
+          [.91,.017],[.96,-.001],[.993,-.038],[1,-.082]]
+        :[[0,0],[.23,.003],[.51,.012],[.73,.014],[.84,.022],
         [.91,.017],[.96,-.001],[.993,-.038],[1,-.082]]
-      return profile.map(([t,offset])=>v(side*(w+offset+flare*Math.sin(Math.PI*t)),low+(h-low)*t,z))
+      return profile.map(([t,offset])=>v(side*(w+offset+flare*Math.sin(Math.PI*t)+(player?flank(z,t):0)),low+(h-low)*t,z))
     }
     const upper=h-.083
     return [v(side*w,low,z),v(side*(w+.007),upper,z),v(side*(w+.003),h-.048,z),
@@ -270,7 +275,7 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
   }
   // Share vertices along the skin so a moving highlight crosses the
   // wheel arches continuously. Keep hard edges at the lips and deck.
-  if(sport)for(const side of sides){
+  if(sport||cambered)for(const side of sides){
     const rows=stations.map(z=>section(z,side)),stride=rows[0].length
     const skin=new T.BufferGeometry().setFromPoints(rows.flat())
     const indices:number[]=[]
@@ -285,16 +290,17 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
   const crown=(z:number,t:number)=>{
     const rise=(coastal?.046:.032)*Math.min(1,Math.abs(z-(z<0?nose:back))*4)
     const shoulder=coastal?.014*Math.exp(-(((Math.abs(t)-.72)/.18)**2)):0
-    return v((widthAt(z)-.082)*t,heightAt(z)+(rise+shoulder)*(1-t*t),z)
+    return v((widthAt(z)-.082)*t,heightAt(z)+(rise+shoulder)*(1-t*t)+(player&&z<0?bonnet(z,t,nose):0),z)
   }
   if(cambered)for(const front of [true,false]){
     const rows=stations.filter(z=>front?z<=nose:z>=back)
+    const steps=player&&front?36:12
     const deck=new T.BufferGeometry().setFromPoints(rows.flatMap(z=>
-      Array.from({length:13},(_,j)=>crown(z,j/6-1))))
+      Array.from({length:steps+1},(_,j)=>crown(z,2*j/steps-1))))
     const indices:number[]=[]
-    for(let i=1;i<rows.length;i++)for(let j=0;j<12;j++){
-      const a=(i-1)*13+j
-      indices.push(a,a+13,a+1,a+1,a+13,a+14)
+    for(let i=1;i<rows.length;i++)for(let j=0;j<steps;j++){
+      const a=(i-1)*(steps+1)+j,b=a+steps+1
+      indices.push(a,b,a+1,a+1,b,b+1)
     }
     deck.setIndex(indices)
     deck.computeVertexNormals()
@@ -318,7 +324,7 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
     const a=stations[i-1],b=stations[i]
     for(const s of sides){
       const left=section(a,s),right=section(b,s)
-      if(!sport)for(let j=0;j<left.length-1;j++)quad(p,paint,left[j],right[j],right[j+1],left[j+1])
+      if(!sport&&!cambered)for(let j=0;j<left.length-1;j++)quad(p,paint,left[j],right[j],right[j+1],left[j+1])
       if(Math.abs(Math.abs((a+b)*.5)-1.31)<arch){
         const inner=(point:T.Vector3)=>v(s*.59,point.y-.012,point.z)
         quad(p,dark,left[0],inner(left[0]),inner(right[0]),right[0])
@@ -343,7 +349,8 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
     p.box(dark,1.794,.061,.099,s*.018,sill+.02,z-.008*s)
   }
   // Seats and dashboard sit behind the dark window film.
-  if(player)body.userData.cabinDimensions={waist,height,nose,wind}
+  if(coastal)root.userData.coastalPaint=paint
+  if(player||coastal)body.userData.cabinDimensions={waist,height,nose,wind}
   const instruments=player?cockpit(body,waist,model):undefined
   if(player){
     p.box(dark,1.65,.084,.64,0,waist-.027,back-.32,.031)
@@ -356,6 +363,11 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
     for(const z of pickup||rescue||sport?[.18]:[.16,.914]){
       const x=side*.395
       p.box(dark,.51,.314,.11,x,waist+.107,z,.042,.149)
+      if(coastal){
+        for(const pin of [-.072,.072])p.box(alloy,.012,.09,.012,x+pin,waist+.263,z+.031)
+        for(const k of [-1,1])p.box(0x37302d,.072,.296,.147,x+k*.219,waist+.108,z-.023,.035,.149)
+        for(let i=-2;i<=2;i++)p.box(0x38383c,.32,.007,.012,x,waist+.103+i*.047,z-.062+i*.007)
+      }
       p.box(0x443938,.247,.132,.107,x,waist+(sport?.285:.346),z+.036,.049)
     }
   }
@@ -364,7 +376,21 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
   const panes:number[][]=[]
   function pane(a:T.Vector3,b:T.Vector3,c:T.Vector3,d:T.Vector3){
     panes.push([windows.vertexCount(),splinters.vertexCount()])
-    quad(windows,0x3e6271,a,b,c,d)
+    if(coastal){
+      // A crowned pane with zero displacement along the four seals.
+      const pane=new T.PlaneGeometry(1,1,12,5)
+      const points=pane.attributes.position
+      for(let i=0;i<points.count;i++){
+        const u=.5+points.getX(i),t=.5+points.getY(i)
+        const point=a.clone().lerp(b,u).lerp(d.clone().lerp(c,u),t)
+        const lift=16*u*(1-u)*t*(1-t)
+        if(panes.length<=2)point.z+=(panes.length===1?-.032:.024)*lift
+        else point.x+=Math.sign(a.x)*.017*lift
+        points.setXYZ(i,point.x,point.y,point.z)
+      }
+      pane.computeVertexNormals()
+      windows.append(pane,0x344452,0,0,0)
+    }else quad(windows,0x3e6271,a,b,c,d)
     const middle=a.clone().lerp(c,.5)
     for(const [start,end] of [[a,b],[b,c],[c,d],[d,a]]){
       p.rail(dark,.022,start,end)
@@ -489,8 +515,10 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
   if(sport){
     if(!coastal)for(const s of sides){
       p.box(dark,.036,.088,.122,s*.565,.891,1.859)
-      p.box(dark,.125,.035,.42,s*.387,.821,-1.491,.016,-.126)
-      for(let i=0;i<5;i++)p.box(seal,.117,.013,.022,s*.387,.85-.011*i,-1.333-i*.072)
+      if(!player){
+        p.box(dark,.125,.035,.42,s*.387,.821,-1.491,.016,-.126)
+        for(let i=0;i<5;i++)p.box(seal,.117,.013,.022,s*.387,.85-.011*i,-1.333-i*.072)
+      }
     }
     // Tapered wing tips, an inset tail panel and a wraparound rub strip.
     if(!coastal){
@@ -554,7 +582,7 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
   }
   // Rear valance, engine grille, projector lenses and brake light clusters.
   const headY=heightAt(-2)-.141,tailY=waist-.192
-  if(coastal){
+  if(coastal&&sport){
     p.box(paint,.925,.158,.074,0,headY,-2.047,.031)
     p.box(seal,1.71,.045,.045,0,headY-.122,-2.092,.014)
     p.box(seal,1.04,.105,.032,0,.252,-2.113,.013)
@@ -668,7 +696,10 @@ export function makeCar(kind:CarKind,paint=finishes[kind],lampo=false,coastal=fa
   }
   const shell=p.add(body,army?.56:.303,army?.148:.341)
   shell.name='Coachwork'
-  if(player)refinePanels(shell.geometry)
+  if(player){
+    refinePanels(shell.geometry)
+    shell.userData.bonnet=new T.Vector3(nose,waist,sport?.124:.071)
+  }
   shell.material.side=T.DoubleSide
   const glass=windows.add(body,.122,.287),broken=splinters.add(body,.181,.313)
   glass.name='Glazing'

@@ -1,5 +1,10 @@
+import {quayRelief} from './quayRelief'
+import {parkedScan} from './quayScan'
 import type {CourierFocus} from './courierFocus'
+import {pedestrian} from './encounters'
 import {acknowledge,anglers,passing,passingLanes} from './quayPeople'
+import {terraceScans} from './terraceScans'
+import {herbs} from './terrace'
 import {quaySurface} from './quaySurface'
 import type {Level} from './boatMotion'
 import {apronHeight} from './surfaceWeather'
@@ -7,15 +12,15 @@ import {buildRide,streetScooter} from './fleetView'
 import {fleet} from './fleet'
 import {angler,landingCycle,quayCrew,waiter} from './quayCrew'
 import {conversation,locals,promenadeStyle} from './residents'
-import {houses,frontage,fittings,roofline,sunBlind} from './quayHouses'
-import {activeSpeaker,meetings,chatPose,chatting,rainGear,shopVisit} from './quayLife'
+import {paintTrim,portRender,houses,frontage,measuredFront,fittings,roofline,sunBlind} from './quayHouses'
+import {activeSpeaker,meetings,chatPose,chatting,rainGear,shopVisit,bakeryRun} from './quayLife'
 import {furnish,portGlass,shopDoor} from './quayShops'
 import type {districtBounce} from './districtBounce'
 import {vehicleImages} from './vehicleImages'
 import {roadLighting,type Lighting} from './rivieraLight'
 import {fishingBerths} from './marina'
 import * as T from 'three'
-import {quayCrossing,crossingX,quayIndicator,quayPose,stopX,carStopX,customer,terracePaths,attention,type QuayDriver,bayDepth,parking,serviceTables,shopRoutes,shopper,blocks,cafes,diningBlocks,sortingBench,lip,local,promenade,servicePose} from './calata'
+import {terraceBeat,quayCrossing,crossingX,quayIndicator,quayPose,stopX,carStopX,customer,terracePaths,attention,type QuayDriver,bayDepth,parking,serviceTables,shopRoutes,shopper,blocks,cafes,diningBlocks,sortingBench,lip,local,promenade,servicePose} from './calata'
 import {imperia,person,type Visit} from './imperia'
 import {photograph} from './imperiaPhotos'
 import type {loadPeople} from './models'
@@ -45,34 +50,56 @@ function arch(){
   return new T.ExtrudeGeometry(s,{depth:1,bevelEnabled:false})
 }
 function architecture(parent:T.Group,tex:Textures,lights:Lighting){
+  const goods=terraceScans()
   const doors:ReturnType<typeof shopDoor>[]=[]
-  const box=new T.BoxGeometry(),vault=arch(),plane=new T.PlaneGeometry()
+  const box=new T.BoxGeometry(),vault=arch()
   const pipe=new T.CylinderGeometry(.5,.5,1,8),bloom=new T.IcosahedronGeometry(.55,0)
   const lantern=new T.MeshStandardMaterial({color:0xffe6bc,emissive:0xffb05c,emissiveIntensity:0})
   const finish=new T.MeshStandardMaterial({roughness:.79})
+  paintTrim(finish,tex.quayWood.map)
+  const render=portRender(tex.wall,tex.quayLime.normalMap)
+  render.vertexColors=true
+  box.setAttribute('color',new T.BufferAttribute(new Float32Array(box.attributes.position.count*3).fill(1),3))
   // The vault uses extruded shape UVs. Sample plaster in world metres
   // instead, so successive arches don't share the same chipped edge.
-  const lime=new T.MeshStandardMaterial({roughness:.94})
+  const lime=new T.MeshStandardMaterial({roughness:.94,normalMap:tex.quayLime.normalMap})
   lime.onBeforeCompile=s=>{
-    s.uniforms.plaster={value:tex.wall.map}
+    s.uniforms.plaster={value:tex.quayLime.map}
     s.uniforms.lanternPower=lights.late
+    s.uniforms.seaRain=lights.wet
     s.vertexShader='varying vec3 limePoint, archPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       limePoint=(instanceMatrix*vec4(position,1.)).xyz;
-      archPoint=position;`)
-    s.fragmentShader='varying vec3 limePoint, archPoint; uniform sampler2D plaster; uniform float lanternPower;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      archPoint=position;
+      vNormalMapUv=vec2(limePoint.x+limePoint.z,limePoint.y)/3.2;`)
+    s.fragmentShader='varying vec3 limePoint, archPoint; uniform sampler2D plaster; uniform float lanternPower,seaRain;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec2 st=vec2(limePoint.x+limePoint.z,limePoint.y);
-      float grain=texture2D(plaster,st*.54).r;
+      vec4 relief=texture2D(normalMap,vNormalMapUv);
+      vec3 pigment=texture2D(plaster,vNormalMapUv).rgb;
+      float grain=pigment.r;
+      float cavity=1.-smoothstep(.16,.36,relief.a);
+      diffuseColor.rgb*=mix(vec3(1.),clamp(pigment*vec3(5.,6.,8.4),.28,1.64),.67);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.135,.103),cavity*.62);
       float mottling=texture2D(plaster,st*.19).r;
       float rim=length(vec2(archPoint.x/.45,archPoint.y))-1.;
       float under=1.-smoothstep(.88,1.,archPoint.z);
       float wear=1.-smoothstep(.01,.17,rim);
       float chip=smoothstep(.57,.63,.36*grain+.64*mottling+.19*wear);
-      diffuseColor.rgb*=clamp(.65+.54*grain+.36*mottling,.55,1.14);
+      diffuseColor.rgb*=clamp(.86+.42*grain+.36*mottling,.62,1.14);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.31,.259,.215),chip*.72);
+      float runoff=texture2D(plaster,st*vec2(2.4,.16)).r;
+      float streak=smoothstep(.19,.42,runoff+.16*mottling)*(1.-under);
+      float damp=streak*(.25+.63*seaRain);
+      diffuseColor.rgb*=1.-damp*vec3(.46,.42,.35);
       diffuseColor.rgb*=mix(vec3(1.),vec3(.76,.52,.49),under);
       diffuseColor.rgb*=1.-.25*smoothstep(.94,1.08,archPoint.y);`)
+      .replace('#include <normal_fragment_maps>',`
+        vec2 slope=(relief.rg*255.-128.)/127.;
+        normal=normalize(tbn*vec3(slope,sqrt(max(.001,1.-dot(slope,slope)))));`)
+      .replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor=clamp(relief.b-.38*damp+.08*(grain-.5),.44,1.);`)
       .replace('#include <emissivemap_fragment>',`
         #include <emissivemap_fragment>
         // The pier lanterns sit 42 cm below the springing of the arch.
@@ -85,13 +112,17 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
   const glass=new T.MeshStandardMaterial({roughness:.24,metalness:.15,emissive:0x14252a})
   glass.onBeforeCompile=s=>{
     s.uniforms.rvLate=lights.late
+    s.uniforms.harbourView={value:windows.map}
     s.vertexShader='varying float occupancy; varying vec2 curtain;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       occupancy=fract(sin(dot(instanceMatrix[3].xyz,vec3(.173,.127,.326)))*87.1);
       curtain=position.xy+.5;
     `)
-    s.fragmentShader='varying float occupancy; varying vec2 curtain;uniform float rvLate;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`
+    s.fragmentShader='varying float occupancy; varying vec2 curtain;uniform float rvLate;uniform sampler2D harbourView;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`
       vec2 q=curtain;
+      vec3 eyeRay=normalize(vViewPosition);
+      vec3 across=normalize(vec3(viewMatrix*vec4(1.,0.,0.,0.)));
+      q.x+=.125*dot(eyeRay,across);
       float folds=.69+.18*cos(q.x*62.)+.09*cos(q.x*96.);
       float cloth=smoothstep(.15,.19,abs(q.x-.5)+.07*sin(4.*q.y+occupancy)) * step(.37,occupancy);
       float blind=step(.16,occupancy)*step(q.y,.94)*step(.89-.29*occupancy,q.y);
@@ -101,18 +132,16 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
       float occupied=step(.49,occupancy);
       float on=smoothstep(.16+.51*fract(occupancy*13.),.94,rvLate)*occupied;
       vec3 bulb=mix(vec3(1.,.52,.23),vec3(.78,.79,.72),fract(occupancy*17.));
-      float shade=.56+.44*smoothstep(.0,.24,min(q.x,1.-q.x));
+      q=curtain;
+      float shade=.41+.59*smoothstep(.0,.23,min(min(q.x,1.-q.x),min(q.y,1.-q.y)));
+      room*=shade;
+      vec3 reflected=transformDirectionByInverseViewMatrix(reflect(-eyeRay,normal),viewMatrix);
+      vec3 harbour=texture2D(harbourView,.5+.46*reflected.xy).rgb;
+      totalEmissiveRadiance+=harbour*(.13+.55*grazing)*(1.-.91*rvLate)*shade;
       totalEmissiveRadiance+=(room*.4+on*bulb*(.145+2.25*room.r)*shade)*(1.-grazing*.78);
     `)
   }
-  const image=photograph('oneglia')
   const windows=shopGlass(lights),clearPane=portGlass(lights),sheet=new T.PlaneGeometry()
-  // Window with a balcony on the yellow house in the photograph.
-  const uv=plane.attributes.uv
-  for(let k=0;k<4;k++){
-    const u=uv.getX(k),v=uv.getY(k)
-    uv.setXY(k,(421+116*u-5*v)/620,1-(229-29*u-v*(63+15*u))/465)
-  }
   const rows=Math.ceil(shops.length/2)
   const menus=[
     ['Gelati','Limone','Nocciola','Fior di latte'],
@@ -145,12 +174,12 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
     })
   })
   const signs=new T.MeshBasicMaterial({map:lettering,transparent:true,depthWrite:false,side:T.DoubleSide})
-  const areas:{x:number,near:T.Group}[]=[]
+  const areas:{x:number,near:T.Group,close:T.Group}[]=[]
   for(let first=0;first<blocks.length;first+=4){
-    const near=new T.Group()
-    parent.add(near)
+    const near=new T.Group(),close=new T.Group()
+    parent.add(near);near.add(close)
     const group=blocks.slice(first,first+4)
-    areas.push({x:(group[0][0]+group[group.length-1][2])/2,near})
+    areas.push({x:(group[0][0]+group[group.length-1][2])/2,near,close})
     const parts=new Map<T.Material,Map<T.BufferGeometry,{matrix:T.Matrix4,color:number}[]>>()
     const vertices:number[]=[],coords:number[]=[]
     for(const [offset,[x,z,end,last,floors,color]] of group.entries()){
@@ -165,20 +194,25 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
       }
       const trim=(c:number,u:number,y:number,d:number,w:number,h:number,l:number,tilt=0)=>put(finish,box,c,u,y,d,w,h,l,tilt)
       if(width>=8)for(const edge of [.47,width-.48]){
+        if(id===11||id===8){
+          goods.place('wine_barrel_01',edge,0,1.61,edge*.7,.84,.91,frame)
+          continue
+        }
         trim(0x995039,edge,.24,1.6,.55,.49,.55)
         trim(0xc1704f,edge,.48,1.6,.62,.11,.62)
         trim(0x503425,edge,.55,1.6,.53,.04,.53)
       }
-      const height=4.4+floors*3.23,count=Math.max(1,Math.round(width/3.5)),span=width/count
+      const surveyed=measuredFront(id),levels=surveyed?.levels
+      const height=levels?levels[floors-1]+3.46:4.4+floors*3.23,count=Math.max(1,Math.round(width/3.5)),span=width/count
       const shop=id===10||id===11
-      if(shop)furnish(parent,frame,width,count,id===10,lights)
+      if(shop)furnish(parent,frame,width,count,id===10,lights,goods)
       const house=houses.get(id),shade=house?.shutter??shutters[id%4]
       if(house){
-        frontage(house,width,height,trim)
+        frontage(house,width,height,trim,id)
         roofline(id,width,height,trim)
         fittings(near,frame,house,width,id)
       }
-      put(tex.wall,box,house?.paint??color,width/2,(height+4.18)/2,house?-.64:-.26,width,height-4.18,2.1)
+      put(render,box,house?.paint??color,width/2,(height+4.18)/2,-.64,width,height-4.18,2.1)
       trim(0xb7a189,width/2,4.23,.99,width,.26,.45)
       trim(marble,width/2,4.41,1.02,width,.13,.54)
       trim(marble,width/2,height,0,width+.1,.32,2.3)
@@ -268,33 +302,39 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
           trim(canvas[id%4],u,2.69,2.8,span-.3,.24,.065)
           for(const s of [-1,1])trim(iron,u+s*(span/2-.23),2.69,1.9,.05,.05,1.85)
         }
+      }
+      const relief=quayRelief(id,width,4.4+floors*3.23)
+      const bays=id===11?4:count
+      for(let j=0;j<bays;j++){
+        const span=width/bays,u=span*(j+.5)
         for(let f=0;f<floors;f++){
-          const y=4.52+f*3.23,terrace=house?.terrace===f
-          const balcony=terrace||((j+id)%3===0&&f<2||f===0&&id%4===0)
+          const y=levels?.[f]??4.52+f*3.23
+          const bottom=f===0?4.4:y-.12,top=f===floors-1?height:levels?levels[f+1]-.12:y+3.11
+          const terrace=surveyed?surveyed.slabs.some(s=>s.height===y&&u>s.left&&u<s.right):house?.terrace===f
+          const balcony=surveyed?terrace:terrace||((j+id)%3===0&&f<2||f===0&&id%4===0)
           const base=y+(balcony?.04:.59),h=y+2.6-base
-          const paneDepth=house ? .482 : .91
-          if(house){
+          const paneDepth=.482
+          {
+            const surround=house?.trim??marble
             // Build the plaster around a 31 cm deep opening. The reveals
             // and lintel occlude the recessed glass at grazing angles.
             const wall=(x:number,bottom:number,w:number,tall:number)=>{
-              put(tex.wall,box,house.paint,x,bottom+tall/2,.591,w,tall,.398)
+              if(relief)return relief.wall(x,bottom,w,tall)
+              put(render,box,house?.paint??color,x,bottom+tall/2,.591,w,tall,.398)
             }
             const side=(span-1.29)/2
             for(const sign of [-1,1]){
-              wall(u+sign*(span-side)/2,y-.12,side,3.23)
-              trim(house.trim,u+sign*.694,base+h/2,.814,.099,h+.18,.086)
+              wall(u+sign*(span-side)/2,bottom,side,top-bottom)
+              trim(surround,u+sign*.694,base+h/2,.814,.099,h+.18,.086)
             }
-            wall(u,y-.12,1.29,base-y+.12)
-            wall(u,base+h,1.29,y+3.11-base-h)
-            trim(house.trim,u,base+h+.074,.851,1.57,.148,.16)
-            trim(house.trim,u,base-.077,.73,1.54,.15,.65)
-          }else trim(marble,u,base+h/2,.83,1.49,h+.25,.13)
-          put(glass,box,0x233d47,u,base+h/2,paneDepth,1.29,h,.06)
-          if(!house&&(id+3*j+5*f)%13===0)put(image,plane,0xffffff,u,base+h/2,.955,1.24,h,1)
-          else{
-            trim(0xe4ddca,u,base+h/2,paneDepth+.05,.048,h,.05)
-            trim(0xe4ddca,u,base+h*.64,paneDepth+.05,1.24,.05,.05)
+            wall(u,bottom,1.29,base-bottom)
+            wall(u,base+h,1.29,top-base-h)
+            trim(surround,u,base+h+.074,.851,1.57,.148,.16)
+            trim(surround,u,base-.077,.73,1.54,.15,.65)
           }
+          put(glass,box,0x233d47,u,base+h/2,paneDepth,1.29,h,.06)
+          trim(0xe4ddca,u,base+h/2,paneDepth+.05,.048,h,.05)
+          trim(0xe4ddca,u,base+h*.64,paneDepth+.05,1.24,.05,.05)
           const seed=(id*113+j*31+f*17+j*f*11)%47
           const closed=seed<9
           const blind=house&&house.line>=0&&house.line!==f&&!closed&&(seed%5<2||(id===10&&f===0&&j===1))
@@ -307,25 +347,36 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
           }
           for(const s of [-1,1]){
             const a=u+s*(closed?.31:.99)
-            trim(shade,a,base+h/2,1.01,.61,h,.092)
+            // Rotate the complete leaf around its vertical hinge. The
+            // horizontal pivot for a vent remains in the leaf's own frame.
+            const hingeX=u+s*(closed?.615:.661)
+            const swing=closed?0:-s*(seed%7===2?.94:seed%5===1?.46:.048)*(s<0?.87:1)
+            const pivot=new T.Matrix4().makeRotationY(swing)
+            const shutter=(tint:number,x:number,y:number,z:number,w:number,h:number,d:number,angle=0)=>{
+              const m=new T.Matrix4().makeRotationX(angle).scale(new T.Vector3(w,h,d))
+              m.setPosition(x-hingeX,y,z-1.01).premultiply(pivot)
+              m.elements[12]+=hingeX;m.elements[14]+=1.01
+              parts.get(finish)!.get(box)!.push({matrix:m.premultiply(frame),color:tint})
+            }
+            shutter(shade,a,base+h/2,1.01,.61,h,.092)
+            for(const dy of [.14,h-.14])shutter(iron,hingeX,base+dy,1.075,.048,.155,.05)
             // Hinged lower panel of a Ligurian persiana. Keep the top
             // edge pinned to the crossbar when the slats tip outwards.
             const pitch=closed&&seed%3!==0?-.53:0
             const hinge=base+h*7/13
             const panel=Math.min(1,h*7/13)
             if(pitch){
-              trim(shade,a,hinge-panel*.5*Math.cos(pitch),1.08-panel*.5*Math.sin(pitch),.535,panel,.046,pitch)
-              trim(house?.iron??iron,a,hinge,1.1,.56,.052,.045)
+              shutter(shade,a,hinge-panel*.5*Math.cos(pitch),1.08-panel*.5*Math.sin(pitch),.535,panel,.046,pitch)
+              shutter(house?.iron??iron,a,hinge,1.1,.56,.052,.045)
             }
             for(let k=1;k<13;k++){
               const d=base+k*h/13-hinge
               const tilt=d<0&&d> -panel?pitch:0
-              trim(0x192f2a,a,hinge+d*Math.cos(tilt),tilt?1.12+d*Math.sin(tilt):1.065,.51,.034,.036,.35+tilt)
+              shutter(0x192f2a,a,hinge+d*Math.cos(tilt),tilt?1.12+d*Math.sin(tilt):1.065,.51,.034,.036,.35+tilt)
             }
-            for(const edge of [-.27,.27])trim(shade,a+edge,base+h/2,1.066,.062,h,.053)
+            for(const edge of [-.27,.27])shutter(shade,a+edge,base+h/2,1.066,.062,h,.053)
           }
-          if(!house)trim(marble,u,base-.09,1,1.63,.13,.49)
-          if(!balcony)continue
+          if(!balcony||surveyed)continue
           const w=Math.min(span-.32,2.88)
           if(!terrace){
             trim(marble,u,base-.11,1.44,w,.18,1.35)
@@ -343,19 +394,24 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
           }
         }
       }
+      relief?.publish(parent,render,frame,house?.paint??color)
     }
     for(const [mat,shapes] of parts)for(const [shape,list] of shapes){
       // Keep structural parts visible. Fine ironwork has a shorter draw range.
-      for(const fine of [false,true]){
-        const rows=list.filter(a=>{
-          const m=a.matrix.elements
-          return (Math.min(Math.hypot(m[0],m[2]),Math.hypot(m[5],m[6]))<.081)===fine
-        })
+      const tiers=[[],[],[]] as (typeof list)[]
+      for(const row of list){
+        const m=row.matrix.elements
+        const short=Math.min(Math.hypot(m[0],m[2]),Math.hypot(m[5],m[6]))
+        // Subpixel slats and cables disappear first. Keep the larger
+        // mullions, signboards and structural silhouettes farther out.
+        tiers[short<.04?2:short<.081?1:0].push(row)
+      }
+      for(const [tier,rows] of tiers.entries()){
         if(!rows.length)continue
         const mesh=new T.InstancedMesh(shape,mat,rows.length)
         rows.forEach(({matrix,color},n)=>{mesh.setMatrixAt(n,matrix);mesh.setColorAt(n,new T.Color(color))})
-        mesh.castShadow=!fine;mesh.receiveShadow=true
-        const target=fine?near:parent
+        mesh.castShadow=tier===0;mesh.receiveShadow=true
+        const target=tier===2?close:tier===1?near:parent
         target.add(mesh)
       }
     }
@@ -364,16 +420,23 @@ function architecture(parent:T.Group,tex:Textures,lights:Lighting){
     letters.setAttribute('uv',new T.Float32BufferAttribute(coords,2))
     near.add(new T.Mesh(letters,signs))
   }
+  const display=goods.publish(parent)
   return (x:number,low:boolean,visit:ReturnType<typeof shopVisit>)=>{
+    display.visible=Math.abs(x-2610)<105
     doors.forEach((move,i)=>move(visit.door===i?visit.open:0))
     lantern.emissiveIntensity=lights.late.value*3.8
-    for(const a of areas)a.near.visible=Math.abs(a.x-x)<(low?57:96)
+    for(const a of areas){
+      const distance=Math.abs(a.x-x)
+      a.near.visible=distance<(low?57:96)+(a.near.visible?4:0)
+      a.close.visible=distance<(low?33:51)+(a.close.visible?4:0)
+    }
   }
 }
 
 export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material,lights:Lighting,bounce:ReturnType<typeof districtBounce>,level:Level,reflect:(root:T.Group)=>void){
   const root=new T.Group()
   scene.add(root)
+  const garden=herbs(root)
   const details=architecture(root,tex,lights)
   bounce.attach(pavement(root,tex,lights))
   const bob=fishingBerths(root,lip,level)
@@ -390,6 +453,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
   const driver=models.person('crew')
   driver.root.position.set(-.37,.579,-1.099);driver.root.scale.setScalar(.85)
   pickup.root.add(driver.root)
+  const cabHead=driver.root.getObjectByName('Head')!
   const crew=quayCrew(root,models,shade)
   const steer=passing()
   const fishers=anglers.map(q=>({...q,update:angler(root,models,shade,q)}))
@@ -397,7 +461,12 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
   const scooter=fleet.find(f=>f.id==='scooter')!
   const parked=parking.map(a=>{
     const bike=a.kind==='scooter'
-    const vehicle=a.kind==='scooter'?buildRide({...scooter,color:a.color}).root:makeCar(a.kind,a.color).root
+    const scanned=a.x===2610||a.kind==='coupe'
+    const vehicle=scanned?parkedScan(lights,a.x===2610):a.kind==='scooter'?buildRide({...scooter,color:a.color}).root:makeCar(a.kind,a.color,false,true).root
+    if(!bike){
+      if(!scanned)vehicleImages(vehicle,false,lights,tex.clouds,a.kind==='coupe'?'Marina':'Riva',Math.round(a.x))
+      reflect(vehicle)
+    }
     vehicle.position.set(a.x,1.227,a.z)
     vehicle.rotation.y=-a.heading
     const contact=new T.Mesh(new T.PlaneGeometry(bike?1.35:3.2,bike?2.45:5.4).rotateX(-Math.PI/2),shade)
@@ -407,9 +476,9 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
   })
   function roadUser(index:number,bike:boolean){
     const rider=models.person(locals[index+2])
-    const car=bike?undefined:index?quayCoupe():makeCar('sedan',0xe9daac)
-    if(car&&index){
-      vehicleImages(car.root,false,lights,tex.clouds,'Marina')
+    const car=bike?undefined:index?quayCoupe():makeCar('sedan',0xe9daac,false,true)
+    if(car){
+      vehicleImages(car.root,false,lights,tex.clouds,index?'Marina':'Riva',300+index)
       reflect(car.root)
     }
     const moto=bike?streetScooter({...scooter,color:index===1?0xb5382e:0xf9cb5b}):undefined
@@ -476,6 +545,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
   }
   const cover=rainGear(),speakers=new Map<number,ReturnType<typeof chatting>>()
   const moving:ReturnType<typeof roadUser>[]=[]
+  let runner:ReturnType<typeof bakeryRun>|undefined
   const walkers=new Map<number,ReturnType<Models['person']>>()
   const guests:(ReturnType<Models['person']>&{pose:ReturnType<typeof conversation>})[]=[]
   const occupied=cafes.filter((_,i)=>i%3!==0)
@@ -499,12 +569,13 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
     if(local(p))v.quayTraffic?.forEach((a,i)=>{
       const range=Math.hypot(a.x-p.x,a.z-p.z)
       if(range>(low?58:115))return
+      i=a.slot??i
       moving[i]??=roadUser(i,a.bike)
       moving[i].update(a,range,dusk,v.tick)
     })
     for(const vehicle of parked){
       const {x,z}=vehicle.position
-      vehicle.visible=Math.hypot(p.x-x,p.z-z)<(low?58:108)
+      vehicle.visible=!v.encounter?.vacant?.includes(x)&&Math.hypot(p.x-x,p.z-z)<(low?58:108)
     }
     servers.forEach((update,i)=>{
       const {x,z}=serviceTables[i]
@@ -513,6 +584,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
     for(const {x,z,update} of fishers)update(v.tick/60,Math.hypot(p.x-x,p.z-z),reduced,p.x)
     bob(v.tick/60)
     const time=v.tick/60,visit=shopVisit(time)
+    garden(p.x)
     details(p.x,low,visit)
     const s=v.delivery??122,a=servicePose(s)
     pickup.root.visible=local(p)
@@ -523,6 +595,8 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
       pickup.update(s,Math.atan(2.4*Math.sin(bend)),(v.deliverySpeed??0)<1,dusk,v.tick)
       driver.detail(Math.hypot(p.x-a.x,p.z-a.z))
       driver.update(dt,0,'seated')
+      const wait=v.unloading??0
+      cabHead.rotation.y=reduced?0:-.89*T.MathUtils.smoothstep(Math.min(wait,240-wait),0,42)
     }
     for(const m of walkers.values())m.root.visible=false
     for(const guest of guests)if(guest)guest.root.visible=false
@@ -566,7 +640,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
         guest.root.position.set(x+side*1.04,1.23,z)
         guest.detail(Math.hypot(p.x-guest.root.position.x,p.z-z))
         guest.update(reduced?0:dt,0,'seated')
-        guest.pose(v.tick/60,i,side,reduced)
+        guest.pose(v.tick/60,i,side,reduced,serviceTables.indexOf(occupied[i]))
       }
     }
     function react(m:ReturnType<typeof walker>){
@@ -589,6 +663,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
       m.detail(range)
       m.update(dt,step.speed,b.greeting&&!reduced?'signal':'idle')
       react(m)
+      pedestrian(v,'terrace'+i,m.root)
     }
     for(const [group,points] of meetings.entries()){
       if(Math.hypot(p.x-points[0].x,p.z-points[0].z)>(low?20:37))continue
@@ -618,8 +693,12 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
       m.root.position.set(b.x,inside?1.235+.026*(1-T.MathUtils.smoothstep(visit.depth,0,.7)):imperia.height(b.x,b.z)+.035,b.z)
       m.root.rotation.y=-b.heading
       m.detail(range)
-      m.update(dt,b.speed,'idle',0,inside?undefined:(x,z)=>imperia.height(x,z)+.019)
+      m.update(dt,b.speed,inside&&visit.parcel>0?'carry':'idle',0,inside?undefined:(x,z)=>imperia.height(x,z)+.019)
       if(!inside||visit.depth>1.3)react(m)
+      if(inside){
+        runner??=bakeryRun(m)
+        runner(visit.parcel,time,reduced)
+      }
     }
     const landing=reduced?0:landingCycle(time).interest
     const walks=Array.from({length:14},(_,i)=>promenade(i,time))
@@ -641,6 +720,7 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
       m.detail(Math.hypot(p.x-b.x,p.z-z))
       m.update(dt,step.speed,'idle',0,(x,z)=>imperia.height(x,z)+.019)
       react(m)
+      pedestrian(v,'port'+i,m.root)
       // Glance ahead at the working bench. Traffic and the player take priority.
       const ahead=(sortingBench.x-b.x)*b.dir
       const watching=landing*(1-near.weight)*T.MathUtils.smoothstep(ahead,-.45,1.4)*
@@ -662,8 +742,8 @@ export function calata(scene:T.Scene,tex:Textures,models:Models,shade:T.Material
 // with pedestrians, bollards and the delivery loop.
 function pavement(parent:T.Group,tex:Textures,lights:Lighting){
   // Put vertices at both gutters and the crown instead of tessellating flat paving.
-  const rows=[30.87,18.41,18.07,17.73,12.4,7.07,6.73,6.39,1.07]
-  const segments=154
+  const rows=[30.87,19.18,18.68,18.455,18.4,18.07,17.73,12.4,7.07,6.73,6.4,6.345,6.12,5.62,1.07]
+  const segments=616
   // The straight parking strips use the same metre coordinates as the colliders.
   const bays=[...parking,{x:stopX,kind:'parallel'},{x:carStopX,kind:'parallel'}].map(a=>{
     const half=a.kind==='scooter'?.675:2.68
@@ -723,13 +803,17 @@ function pavement(parent:T.Group,tex:Textures,lights:Lighting){
         vec2 joint=abs(fract(slab)-.5);
         pavement*=.73+.24*rvHash(floor(slab));
         pavement*=.78+.22*smoothstep(.0,.034,.5-max(joint.x,joint.y));
-        float paintWear=smoothstep(.053,.32,grit+.17*wear)*(1.-.69*tarPatch);
+        float erosion=rvNoise(street*vec2(4.,11.))*.44+grit*.56;
+        float paintWear=smoothstep(.12,.43,erosion+.08*wear)*(1.-.69*tarPatch)*(1.-.33*tire);
         float kerb=1.-smoothstep(.14,.155+aa,abs(lane-6.19));
         float kerbJoint=abs(fract(street.x*.84)-.5);
         vec3 coping=vec3(.44,.408,.343)*(.65+.81*grit+.19*wear);
         coping*=.55+.45*smoothstep(.0,.027+aa,kerbJoint);
         pavement=mix(pavement,coping,kerb);
-        float crossing=abs(street.x-${(crossingX-2465).toFixed(2)});
+        float crossingOffset=street.x-${(crossingX-2465).toFixed(2)};
+        float crossing=abs(crossingOffset);
+        float stopBar=1.-smoothstep(.105,.115+aa,abs(crossingOffset-sign(d-12.4)*3.1));
+        dash=max(dash,stopBar*smoothstep(.06,.17,lane)*(1.-smoothstep(4.1,4.24,lane)));
         float fade=1.-smoothstep(1.63,1.75+aa,crossing);
         float stripe=abs(fract(d-.4)-.5);
         float zebra=(1.-smoothstep(.225,.235+aa,stripe))*fade;

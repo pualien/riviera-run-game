@@ -188,6 +188,25 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
           // Focus sunlight on the shallow bed. Suppress the pattern under
           // grazing reflections and beyond the first few metres of visibility.
           float caustic=pow(max(0.,1.-abs(a.r+b.g*.76+c.b*.38)*7.),3.);
+          // Refract the view onto a fixed bed. Red attenuates first as
+          // the optical path grows. Use the existing shore-distance field
+          // as an approximate slope, with a shallower shelf over sand.
+          if(d<95. && shoreDist<30. && harbour<.99){
+            vec3 bottomRay=refract(ray,normal,1./1.333);
+            float depth=.31+shoreDist*mix(.32,.115,sand);
+            float path=depth/max(.35,-bottomRay.y);
+            vec2 bed=p+bottomRay.xz*path;
+            vec3 grit=textureGrad(waves,bed*.29,dx*.29,dy*.29).rgb-.5;
+            vec3 shelves=textureGrad(waves,turn*bed*.076,turn*dx*.076,turn*dy*.076).rgb-.5;
+            float rock=smoothstep(-.19,.17,shelves.b+.48*grit.b+.07*sin(bed.x*2.7+bed.y));
+            vec3 substrate=mix(mix(vec3(.048,.088,.062),vec3(.39,.42,.315),rock),
+                               vec3(.55,.51,.363),sand)*(.86+.49*grit.b);
+            vec3 transmittance=exp(-vec3(.61,.247,.165)*path);
+            float window=(1.-fr)*(1.-harbour)*(1.-smoothstep(60.,95.,d))*
+              (1.-smoothstep(20.,30.,shoreDist))*(1.-dusk*.82);
+            vec3 litBed=substrate*(.78+caustic*1.33)*(1.-overcast*.64);
+            blue=mix(blue,litBed,window*transmittance);
+          }
           // The deep berths hide the bright sandy bottom seen at the beaches.
           blue=mix(blue,vec3(.006,.078,.099)+vec3(.001,.036,.022)*shallow,harbour);
           if(localWave>0.){
@@ -272,6 +291,11 @@ export function bay(scene:T.Scene,t:{value:number},dusk:{value:number},sun:T.Vec
           float breakers=(lip*(.5+.72*lace)+backwash*.38*lace)*steep*(1.56+windForce);
           float rush=(1.-smoothstep(.26,2.35,run-.58*sin(t*1.42)))*(.22+.78*lace);
           float foam=(breakers+rush*mix(.09,.94,sand)*(.29+.71*exposed))*(1.-smoothstep(80.,225.,d));
+          // On rocks the incoming crest breaks into small, short-lived
+          // patches. Keep sheltered marinas and the sand run-up separate.
+          float reefEdge=(1.-smoothstep(.1,4.7,shoreDist))*(1.-sand)*(1.-harbour);
+          float frothBand=smoothstep(.15,.83,surge+.44*wind.b)*(.45+.55*lace);
+          foam+=reefEdge*frothBand*(.39+.6*exposed+.24*windForce)*(1.-smoothstep(55.,150.,d));
           col=mix(col,mix(vec3(.68,.81,.8),vec3(.28,.155,.13),dusk),clamp(foam,0.,.93));
           if(localWave>0.){
             // Thin broken tongues at the wall and smaller patches along

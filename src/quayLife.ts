@@ -3,6 +3,7 @@ import {meetings} from './quayPeople'
 export {meetings} from './quayPeople'
 import {blocks} from './calata'
 import {reach} from './residents'
+import {batch} from './bikes'
 import {umbrella} from './street-life'
 
 const exchanges=[
@@ -36,6 +37,30 @@ const entrances=[10,11].map(id=>{
 })
 const ease=T.MathUtils.smoothstep
 const mix=T.MathUtils.lerp
+// The runner picks up a paper sack inside the bakery and hands it off
+// inside the trattoria. Keep the handle pinned to the hand, the bag vertical.
+export function bakeryRun(actor:{root:T.Group,hand:T.Object3D}){
+  const paper=batch()
+  paper.box(0xb27b43,.244,.269,.145,0,-.249,0,.012)
+  paper.box(0x714125,.243,.012,.144,0,-.112,0)
+  paper.box(0xdbc291,.251,.032,.15,0,-.138,0)
+  for(const side of [-1,1]){
+    paper.rail(0x78532f,.005,new T.Vector3(),new T.Vector3(side*.081,-.12,.045))
+    paper.rail(0x78532f,.005,new T.Vector3(),new T.Vector3(side*.081,-.12,-.045))
+    paper.oval(0xd19138,.039,.127,.039,side*.046,-.091,0)
+  }
+  const sack=paper.add(actor.hand,.93,0)
+  const spine=actor.root.getObjectByName('Spine')!
+  return (weight:number,time:number,reduced:boolean)=>{
+    sack.visible=weight>0
+    if(!sack.visible)return
+    sack.scale.setScalar(weight)
+    spine.rotation.z=.048*weight
+    actor.hand.getWorldQuaternion(sack.quaternion).invert()
+    if(!reduced)sack.rotateX(.075*Math.sin(time*5.1)*weight)
+  }
+}
+
 export function shopVisit(seconds:number){
   const from=Math.floor(seconds/28)%2,t=seconds%28
   const a=entrances[from],b=entrances[1-from]
@@ -53,7 +78,9 @@ export function shopVisit(seconds:number){
     t<20?mix(outward,along,ease(t,8,9)):mix(along,b.angle,ease(t,20,21))
   const depth=exit?mix(-1.18,2.43,progress):enter?mix(2.43,-1.18,progress):2.43
   const open=1-ease(Math.abs(depth-.2),.54,1.34)
-  return {x,z,heading,depth,open,door:exit?from:1-from,speed:ramp*Math.hypot(end.x-start.x,end.z-start.z)/(duration-1)}
+  const phase=seconds%56
+  const parcel=ease(phase,.9,1.55)*(1-ease(phase,28.75,29.4))
+  return {x,z,heading,depth,open,parcel,door:exit?from:1-from,speed:ramp*Math.hypot(end.x-start.x,end.z-start.z)/(duration-1)}
 }
 
 // Each speaker looks between the other two people. Listeners turn towards

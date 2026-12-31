@@ -1,3 +1,4 @@
+import {shelterGLSL} from './onegliaRoute'
 import {crush,damage} from './imperiaCareer'
 import {pavingGLSL} from './streetPaving'
 import {sandRelief} from './surfaceWeather'
@@ -75,6 +76,13 @@ export function roadLighting(s:T.WebGLProgramParametersWithUniforms,lights:Light
         float nearby=1.-smoothstep(32.,76.,distance(imP,cameraPosition));
         streetPaving(rvPoint,pavementAA,nearby,grain,(1.-diffuseColor.a)*nearby,pavingMask,
           diffuseColor.rgb,roughnessFactor,normal,retention,outlet,surfaceMask);
+        if(rvPoint.x>2330.&&rvPoint.x<2460.&&rvPoint.y>1094.&&rvPoint.y<1392.){
+          if(rvPoint.y<1185.){${shelterGLSL}}
+          // Film persists below the kerb on the downhill approach to the port.
+          float lateral=abs(rvPoint.x-2384.3-(rvPoint.y-1202.)*.268);
+          float runoff=smoothstep(1192.,1207.,rvPoint.y)*(1.-smoothstep(1273.,1310.,rvPoint.y));
+          retention+=runoff*(.21*(1.-smoothstep(.0,.48,abs(lateral-2.37)))-.058*(1.-smoothstep(.2,2.,lateral)));
+        }
         diffuseColor.a=1.;
       `}
 
@@ -100,6 +108,12 @@ export function roadLighting(s:T.WebGLProgramParametersWithUniforms,lights:Light
       }
       #include <lights_physical_fragment>`)
     .replace('#include <opaque_fragment>',`
+      ${quay?`
+        float porosity=surfaceField.g*(.55+.45*rvNoise(street*7.));
+        outgoingLight*=1.-porosity*vec3(.24,.28,.31)*(.65+.9*rvWet);
+        float bounce=surfaceField.r*(1.-rvLate)*(1.-.6*rvWet);
+        outgoingLight+=diffuseColor.rgb*vec3(.43,.29,.17)*bounce;
+      `:''}
       if(rvLate>.0){
         vec2 delta=rvPoint-rvCar.xy;
         float side=abs(dot(delta,rvCar.zw))-.78;

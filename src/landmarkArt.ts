@@ -1,3 +1,6 @@
+import {panel} from './borghiPanel'
+import {danteGlass,panes} from './danteGlass'
+import type {districtBounce} from './districtBounce'
 import type {Lighting} from './rivieraLight'
 import {lane as garden,pavementHeight} from './streetPaving'
 import type {Plant} from './rivieraLandscape'
@@ -309,13 +312,23 @@ function theatre(f:Front){
 function oratory(f:Front){
   f.box(0xf1d3a6,11.7,12.7,1.5,0,4.25,-.6)
   f.opening(0,0,.22,2.5,4.3,true)
-  for(const s of sides)f.opening(s*3.58,1.58,.22,1.54,2.71)
   for(let i=-1;i<=1;i++)f.arch(i*3.46,3.56,2.67,1.73,.19)
   for(const x of [-5.19,-1.73,1.73,5.19])f.column(x,0,2.67,3.6,.29)
   f.box(stone,11.45,.32,3,0,5.47,1.5)
-  f.galleryRail(0,5.63,2.81,11.2)
-  f.opening(0,6.54,.22,2,3.2)
-  f.pediment(10.43,12,2.24,.19,0xe9bf91);f.cross(0,13.67,.6)
+  f.box(0xe9be83,11.36,.72,2.9,0,5.98,1.46)
+  f.cornice(6.39,2.84,11.6)
+  f.box(0xe6b37d,4.48,3.63,2.83,0,8.23,1.43)
+  f.cornice(10.03,2.84,4.7)
+  f.dome(0,10.05,2.4,2.14,.91,0xf2d098)
+  f.cross(0,11.46,2.38)
+  for(const s of sides){
+    f.arch(s*3.51,2.91,.24,1.25,.092)
+    f.box(ivory,2.68,.125,.23,s*3.51,.39,.255)
+  }
+  for(const s of sides){
+    f.column(2.15*s,6.51,2.89,3.41,.12)
+    f.box(stone,.6,.87,.61,s*1.72,.38,2.68)
+  }
   for(let n=0;n<6;n++)f.box(stone,10.9,.32,.49,0,-.17-n*.27,3+n*.46)
   f.box(rose,3.3,17,3.3,-3.6,7.8,-8)
   f.opening(-3.6,12.5,-6.3,1.51,2.73)
@@ -419,7 +432,7 @@ const sites:[number,number,number,number,number,number,number,(f:Front)=>void][]
   [1280.9,1732.5,1277,1752.1,.71,11.3,0xe9c9a1,f=>villa(f,false)],
   [2240.7,733.9,2258.75,739.45,1.86,11.5,0xc09b75,olive]
 ]
-export function landmark(group:T.Group,path:number[],low:number,plaster:T.MeshStandardMaterial,evening:{value:number}){
+export function landmark(group:T.Group,path:number[],low:number,plaster:T.MeshStandardMaterial,evening:{value:number},photo?:T.Material){
   // Via del Monastero continues under the east wing beyond the last open bay.
   // Leave the ground floor open between the two solid returns of the building.
   if(path[0]===388.8&&path[1]===3007.3){
@@ -470,6 +483,10 @@ export function landmark(group:T.Group,path:number[],low:number,plaster:T.MeshSt
     }
   }
   draw(f);f.finish(plaster,evening)
+  if(draw===oratory&&photo){
+    panel(group,photo,0,f.world(0,8.22,2.921),yaw,4.16,3.42)
+    for(const s of sides)panel(group,photo,s<0?1:2,f.world(s*3.51,2.29,.164),yaw,2.5,3.77)
+  }
   return true
 }
 
@@ -502,46 +519,54 @@ function logge(group:T.Group){
   }
 }
 
-export function danteArcade(group:T.Group,a:Arcade,roof:number,plaster:T.MeshStandardMaterial,lights:Lighting,small:boolean,field:T.Texture){
-  const {x,z,u,v,span,length,dx,dz,paint:lime,joinery}=a
+export function danteArcade(group:T.Group,a:Arcade,roof:number,plaster:T.MeshStandardMaterial,lights:Lighting,small:boolean,field:T.Texture,bounce?:ReturnType<typeof districtBounce>){
+  const {x,z,u,v,span,length,dx,dz,profile,bays,pier,paint:lime,joinery}=a
   const grade=pavementHeight(imperia,(x+u)/2,(z+v)/2),yaw=-Math.atan2(dz,dx)
   const f=frontage(group,(x+u)/2,(z+v)/2,yaw,grade)
   const ground=(s:number,d:number)=>pavementHeight(imperia,x+dx*s-dz*d,z+dz*s+dx*d)-grade
-  const top=roof-grade,deck=6.15
+  const top=roof-grade,deck=profile?.deck??6.15
   f.box(lime,length,top+3,.3,0,(top-3)/2,-.15)
   f.cornice(top-.26,.05,length)
   f.box(stone,length,.28,2.52,0,deck-.14,1.22)
   f.box(ivory,length,.145,2.69,0,deck,1.23)
   // The arched openings have a continuous soffit. The piers below them
   // follow the street independently, leaving the spring line level.
-  const spring=3.65,r=span/2-.34
-  const arch=new T.Shape()
-  arch.moveTo(-span/2,0);arch.lineTo(-r,0)
-  arch.absarc(0,0,r,Math.PI,0,true)
-  arch.lineTo(span/2,0);arch.lineTo(span/2,deck-spring-.16)
-  arch.lineTo(-span/2,deck-spring-.16);arch.closePath()
-  for(let i=0;i<=9;i++){
+  const spring=profile?.spring??3.65,centre=Math.floor(bays/2)
+  for(let i=0;i<=bays;i++){
     const s=i*span,b=ground(s,2.1),c=s-length/2
-    f.box(0xdac6a6,.68,spring-b+.38,.72,c,(spring+b-.38)/2,2.1)
-    f.box(0x95836f,.91,.76,.93,c,b+.035,2.1)
-    f.box(stone,.88,.13,.89,c,b+.45,2.1)
-    f.box(ivory,.94,.19,.96,c,spring-.08,2.1)
-    f.box(stone,.78,.1,.79,c,spring-.26,2.1)
+    f.box(profile?lime:0xdac6a6,pier,spring-b+.38,.72,c,(spring+b-.38)/2,2.1)
+    f.box(0x95836f,pier+.23,.76,.93,c,b+.035,2.1)
+    f.box(stone,pier+.2,.13,.89,c,b+.45,2.1)
+    f.box(ivory,pier+.26,.19,.96,c,spring-.08,2.1)
+    f.box(stone,pier+.1,.1,.79,c,spring-.26,2.1)
   }
 
   const signs:number[]=[],uv:number[]=[]
+  const panesByBay:number[][]=[]
   const fine:[number,number][]=[]
   const floors=Math.max(2,Math.round((top-deck)/3.45)),rise=(top-deck)/floors
-  for(let i=0;i<9;i++){
+  for(let i=0;i<bays;i++){
     const s=(i+.5)*span,c=s-length/2,b=ground(s,.23)
+    const r=profile?profile.crowns[i]-spring:span/2-.34
+    const arch=new T.Shape()
+    arch.moveTo(-span/2,0);arch.lineTo(-r,0)
+    arch.absarc(0,0,r,Math.PI,0,true)
+    arch.lineTo(span/2,0);arch.lineTo(span/2,deck-spring-.16)
+    arch.lineTo(-span/2,deck-spring-.16);arch.closePath()
     f.append(new T.ExtrudeGeometry(arch,{depth:.65,curveSegments:10,bevelEnabled:false}),lime,c,spring,1.77)
     f.arch(c,spring,2.43,r+.065,.105)
     f.box(ivory,span,.085,2.35,c,deck-.34,1.18)
     // Pendant lanterns hang inside the soffits, clear of the pedestrian path.
-    f.drum(c,5.08,1.19,.022,1.42,iron,.022,6)
+    f.drum(c,(deck+4.37)/2,1.19,.022,deck-4.37,iron,.022,6)
     f.drum(c,4.35,1.19,.28,.18,iron,.095,6)
     f.drum(c,4.03,1.19,.14,.47,0xffe6ae,.22,6)
     f.drum(c,3.77,1.19,.18,.082,iron,.18,6)
+    if(profile){
+      // Narrow joints in the ashlar and a pale stone keystone.
+      for(let y=.78;y<spring-.32;y+=.41)f.box(0xbc935d,pier,.018,.014,c-span/2,y,2.462)
+      const crown=profile.crowns[i]
+      f.box(ivory,.32,deck-crown-.31,.14,c,(deck+crown-.12)/2,2.47)
+    }
     if(i%2===0){
       const at=c-span*.5
       f.box(iron,.66,.23,.27,at,2.66,2.57)
@@ -553,10 +578,11 @@ export function danteArcade(group:T.Group,a:Arcade,roof:number,plaster:T.MeshSta
     }
     // Each bay steps with its own threshold. Extend the plinth below grade.
     f.box(stone,span-.02,.72,.24,c,b-.25,.12)
-    if(i===4){
+    if(i===centre){
       f.opening(c,b,.14,2.28,3.54,true)
     }else{
-      const k=i<4?i:i-1
+      panesByBay.push([c,b+1.5,.357,span-.59,2.48])
+      const k=i<centre?i:i-1
       f.box(joinery,span-.25,3.51,.13,c,b+1.68,.066)
       f.box(glass,span-.56,2.52,.04,c,b+1.5,.15)
       for(const side of sides){
@@ -630,6 +656,7 @@ export function danteArcade(group:T.Group,a:Arcade,roof:number,plaster:T.MeshSta
   const fineVertices=6*fine.length
   for(const [at,y] of fine)f.append(new T.PlaneGeometry(.62,.094).rotateX(-.37),joinery,at,y,.29)
   const face=f.finish(plaster,lights.late,field,{width:length,wet:lights.wet})
+  bounce?.attach(face.material)
   const vertices=face.geometry.attributes.position.count
   const map=paint(512,768,g=>{
     g.fillStyle='#ffe2a5';g.textAlign='center';g.font='bold 62px Georgia, serif'
@@ -643,9 +670,14 @@ export function danteArcade(group:T.Group,a:Arcade,roof:number,plaster:T.MeshSta
   labels.rotation.y=yaw;labels.position.set((x+u)/2,grade,(z+v)/2)
   labels.material.addEventListener('dispose',()=>map.dispose())
   labels.userData.ownMaterial=true
-  group.add(labels)
+  const display=panes(panesByBay,danteGlass(lights.late))
+  display.position.copy(labels.position)
+  display.rotation.copy(labels.rotation)
+  display.userData.ownMaterial=true
+  group.add(labels,display)
   return (px:number,pz:number)=>{
     const distance=Math.hypot(px-face.position.x,pz-face.position.z)
+    display.visible=distance<(small?40:65)
     labels.visible=distance<100
     face.geometry.setDrawRange(0,distance<62?vertices:vertices-fineVertices)
   }
@@ -744,15 +776,6 @@ export function districtArt(group:T.Group,key:number,pots:Plant[]){
   }
   if(owns(2852,1365))quay(group,2838,1369,2968,1372,48)
   if(owns(1040,2440))quay(group,1053,2501,1003,2299,48,true)
-  // Follow the bends of the mapped pedestrian path on the seaward side.
-  for(const [kind,,,,q] of imperia.tiles.get(key)?.roads??[]){
-    if(kind!==1||q[0]!==241.8||q[1]!==3107.5||!owns(q[0],q[1]))continue
-    for(let i=0;i<q.length-2;i+=6){
-      const j=Math.min(i+6,q.length-2),x=q[i],z=q[i+1],u=q[j],v=q[j+1]
-      const len=Math.hypot(u-x,v-z),dx=(z-v)*1.36/len,dz=(u-x)*1.36/len
-      quay(group,x+dx,z+dz,u+dx,v+dz,Math.ceil(len/2.5))
-    }
-  }
 }
 
 export function piazzas(g:CanvasRenderingContext2D){

@@ -57,7 +57,7 @@ function spray(species:Species){
 }
 
 export type Plant=[number,number,number,number,number,Species?]
-export function greenery(wood:T.MeshStandardMaterial,clock:{value:number}){
+export function greenery(wood:T.MeshStandardMaterial,clock:{value:number},force:{value:number},wet:{value:number}){
   const focus={value:new T.Vector2()}
   const distantStem=new T.CylinderGeometry(.076,.147,1,6)
   const batches=new Set<(x:number,z:number)=>void>()
@@ -68,26 +68,38 @@ export function greenery(wood:T.MeshStandardMaterial,clock:{value:number}){
     const depth=new T.MeshDepthMaterial({map:leaves.map,alphaTest:.29,depthPacking:T.RGBADepthPacking,side:T.DoubleSide})
     function wind(s:T.WebGLProgramParametersWithUniforms){
       s.uniforms.breezeTime=clock
+      s.uniforms.coastForce=force
       s.uniforms.plantFocus=focus
-      s.vertexShader=gustGLSL+'attribute vec4 anchor;uniform vec2 plantFocus;uniform float breezeTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      s.vertexShader=gustGLSL+'attribute vec4 anchor;uniform vec2 plantFocus;uniform float breezeTime,coastForce;\n'+s.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         vec2 site=instanceMatrix[3].xz;
         float gust=seaBreeze(site,breezeTime);
         float lod=anchor.w*smoothstep(36.,68.,distance(site,plantFocus));
         transformed=mix(transformed,anchor.xyz,lod);
         float flutter=sin(dot(position,vec3(3.7,1.1,2.1))+breezeTime*3.1+site.x);
-        transformed.xz+=vec2(.059,.026)*uv.y*(gust+.36*flutter)*(1.-lod);`)
+        float bend=uv.y*(1.-lod)*(.58+1.24*coastForce);
+        float flex=(gust+.31*flutter)*bend;
+        transformed.xz+=vec2(.061,.028)*flex;
+        transformed.y-=.013*flex*flex;`)
     }
     depth.onBeforeCompile=wind
     // Give both sides of each spray the same softly lit canopy normal.
     leaves.onBeforeCompile=s=>{
       wind(s)
-      s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
+      s.uniforms.leafFilm=wet
+      s.fragmentShader='uniform float leafFilm;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor=mix(roughnessFactor,.37,leafFilm);
+        diffuseColor.rgb*=1.-leafFilm*.16;
+      `).replace('#include <normal_fragment_begin>',`
         #include <normal_fragment_begin>
         normal*=faceDirection;`).replace('#include <opaque_fragment>',`
         #if NUM_DIR_LIGHTS > 0
           float through=pow(max(0.,dot(-normalize(vViewPosition),directionalLights[0].direction)),3.);
-          outgoingLight+=diffuseColor.rgb*directionalLights[0].color*vec3(.12,.17,.06)*through;
+          float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+          float sunlit=clamp(dot(normal,directionalLights[0].direction)*.5+.5,0.,1.);
+          outgoingLight+=diffuseColor.rgb*directionalLights[0].color*
+            (vec3(.17,.22,.07)*through+vec3(.066,.082,.038)*rim*sunlit);
         #endif
         #include <opaque_fragment>`)
     }
@@ -243,7 +255,7 @@ export function hipRoof(points:T.Vector2[],eave:number,vertices:number[]){
 }
 
 // A single atlas for wind-bent grass, seed heads and the darker base of each clump.
-export function vergePlants(clock:{value:number}){
+export function vergePlants(clock:{value:number},force:{value:number}){
   const rand=randomSequence(6817)
   const patches=new Set<T.InstancedMesh>()
   const focus={value:new T.Vector2()}
@@ -265,13 +277,14 @@ export function vergePlants(clock:{value:number}){
   const mat=new T.MeshStandardMaterial({map,alphaTest:.39,side:T.DoubleSide,roughness:.98})
   mat.onBeforeCompile=s=>{
     s.uniforms.grassTime=clock
+    s.uniforms.coastForce=force
     s.uniforms.grassFocus=focus
-    s.vertexShader=gustGLSL+'uniform vec2 grassFocus;uniform float grassTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    s.vertexShader=gustGLSL+'uniform vec2 grassFocus;uniform float grassTime,coastForce;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec2 site=instanceMatrix[3].xz;
       float gust=seaBreeze(site,grassTime);
       float tip=sin(grassTime*3.4+site.x+site.y*.67+position.x*5.);
-      transformed.x+=uv.y*uv.y*(.072*gust+.026*tip);
+      transformed.xz+=uv.y*uv.y*(.072*gust+.026*tip)*vec2(1.,.43)*(.65+1.33*coastForce);
       transformed.y-=uv.y*.062*abs(gust);
       transformed.y=mix(transformed.y,-.13,smoothstep(56.,93.,distance(site,grassFocus)));`).replace('#include <beginnormal_vertex>',`
       #include <beginnormal_vertex>

@@ -1,3 +1,5 @@
+import {pedestrian} from './encounters'
+import {localTransit} from './onegliaTransit'
 import {rainGear} from './quayLife'
 import {locals,reach} from './residents'
 import {districtWalker,districtWalks,terraces} from './neighbourhoods'
@@ -13,7 +15,13 @@ import type {loadPeople} from './models'
 
 type Models=Awaited<ReturnType<typeof loadPeople>>
 type Path=readonly (readonly [number,number])[]
-const routes:Path[]=[portWalk,gallery,[[376,2924],[392,2917],[407,2911]],[[2840,1366],[2896,1367],[2960,1369]]]
+const routes:Path[]=[
+  portWalk,gallery,[[376,2924],[392,2917],[407,2911]],[[2840,1366],[2896,1367],[2960,1369]],
+  [[-584,3337.5],[-572,3331.3],[-554,3320.5],[-544,3316.5],[-517,3316.2]],
+  [[791,2601.8],[807,2601.8],[819,2599.4],[828,2596.9],[852,2585.7]],
+  [[392,2722],[400,2724],[402,2733],[399,2740]],
+  [[1034,2433],[1028,2409],[1021,2380],[1014,2352]]
+]
 
 
 function footpath(points:Path){
@@ -31,10 +39,13 @@ function footpath(points:Path){
 }
 
 export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
-  const cover=rainGear()
+  const cover=rainGear(),transit=localTransit(scene,models,shade)
   const walkers:ReturnType<Models['person']>[]=[]
   const drivers:{car:ReturnType<typeof makeCar>,driver:ReturnType<Models['person']>}[]=[]
+  const walk=imperia.promenade
   const paths=routes.map(footpath)
+  if(walk.points.length>1)paths.push(footpath(walk.points))
+  const floor=(x:number,z:number)=>pavementHeight(imperia,x,z)+walk.lift(x,z)
   const shadow=new T.PlaneGeometry(3.2,5.4).rotateX(-Math.PI/2)
   const lamps:T.Group[]=[]
   const black=new T.MeshStandardMaterial({color:0x263336})
@@ -142,12 +153,20 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
       car.update(travel,steer,braking,0,dusk,v.tick)
     }
     if(nearDante(p))v.traffic?.forEach(({travel,speed,braking},i)=>drive(i,travel,speed,trafficPose(travel),-.143,braking))
-    for(const c of v.motorists??[])drive(4+c.slot,c.travel,c.speed,c,c.steer??0,c.braking)
+    transit.hide()
+    for(const c of v.motorists??[]){
+      if(!c.transit)drive(4+c.slot,c.travel,c.speed,c,c.steer??0,c.braking)
+      else if(distanceTo(c)<(low?54:101)){
+        const dx=Math.sin(c.heading)*1.31,dz=-Math.cos(c.heading)*1.31
+        const rise=imperia.height(c.x+dx,c.z+dz)-imperia.height(c.x-dx,c.z-dz)
+        transit.show(c,imperia.height(c.x,c.z)+.035,Math.atan(rise/2.62))
+      }
+    }
     for(const m of streetActors.values())m.root.visible=false
     for(const {m} of patrons.values())m.root.visible=false
     for(const [path,{legs,length}] of districtWalks.entries()){
       if(distanceTo(legs[0])>length+54)continue
-      const count=path<3?2:path===3?4:6
+      const count=path<3?2:path===3?4:path>=5?3:6
       for(let i=0;i<count;i++){
         const a=districtWalker(path,i,v.tick/60),range=distanceTo(a)
         if(range>(low?25:48))continue
@@ -160,7 +179,7 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
         const {turn,weight,sourceX,sourceZ}=attention(v,a,a.heading)
         const nx=Math.cos(a.heading),nz=Math.sin(a.heading)
         const side=(a.x-sourceX)*nx+(a.z-sourceZ)*nz>0?1:-1
-        const step=side*weight*(path<3?.16:path===3?.39:1.04)
+        const step=side*weight*(path<3?.16:path===3?.39:path>=5?.39:1.04)
         const x=a.x+nx*step,z=a.z+nz*step
         if(step&&!imperia.blocked(x,z)){a.x=x;a.z=z}
         m.root.visible=true
@@ -168,8 +187,13 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
         m.root.rotation.y=-a.heading-.19*turn
         m.detail(range)
         m.update(dt,a.speed,'idle',0,(x,z)=>pavementHeight(imperia,x,z)+.019)
+        pedestrian(v,'street'+id,m.root)
+        // The bus draws attention while boarding. Walkers waiting by
+        // the arcade turn to the display until the next gait cycle.
+        const watchingBus=path===5&&v.motorists?.some(b=>b.transit==='bus'&&b.speed<.2&&Math.hypot(a.x-b.x,a.z-b.z)<9)
+        const glance=watchingBus?.61:path<3&&a.speed<.1?.36:0
         if(path>=3)cover(m.root,id,v.tick/60,rain,reduced)
-        m.root.getObjectByName('Head')!.rotation.y=-turn*(reduced?.35:1)
+        m.root.getObjectByName('Head')!.rotation.y=-turn*(reduced?.35:1)+(reduced?0:glance*Math.cos(a.heading))
       }
     }
     for(const [i,table] of terraces.entries()){
@@ -207,13 +231,20 @@ export function districtLife(scene:T.Scene,models:Models,shade:T.Material){
         }
         const m=walkers[slot]
         m.root.visible=true
-        m.root.position.set(a.x,imperia.height(a.x,a.z)+.035,a.z)
+        m.root.position.set(a.x,floor(a.x,a.z)+.035,a.z)
         m.root.rotation.y=-a.heading
         if(startled)m.root.rotation.y=-Math.atan2(p.x-a.x,a.z-p.z)
         m.detail(dist)
-        m.update(dt,startled?0:a.pace,startled?'signal':'idle',.48,(x,z)=>imperia.height(x,z)+.025)
+        m.update(dt,startled?0:a.pace,startled?'signal':'idle',.48,(x,z)=>floor(x,z)+.025)
+        pedestrian(v,'walk'+slot,m.root)
       }
     })
   }
-  return {update,firstLamp}
+  function clearCamera(camera:T.Vector3){
+    for(const {root} of streetActors.values()){
+      if(root.visible&&Math.abs(camera.y-root.position.y-1.42)<1.17&&
+        Math.hypot(camera.x-root.position.x,camera.z-root.position.z)<1.08)root.visible=false
+    }
+  }
+  return {update,firstLamp,clearCamera,dispose:transit.dispose}
 }

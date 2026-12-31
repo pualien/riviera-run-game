@@ -1,3 +1,4 @@
+import {repeatScan} from './imperiaPhotos'
 import {selected} from './fleet'
 import {crush,damage} from './imperiaCareer'
 import {buildRide} from './fleetView'
@@ -21,7 +22,12 @@ export function officina(models:Awaited<ReturnType<typeof loadPeople>>,footprint
   const blue=0x165461,cream=0xeedfbf,red=0xb24128,steel=0x39464d
   // Keep the walkable service aisle clear. The west bay is outside the
   // room's movement limits and shows the active car and its saved damage during repair.
+  function applyDeck(root:T.Group){
+    const shell=root.getObjectByName('Coachwork')
+    if(shell?.userData.bonnet)shell.userData.deckScan=repeatScan('bonnet')
+  }
   const lampo=makeLampo()
+  applyDeck(lampo.root)
   let bayCar:ReturnType<typeof buildRide>|undefined
   let bayVehicle=''
   const shadow=new T.Mesh(new T.PlaneGeometry(3.2,5.4).rotateX(-Math.PI/2),
@@ -81,6 +87,7 @@ export function officina(models:Awaited<ReturnType<typeof loadPeople>>,footprint
       bayCar=undefined
       if(id!=='lampo'&&f){
         bayCar=buildRide(f)
+        applyDeck(bayCar.root)
         bayMount.add(bayCar.root)
       }
       lampo.root.visible=id==='lampo'

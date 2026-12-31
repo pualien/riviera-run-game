@@ -70,7 +70,7 @@ async function boot(){
     audio.start()
     refresh()
   }
-  function refresh(){ui.update(state,visitAction(v))}
+  function refresh(){ui.update(state,visitAction(v),view.yaw)}
   const ui=new UI({
     slot,start(){resume();save()},
     pause(){stats.hidden=true;audio.pause();acc=last=0;save();refresh()},
@@ -95,7 +95,10 @@ async function boot(){
   function step(){
     const input=ui.input.sample(view.yaw),driving=v.driving
     const {cycle,showers,wet}=ui.settings
-    const msg=move(v,input,input.interact&&!pressed,coastalWeather(v.tick,cycle,showers,wet).film)
+    const msg=move(v,input,input.interact&&!pressed,coastalWeather(v.tick,cycle,showers,wet,person(v)).film)
+    if(v.encounter?.shot===v.tick)audio.cue(v.encounter.weapon===2?'scatter':'shot')
+    if(v.encounter?.punch===v.tick)audio.cue('punch')
+    if(v.career?.patrol?.lastShot===v.tick)audio.cue('returnFire')
     pressed=input.interact
     if(msg==='Open Service'){ui.openService();return}
     if(msg){
@@ -109,7 +112,7 @@ async function boot(){
   function draw(dt:number){
     const climate=ui.settings.cycle?conditions(v.tick):undefined
     const options=climate?{...ui.settings,...climate}:ui.settings
-    const weather=coastalWeather(v.tick,ui.settings.cycle,options.showers,options.wet)
+    const weather=coastalWeather(v.tick,ui.settings.cycle,options.showers,options.wet,person(v))
     state.wet=options.wet;state.dusk=options.dusk
     refresh()
     view.render(state,dt,ui.input.look(dt),weather,options.reduced,climate?.night??0,ui.settings.cycle)

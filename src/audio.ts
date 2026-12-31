@@ -1,8 +1,9 @@
+import {drivetrain} from './drivetrain'
 import {harbourMix,quayCue,quayLoops,spatial} from './quayAudio'
 export {spatial} from './quayAudio'
 import {meetings,quayLine} from './quayLife'
 import {fountainSite,marinaBell,theatreCafe} from './neighbourhoods'
-import {sortingBench,lip,serviceTables,servicePose,local,tableService} from './calata'
+import {sortingBench,lip,terraceBeat,serviceTables,servicePose,local,tableService} from './calata'
 import {sheltered} from './coastalRain'
 import {selected} from './fleet'
 import {nearDante,trafficPose} from './piazzaTraffic'
@@ -45,7 +46,7 @@ export function nearestCoast(sea:number[],p:Point){
 const terraceLines=[
   ['Due caffè, per favore.','Arrivano subito!'],
   ['Oggi che pesce avete?','Acciughe e orata.'],
-  ['Ci vediamo al molo?','Sì, dopo pranzo.'],
+  ['Possiamo avere il conto?','Certo, ve lo porto.'],
   ['Ancora un po’ di focaccia?','Grazie, volentieri.']
 ]
 const bakery={x:-8.01,z:112.48}
@@ -68,6 +69,8 @@ export class Sound {
   private washPan!:StereoPannerNode
   private sampled={x:Infinity,z:Infinity}
   private coast={x:0,z:0,d:Infinity}
+  private exhaust!:OscillatorNode
+  private resonance!:GainNode
   private motor!:OscillatorNode
   private siren!:OscillatorNode
   private sirenGain!:GainNode
@@ -112,6 +115,10 @@ export class Sound {
       this.engine=channel();this.road=channel();this.wind=channel()
       this.motor=ctx.createOscillator()
       this.motor.type='triangle';this.motor.connect(this.engine);this.motor.start()
+      this.exhaust=ctx.createOscillator()
+      this.resonance=ctx.createGain();this.resonance.gain.value=0
+      this.exhaust.connect(this.resonance).connect(this.engine)
+      this.exhaust.start()
       this.siren=ctx.createOscillator();this.sirenGain=ctx.createGain();this.sirenPan=ctx.createStereoPanner()
       this.siren.type='triangle';this.sirenGain.gain.value=0
       this.siren.connect(this.sirenGain).connect(this.sirenPan).connect(this.master)
@@ -161,6 +168,14 @@ export class Sound {
       o.start(t);o.stop(t+duration)
       this.tones.add(o)
       o.onended=()=>{this.tones.delete(o);g.disconnect();o.disconnect()}
+    }
+    if(name==='punch'){this.grit(.21,430,.12);tone(83,.12,.17)}
+    if(name==='returnFire'){this.grit(.24,1750,.14);tone(90,.135,.21)}
+    if(name==='shot'||name==='scatter'){
+      const heavy=name==='scatter'
+      this.grit(.52,heavy?1500:2900,.095)
+      tone(heavy?69:108,.17,.34)
+      this.grit(.18,720,heavy?.52:.32)
     }
     if(name==='departure')for(const f of [95,142,191,238])tone(f,3,.14)
     if(name==='radio'){this.duck=c.currentTime+2.6;tone(880,.16,.053);this.speak(radioLine,voiceLevel)}
@@ -264,10 +279,9 @@ export class Sound {
           serviceTables.forEach((table,i)=>{
             const pos=spatial(p,yaw,table)
             if(pos.d>7)return
-            const phase=(visit.tick+281*i)%1860
-            const reply=phase>=320?1:0,offset=phase-(reply?320:108)
+            const {reply,offset,round}=terraceBeat(visit.tick,i)
             if(offset<0||offset>=elapsed)return
-            const line=terraceLines[i%terraceLines.length][reply]
+            const line=terraceLines[(i+Math.floor(round/2))%terraceLines.length][reply]
             if(caption(line)&&voices)this.speak(line,volume*pos.volume*.46,true,reply)
           })
         }
@@ -320,8 +334,11 @@ export class Sound {
     const ride=visit?selected(visit):undefined
     const motorType:OscillatorType=ride?.category==='Motorbikes'?'sawtooth':ride?.category==='Planes'||ride?.category==='Helicopters'?'sine':'triangle'
     if(this.motor.type!==motorType)this.motor.type=motorType
-    let motorHz=43+(v*7)%58+Math.min(v,11)*3
-    let motorLevel=driving?.071+Math.min(v,40)*.003:0
+    const engine=drivetrain(p.speed)
+    const load=visit?.engineLoad??0
+    // Four cylinders firing once per two revolutions.
+    let motorHz=engine.rpm/30
+    let motorLevel=driving?.044+engine.rpm*.000012+.074*load:0
     if(ride?.pedal){
       motorLevel=0
     }else if(ride?.boat){
@@ -337,6 +354,14 @@ export class Sound {
     }else if(ride?.category==='Motorbikes'){
       motorHz=58+(v*9)%64+Math.min(v,16)*2.4
       motorLevel=driving?.045+Math.min(v,44)*.002:0
+    }
+    this.exhaust.frequency.setTargetAtTime(motorHz*2,t,.065)
+    this.resonance.gain.setTargetAtTime((motorType==='triangle'&&!ride?.boat) ? .12+.43*load : 0,t,.045)
+    const hit=visit?.metalHit
+    if(driving&&hit&&elapsed>0&&elapsed<12&&hit.tick>this.lastTick&&hit.tick<=visit.tick){
+      const level=Math.min(1,v/13)
+      this.grit(.16*level,440,.095,hit.side*.74)
+      this.chime(c,hit.side*.74,level,[[118,.067,0],[347,.018,.009]],.094)
     }
     this.motor.frequency.setTargetAtTime(motorHz,t,.08)
     this.engine.gain.setTargetAtTime(motorLevel,t,.08)

@@ -1,3 +1,10 @@
+import {beginCrowd} from './encounters'
+import {combatView} from './combatView'
+import {portHouse} from './borghi'
+import {morianiView} from './morianiView'
+import {sprungLoad} from './sprungLoad'
+import {belgranoEdge,belgranoFront} from './belgrano'
+import {onegliaView} from './onegliaView'
 import {firstPerson} from './firstPerson'
 import {impactFragments} from './impactFragments'
 import {quayReflections} from './quayReflections'
@@ -20,14 +27,14 @@ import {boatMotion,seaLevel} from './boatMotion'
 import {selected} from './fleet'
 import {buildRide} from './fleetView'
 import {danteArcade,landmark,districtArt,piazzas} from './landmarkArt'
-import {walks,galleryWing} from './landmarkStops'
+import {walks,galleryWing,foceSteps,landingY,foceFrame,foceHeight,foceFoot} from './landmarkStops'
 import {navale} from './navale'
 import {torrazza} from './torrazza'
 import {streetReflection} from './streetLight'
 import {sanctuary} from './imperiaSanctuary'
 import {crossingPaint,pavementLight} from './streetSurvey'
 import {colombo,colomboFront} from './colombo'
-import {apronHeight,coverContact,moistureClock} from './surfaceWeather'
+import {kerbRise,apronHeight,coverContact,moistureClock} from './surfaceWeather'
 import {foreshore} from './imperiaSurf'
 import {survey,vegetation,vergeCover,colomboHeight,registered} from './imperiaSurvey'
 import {buildingUse,specialWall} from './imperiaBuildings'
@@ -110,19 +117,22 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   })
   const afloat=boatMotion(scene,survey.shore,windForce,beaches)
   const residents=districtLife(scene,models,shade)
-  const closeUp=streetDetails(scene,small)
-  const bob=waterfront(scene,level)
+  const bob=waterfront(scene,level,models.fabric)
   colombo(scene)
   hinterland(scene,tex.stone)
   const fountain=landmarks(scene),wind=beach(scene,tex)
   const car=makeLampo(),walker=models.person('courier'),driver=models.person('courier')
   const wheelPose=lampoDriver(driver.root)
+  let bodyPaint:number|undefined
+  const combat=combatView(walker.root,scene)
   const motion=courierMotion(walker.root),focus=new CourierFocus()
   function soleHeight(x:number,z:number){
     const d=lip(x)-z
     if(x>=2464&&x<=2772&&d>=1.07&&d<=30.87)return apronHeight(x-2465,d)+.003
-    return pavementHeight(imperia,x,z)+.008
+    return pavementHeight(imperia,x,z)+imperia.promenade.lift(x,z)+.008
   }
+  const stairBase=soleHeight(foceFoot.x,foceFoot.z)
+  const treadHeight=(x:number,z:number)=>foceHeight(stairBase,foceFrame(x,z).d,true)
   const footShadow=new T.Mesh(new T.PlaneGeometry(1.03,.82).rotateX(-Math.PI/2),shade)
   footShadow.position.y=.018;walker.root.add(footShadow)
   // Separate tire contacts keep all four corners grounded in open shade.
@@ -163,7 +173,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     g.fillStyle='#35312a';g.fillRect(0,0,512,16)
   })
   shop.wrapS=shop.wrapT=T.RepeatWrapping
-  const balcony=photograph('calata'),photo=photograph('oneglia'),dante=photograph('dante')
+  const borghi=photograph('borghi'),portoStereo=photograph('porto-stereo')
+  const balcony=photograph('calata'),photo=photograph('oneglia'),dante=photograph('dante'),belgrano=photograph('belgrano')
   const moltedo=photograph('moltedo')
   const panes=new T.MeshStandardMaterial({color:0x718588,side:T.DoubleSide,roughness:.18,metalness:.28})
   panes.onBeforeCompile=s=>{
@@ -204,8 +215,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     if(!measurements.has(path))measurements.set(path,new Map())
     measurements.get(path)!.set(edge,samples)
   }
-  const breeze={value:0},foliage=greenery(tex.wood,breeze)
-  const {plant}=foliage,verges=vergePlants(breeze),district=skyline(scene)
+  const breeze={value:0},foliage=greenery(tex.wood,breeze,windForce,tex.wet)
+  const {plant}=foliage,verges=vergePlants(breeze,windForce),district=skyline(scene)
   const island:Plant[]=[]
   for(let i=0;i<8;i++){
     const a=i*Math.PI/4
@@ -219,12 +230,13 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   const lights=lighting(),reflections=coachwork(scene,mount,walker.root,marker,renderer,small)
   const mirrors=small||!renderer.extensions.has('EXT_color_buffer_float')?null:rearView(scene,mount,car.body,renderer,marker)
   const offsets=new Float32Array(4)
+  const transfer=sprungLoad()
   let heave=0
   vehicleImages(car.root,false,lights,tex.clouds)
   const height=(x:number,z:number)=>imperia.height(x,z)
   const fragments=impactFragments(scene,height)
   // Avoid repeating a single photo at the same brightness on every block.
-  for(const mat of [photo,balcony,dante,plaster,stores]){
+  for(const mat of [photo,balcony,dante,belgrano,plaster,stores]){
     mat.onBeforeCompile=s=>{
       s.uniforms.rvLate=lights.late
       s.uniforms.streetLightField={value:survey.light.texture}
@@ -258,14 +270,17 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
         roughnessFactor*=1.-absorption*.8;`)
     }
   }
+  const closeUp=streetDetails(scene,small,lights.late)
   const bounce=districtBounce(lights.late)
-  for(const mat of [photo,balcony,dante,plaster,stores,solid,shutter,moltedo,tex.wall,tex.stone])bounce.attach(mat)
+  const route=onegliaView(scene,shade,bounce,breeze,lights.late,windForce,tex.wet)
+  for(const mat of [photo,balcony,dante,belgrano,plaster,stores,solid,shutter,moltedo,borghi,portoStereo,tex.wall,tex.stone])bounce.attach(mat)
   function chunk(i:number,j:number){
     const x=i*size,z=j*size,key=tileKey(x,z),tile=imperia.tiles.get(key)
     const group=new T.Group()
     const facadeDetails:((x:number,z:number)=>void)[]=[]
     const pots:Plant[]=[]
     districtArt(group,key,pots)
+    morianiView(group,key,pots,tex,lights.late,small)
     const cell:DetailCell={faces:[],stones:[]}
     const pixels=groundPixels(small)
     const texture=paint(pixels,pixels,g=>{
@@ -323,6 +338,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     const fixture=put(details)
     villaApproach(group,key,pots,tex.wall,tex.stone,lights.late)
     cascioneShops(group,key,pots,tex.wall,lights.late,survey.light.texture)
+    const bel:number[]=[],belUV:number[]=[]
     const rivassa:number[]=[],rivassaUV:number[]=[]
     const storefront:number[]=[],frontUV:number[]=[]
     const walls:number[]=[],tints:number[]=[],uv:number[]=[],top:number[]=[],tiles:number[]=[]
@@ -330,7 +346,9 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     const geometry={panes:glazing,solid:trim,colors:trimColors,shutters,uv:shutterUV,put:put(structure)}
     for(const [estimate,index,path,tag] of tile?.buildings??[]){
       const yellowHouse=path[0]===-211&&path[1]===3290.8
-      const h=yellowHouse?colomboHeight:estimate
+      // Three observed levels on the low annex beside the waterfront.
+      const foceAnnex=path[0]===247.5&&path[1]===3106.8
+      const h=yellowHouse?colomboHeight:foceAnnex?9.25:estimate
       if(tileKey(path[0],path[1])!==key)continue
       if(path[0]===-3554.9&&path[1]===1290.6){torrazza(group,height(-3553,1292.9));continue}
       if(path[0]===-1724.7&&path[1]===-1350.8){sanctuary(group,height(-1726.7,-1325.7));continue}
@@ -343,7 +361,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
         const a=path[n],b=path[n+1],y=height(a,b)
         points.push(new T.Vector2(a,b));low=Math.min(low,y);high=Math.max(high,y)
       }
-      if(galleryWing(path)||landmark(group,path,low,tex.wall,lights.late))continue
+      if(galleryWing(path)||landmark(group,path,low,tex.wall,lights.late,borghi))continue
       if(points.length===4&&inside(path,754,2268)){
         navale(group,points,high,fixture,glazing)
         for(const triangle of T.ShapeUtils.triangulateShape(points,[]))
@@ -375,11 +393,18 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       const tint=colors[index],color=use&&use!=='church'?new T.Color(use==='glass'?0x86aaa8:0x858480):roofs[index%4]
       for(let k=0;k<points.length;k++){
         const a=points[k],b=points[(k+1)%points.length],w=Math.max(1,Math.round(a.distanceTo(b)/3.45))
+        const street=belgranoEdge(a,b)
+        if(street>=0){
+          const grade=pavementHeight(imperia,(a.x+b.x)/2,(a.y+b.y)/2)
+          belgranoFront(street,b,a,floor,grade,roof,bel,belUV,put(structure))
+          continue
+        }
         if(yellowHouse&&k===0){
           colomboFront(group,a,b,low,roof-low)
           cornice(a,b,roof)
           continue
         }
+        if(portHouse(group,borghi,portoStereo,tex.wall,lights.late,a,b,roof,low,survey.light.texture,tex.wet))continue
         const house=parasioWall(a,b)
         if(house){
           facadeDetails.push(parasioHouse(group,house,roof,tex.wall,lights,survey.light.texture,small,pots))
@@ -387,7 +412,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
         }
         const arcade=danteWall(a.x,a.y,b.x,b.y)
         if(arcade){
-          facadeDetails.push(danteArcade(group,arcade,roof,tex.wall,lights,small,survey.light.texture))
+          facadeDetails.push(danteArcade(group,arcade,roof,tex.wall,lights,small,survey.light.texture,bounce))
           continue
         }
         if(shopEdge(a,b)){
@@ -441,7 +466,18 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
         }
         const depth=measurements.get(path)?.get(k)
         if(central&&w>=2&&h>=6&&index%4!==2){
-          square.wall(a,b,low-.15,roof,index,true,depth?{depth,outward,grade:high}:undefined)
+          // Follow the pavement at each bay along the descent. Leave
+          // surveyed depth coordinates and the shared eave datum intact.
+          const gradeAt=(t:number)=>pavementHeight(imperia,a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t)-.19
+          square.wall(a,b,low-.15,roof,index,true,depth?{depth,outward,grade:high}:undefined,gradeAt)
+          const edge=Math.max(1,Math.round(len/10))
+          for(let j=0;j<edge;j++){
+            const l=j/edge,r=(j+1)/edge
+            for(const [t,h] of [[l,floor],[r,floor],[r,gradeAt(r)+.02],[l,floor],[r,gradeAt(r)+.02],[l,gradeAt(l)+.02]]){
+              walls.push(a.x+(b.x-a.x)*t,h,a.y+(b.y-a.y)*t)
+              uv.push(0,0);tints.push(.34,.28,.21)
+            }
+          }
           continue
         }
         if(depth||h>=6&&w>=2&&(port||index!==3)){
@@ -497,6 +533,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       mesh.computeBoundingSphere()
       fittings=mesh
     }
+    batch(bel,[],belgrano,belUV)
     batch(rivassa,[],moltedo,rivassaUV)
     batch(glazing,[],panes)
     batch(shutters,[],shutter,shutterUV)
@@ -617,6 +654,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   let station:ReturnType<typeof firstPerson>|undefined
   let lastCar:Visit['car']|undefined
   let wide=0,framing=false
+  let lens=0,focusRange=5
   let armLength=0,yaw=0,tilt=0,idle=0,lastDrive=false
   const stream=districtWindow(size)
   let warmStreet=small
@@ -626,7 +664,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
   }
   function build(key:number,i:number,j:number){chunks.set(key,chunk(i,j))}
   const aim=new T.Vector3(),arm=new T.Vector3()
-  function view(s:State,dt:number,look:{x:number,y:number,center:boolean,cockpit?:boolean},low:boolean,reset:boolean,ultra:boolean,weather:CoastalWeather,reduced=false,night=0,cycle=false){
+  function view(s:State,dt:number,look:{x:number,y:number,center:boolean,cinema?:boolean,cockpit?:boolean},low:boolean,reset:boolean,ultra:boolean,weather:CoastalWeather,reduced=false,night=0,cycle=false){
     const v=s.imperia!,p=person(v),c=v.car
     const intensity=weather.rain
     windForce.value=seaWind(v.tick,intensity)
@@ -635,7 +673,7 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     const light=daylight(v.tick/60,s.dusk,cycle)
     warmth=light.amber
     models.quayLight.value=lights.late.value=cycle?T.MathUtils.smoothstep(warmth,.78,1):+s.dusk
-    bounce.update(ultra,height(p.x,p.z),light.east)
+    bounce.update(ultra,height(p.x,p.z),light.east,weather.cloud,light.amber)
     survey.light.move(p.x,p.z)
     closeUp.update(p,chunks.values(),s.dusk)
     if(!promenade&&p.x>2160&&p.x<3080&&p.z>1050&&p.z<1710){
@@ -644,22 +682,26 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       for(const [i,[x,z,u,w]] of blocks.entries()){
         if(u-x<8)continue
         const growth=.5+.5*Math.sin(x*7)
-        pots.push([x+.47,1.67,z+1.6,.53+.44*growth,.49+.16*growth,i%3!==0?'flowers':'olive'],
-          [u-.48,1.67,w+1.6,.87-.46*growth,.59-.16*growth,i%3===0?'flowers':'olive'])
+        const soil=i===11||i===8?1.943:1.67
+        pots.push([x+.47,soil,z+1.6,.53+.44*growth,.49+.16*growth,i%3!==0?'flowers':'olive'],
+          [u-.48,soil,w+1.6,.87-.46*growth,.59-.16*growth,i%3===0?'flowers':'olive'])
       }
       plant(scene,pots)
     }
     breeze.value=reduced?0:v.tick/60
+    route.update(p,low)
     foliage.update(p.x,p.z);verges.update(p.x,p.z)
     const watching=!v.driving&&!v.swimming&&!v.climb&&!reduced
     if(watching)focus.begin(p,eyeExposure(p.heading,light.direction,weather.cloud,night,intensity,sheltered(p.x,p.z)))
+    beginCrowd(v)
     promenade?.(v,dt,low,s.dusk,reduced,intensity,watching?focus:undefined)
     residents.update(v,dt,low,s.dusk,reduced,intensity)
     story.update(v,reduced)
-    clock.value=v.tick/60;bob(clock.value,lights.late.value);fountain(clock.value,p.x,p.z);wind(clock.value,p.x,p.z,breeze.value)
+    clock.value=v.tick/60;bob(clock.value,lights.late.value,reduced,weather.film,p.x,p.z);fountain.update(clock.value,p.x,p.z,ultra&&!low);wind(clock.value,p.x,p.z,breeze.value)
     const f=selected(v)
     const seated=!!look.cockpit&&v.driving
-    const changing=ride?.root.name!==f?.name
+    const colour=v.encounter?.paint??(f?v.condition?.paints?.[f.id]:undefined)
+    const changing=ride?.root.name!==f?.name||bodyPaint!==colour
     if(station&&(!seated||changing)){
       station.dispose()
       station=undefined
@@ -672,7 +714,8 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       driver.root.scale.setScalar(.85)
       car.root.add(roadShadow)
       ride?.dispose()
-      ride=f?buildRide(f):undefined
+      bodyPaint=colour
+      ride=f?buildRide(bodyPaint===undefined?f:{...f,color:bodyPaint}):undefined
       if(ride)mount.add(ride.root)
       reflections.select(ride?.body)
       if(ride&&f?.boat&&f.id!=='yacht'){
@@ -701,12 +744,15 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     const floor=v.swimming?imperia.beachFloor(p):-Infinity
     const swim=v.swimming?clamp((waterY-floor-.35)/.89,0,1)*(1-climb):0
     const swimY=Math.max(floor,waterY-1.24+climb*2.4)
-    const y=(v.swimming?swimY:boat?.y??height(p.x,p.z))+lift+jump,sin=Math.sin(c.heading),cos=Math.cos(c.heading)
+    const deck=!v.driving&&v.foot.foceDeck
+    const stairY=deck?foceHeight(stairBase,foceFrame(p.x,p.z).d):0
+    const y=(deck?stairY:v.swimming?swimY:boat?.y??height(p.x,p.z)+(v.driving?0:imperia.promenade.lift(p.x,p.z)))+lift+jump,sin=Math.sin(c.heading),cos=Math.cos(c.heading)
     mount.position.set(c.x,(boat?.y??height(c.x,c.z))+.04+lift,c.z)
     const pitch=f?.air?(v.vertical??0)*.009:boat?boat.pitch:Math.atan((height(c.x+sin*1.5,c.z-cos*1.5)-height(c.x-sin*1.5,c.z+cos*1.5))/3)
     const roll=f?.air?-v.steer*.42:boat?boat.roll:
       Math.atan((height(c.x+cos,c.z+sin)-height(c.x-cos,c.z-sin))/2)-(f?.bike?v.steer*Math.min(1,Math.abs(c.speed)/6):0)
     mount.rotation.set(pitch,-c.heading,roll,'YXZ')
+    if(ride||lastCar!==c||reduced)transfer.reset()
     if(ride)ride.animate(v,s.dusk)
     else{
       // Sample the contact patches relative to the chassis tangent plane.
@@ -715,11 +761,13 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       for(let n=0;n<4;n++){
         const right=n%2?.788:-.788,front=n<2?1.31:-1.31
         const x=c.x+cos*right+sin*front,z=c.z+sin*right-cos*front
-        const ground=height(x,z)+.018*coverContact(x-2465,lip(x)-z)
+        const depth=lip(x)-z
+        const ground=height(x,z)+.018*coverContact(x-2465,depth)+(x>=2464&&x<=2772?kerbRise(x-2465,depth):0)
         const plane=mount.position.y-.04+front*Math.tan(pitch)+right*Math.tan(roll)
         offsets[n]=clamp(ground-plane,-.052,.052)
         average+=offsets[n]*.25
       }
+      if(!reduced)transfer.step(offsets,dt)
       heave=lastCar!==c||reduced?average:heave+(average-heave)*(1-Math.exp(-dt*12))
       const wear=damage(v)/100
       car.update(v.travel,v.steer,v.driving&&!!v.braking,wear,s.dusk,v.tick,offsets,visibleCrush(v),c.speed)
@@ -756,15 +804,15 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     fragments.update(v,!!f?.bike,reduced||!!f?.boat||!!f?.air)
     const age=v.tick-(v.impact??-90)
     const rebound=reduced?0:Math.sin(age*.37)*Math.max(0,1-age/32)*(v.hit?.force??0)
-    sprung.rotation.set(bodyPitch-rebound*(v.hit?.direction??1)*.088,0,
-      bodyRoll+(v.slip??0)*.085-rebound*(v.hit?.side??0)*.071)
+    sprung.rotation.set(bodyPitch+transfer.pitch-rebound*(v.hit?.direction??1)*.088,0,
+      bodyRoll+transfer.roll+(v.slip??0)*.085-rebound*(v.hit?.side??0)*.071)
     passenger.root.visible=!!v.career?.job?.loaded&&v.career.job.kind==='taxi'
     if(passenger.root.visible)passenger.update(dt,0,'seated')
     const insideCar=seated&&!!cabin
     driver.root.visible=v.driving&&!seated
     if(v.driving){driver.jacket(fabrics[s.life.outfit]);driver.update(dt,0,'seated');wheelPose(!f)}
     const onLand=!v.swimming&&!v.climb&&!boat&&!lift
-    const groundY=onLand&&!v.driving?soleHeight(p.x,p.z):y+.04
+    const groundY=deck?stairY:onLand&&!v.driving?soleHeight(p.x,p.z):y+.04
     const cut=reset||lastCar!==v.car||lastDrive!==v.driving||look.center
     walker.root.position.set(p.x,onLand?groundY+jump:y+.04,p.z)
     footShadow.visible=onLand
@@ -775,10 +823,12 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       walker.jacket(fabrics[s.life.outfit])
       motion.reset()
       motion.face(dt,p.heading,cut||reduced||!onLand||!!v.jump)
-      walker.update(dt,p.speed,v.climb?'lift':'idle',climb,onLand&&!v.jump?soleHeight:undefined,swim)
+      walker.update(dt,p.speed,v.climb?'lift':'idle',climb,onLand&&!v.jump?(deck?treadHeight:soleHeight):undefined,swim)
     }
     marker.visible=!!v.goal
     if(v.goal)marker.position.set(v.goal.x,height(v.goal.x,v.goal.z)+4,v.goal.z)
+    const film=look.cinema&&!seated?1:0
+    lens=cut||reduced||seated?film:T.MathUtils.lerp(lens,film,1-Math.exp(-dt*5))
     if(cut){yaw=p.heading;tilt=idle=0}
     if(lastCar!==v.car||lastDrive!==v.driving){wide=0;framing=false}
     if(lastCar!==v.car&&!v.driving){
@@ -799,20 +849,38 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     if(look.x||look.y){yaw+=look.x;tilt=clamp(tilt+look.y,-.58,.29);idle=1.35}
     else if(idle>0)idle-=dt
     else if(v.driving&&Math.abs(c.speed)>.12){
-      yaw+=angle(c.heading-yaw)*(1-Math.exp(-dt*7));tilt*=Math.exp(-dt*3)
+      yaw+=angle(c.heading-yaw)*(1-Math.exp(-dt*(7-(reduced?0:lens*2.7))));tilt*=Math.exp(-dt*3)
     }
     if(!v.driving)motion.update(v.tick/60,dt,p.speed,p.heading,yaw,walker.phase(),jump,!!v.swimming,!!v.climb,reduced,cut,watching?focus:undefined)
-    const vertical=camera.aspect<.86,back=(v.driving?f?.back??7.3:4)*(vertical?(f?.air?1.95:1.26):1)
+    if(deck){
+      const step=foceSteps.run/foceSteps.count
+      const d=foceFrame(p.x,p.z).d
+      const down=-Math.cos(walker.root.rotation.y-Math.atan2(3.6,6.6))
+      motion.stairs((foceSteps.run-d)/step,foceSteps.count,step,(landingY-stairBase)/foceSteps.count,down)
+      footShadow.visible=d<0
+    }
+    const armed=combat.pose(v,reduced)
+    const vertical=camera.aspect<.86,back=(v.driving?f?.back??7.3:armed?2.45:4)*(vertical?(f?.air?1.95:1.26):1)
     const cameraPitch=boat?(reduced?0:pitch*.45):pitch
     aim.set(p.x,(boat&&reduced?0:y)+(v.swimming?1.64:f?.air?0:f?.bike&&v.driving?1.08:1.48),p.z)
     arm.set(-Math.sin(yaw),(f?.air?.39:v.driving?.26:.17)-tilt-(v.driving?cameraPitch:0),Math.cos(yaw))
     let len=back
-    if(!lift)for(let d=.4;d<back;d+=.22)if(imperia.blocked(p.x+d*arm.x,p.z+d*arm.z)){len=Math.max(.14,d-.52);break}
+    if(!lift)for(let d=.4;d<back;d+=.22)if(imperia.blocked(p.x+d*arm.x,p.z+d*arm.z,v.encounter?.vacant)){
+      if(deck){
+        const {u,d:along}=foceFrame(p.x+d*arm.x,p.z+d*arm.z)
+        if(u>=0&&u<=foceSteps.width+.14&&along>=-.12&&along<=foceSteps.run&&aim.y+arm.y*d>foceHeight(stairBase,along)+.3)continue
+      }
+      len=Math.max(.14,d-.52);break}
     // Retract at once to clear masonry. Ease out once the street opens up.
-    if(!cut&&!reduced&&len>armLength)len=armLength+(len-armLength)*(1-Math.exp(-dt*7))
+    if(!cut&&!reduced&&len>armLength)len=armLength+(len-armLength)*(1-Math.exp(-dt*(7-3*lens)))
     armLength=len
     walker.root.visible=!v.driving&&len>.8
+    if(armed){aim.x+=.52*Math.cos(yaw);aim.z+=.52*Math.sin(yaw)}
     camera.position.copy(aim).addScaledVector(arm,len)
+    if(!reduced){
+      const hurtAge=v.tick-(v.condition?.hurt??-99)
+      if(hurtAge<20)camera.position.y+=.075*Math.sin(hurtAge*.76)*Math.exp(-hurtAge*.14)
+    }
     if(v.swimming){
       // Look over the lip of the quay when the swimmer is just offshore.
       const land=inside(imperia.data.boundary,camera.position.x,camera.position.z)
@@ -825,10 +893,13 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
       station??=firstPerson(mount,ride?.root??car.root,cabin?.body,f)
       station.update(camera,v,fabrics[s.life.outfit],angle(yaw-c.heading),tilt,reduced)
     }else{
-      camera.fov=vertical?68+wide*.7:58+wide
+      camera.fov=(vertical?68+wide*.7:58+wide)-lens*(vertical?4:v.driving?6:11)
+      focusRange=Math.max(2.4,camera.position.distanceTo(aim))
       camera.lookAt(aim)
     }
     camera.updateProjectionMatrix()
+    combat.sight(v,camera,yaw)
+    residents.clearCamera(camera.position)
     const wet=weather.film>0,time=v.tick/60
     const shelteredView=sheltered(p.x,p.z)||sheltered(camera.position.x,camera.position.z)
     lights.wet.value=tex.wet.value=cycle?weather.film:moisture(v.tick,wet)
@@ -851,14 +922,14 @@ export function imperiaView(camera:T.PerspectiveCamera,models:Awaited<ReturnType
     }
     return yaw
   }
-  return {scene,view,footprint,windForce,shore:survey.shore,get warmth(){return warmth},dispose(){
+  return {scene,view,footprint,windForce,get focusRange(){return focusRange},get vehicleBody(){return ride?ride.body:car.body},shore:survey.shore,get warmth(){return warmth},dispose(){
     for(const buoy of buoys)for(const part of buoy.children)if(part instanceof T.Mesh){
       part.geometry.dispose();part.material.dispose()
     }
     for(const cell of chunks.values())cell.dispose()
     station?.dispose();fragments.dispose();beaches.dispose();afloat.dispose()
     chunks.clear();foliage.dispose();verges.dispose()
-    story.dispose();rain.dispose();bounce.dispose();car.body.add(driver.root);car.root.add(roadShadow)
+    combat.dispose();borghi.dispose();portoStereo.dispose();fountain.dispose();residents.dispose();route.dispose();story.dispose();rain.dispose();bounce.dispose();car.body.add(driver.root);car.root.add(roadShadow)
     footprint.dispose();roadShadow.geometry.dispose();roadShadow.material.dispose()
     mirrors?.dispose();ride?.dispose();reflections.dispose();quayLight.dispose()
   },reset(){lastDrive=!lastDrive}}

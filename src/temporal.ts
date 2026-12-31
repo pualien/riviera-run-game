@@ -7,6 +7,7 @@ export const offsets=[[.5,1/3],[.25,2/3],[.75,1/9],[.125,4/9],[.625,7/9],[.375,2
 export function temporal(source:T.WebGLRenderTarget,vertexShader:string){
   const frames=[0,1].map(()=>new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false}))
   const uniforms={
+    vehicleToPrevious:{value:new T.Matrix4()},sameVehicle:{value:false},
     current:{value:source.texture},depth:{value:source.depthTexture},history:{value:frames[1].texture},
     inverseProjection:{value:new T.Matrix4()},viewToPrevious:{value:new T.Matrix4()},valid:{value:false}
   }
@@ -15,7 +16,8 @@ export function temporal(source:T.WebGLRenderTarget,vertexShader:string){
     fragmentShader:`
       varying vec2 coord;
       uniform sampler2D current,depth,history;
-      uniform mat4 inverseProjection,viewToPrevious;
+      uniform mat4 inverseProjection,viewToPrevious,vehicleToPrevious;
+      uniform bool sameVehicle;
       uniform bool valid;
       void main(){
         vec4 fresh=texture2D(current,coord);
@@ -23,13 +25,15 @@ export function temporal(source:T.WebGLRenderTarget,vertexShader:string){
         float distanceNow=1./max(point.w,.00001);
         // Keep moving waves, reflections and the sky out of the history.
         bool stable=distanceNow<320.&&fresh.a>.98;
-        gl_FragColor=vec4(fresh.rgb,stable?distanceNow:0.);
-        if(!stable||!valid)return;
-        vec4 old=viewToPrevious*(point*distanceNow);
+        bool vehicle=fresh.a>1.75;
+        float layer=vehicle?-1.:1.;
+        gl_FragColor=vec4(fresh.rgb,stable?layer*distanceNow:0.);
+        if(!stable||!valid||(vehicle&&!sameVehicle))return;
+        vec4 old=(vehicle?vehicleToPrevious:viewToPrevious)*(point*distanceNow);
         vec2 uv=old.xy/old.w*.5+.5;
         if(old.w<=0.||any(greaterThan(abs(uv-.5),vec2(.499))))return;
         vec4 samplePrev=texture2D(history,uv);
-        float error=abs(old.w-samplePrev.a);
+        float error=abs(old.w-layer*samplePrev.a);
         float tolerance=max(.028,old.w*.009);
         if(error>=tolerance)return;
         // Bound history by the new neighbourhood to reject moving silhouettes.
@@ -49,8 +53,11 @@ export function temporal(source:T.WebGLRenderTarget,vertexShader:string){
   const mesh=new T.Mesh(new T.PlaneGeometry(2,2),material)
   mesh.frustumCulled=false
   const lastEye=new T.Vector3(),lastRotation=new T.Quaternion(),vp=new T.Matrix4()
+  const lastBody=new T.Matrix4(),inverse=new T.Matrix4()
+  let previous:T.Group|undefined
   let phase=0,index=0,lastTime=-1
   function reset(){
+    previous=undefined
     lastTime=-1;phase=index=0
     for(const frame of frames)frame.setSize(1,1)
   }
@@ -70,9 +77,18 @@ export function temporal(source:T.WebGLRenderTarget,vertexShader:string){
       camera.projectionMatrixInverse.copy(p).invert()
       return cut
     },
-    resolve(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,ortho:T.Camera){
+    resolve(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,ortho:T.Camera,body?:T.Group){
       // Compose in JS double precision before upload to avoid kilometre-scale cancellation.
       uniforms.viewToPrevious.value.multiplyMatrices(vp,camera.matrixWorld)
+      // Reproject shell pixels through the previous suspension and chassis
+      // transform. A signed depth excludes background history at silhouettes.
+      uniforms.sameVehicle.value=!!body&&body===previous
+      if(body){
+        inverse.copy(body.matrixWorld).invert()
+        uniforms.vehicleToPrevious.value.copy(vp).multiply(lastBody).multiply(inverse).multiply(camera.matrixWorld)
+        lastBody.copy(body.matrixWorld)
+      }
+      previous=body
       uniforms.inverseProjection.value.copy(camera.projectionMatrixInverse)
       uniforms.history.value=frames[1-index].texture
       const out=frames[index]

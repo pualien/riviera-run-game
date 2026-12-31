@@ -1,10 +1,11 @@
+import {stop} from './onegliaRoute'
 import type {Imperia,Visit,XY} from './imperia'
 import {roadFinish} from './streetSurvey'
 import {angle,approach,clamp} from './motion'
 import {carGap} from './piazzaTraffic'
 
 type Lane=XY&{rank:number,dx:number,dz:number,length:number,to:string,heading:number}
-export type Driver=XY&{slot:number,lane:number,d:number,heading:number,travel:number,speed:number,braking?:boolean,steer?:number}
+export type Driver=XY&{transit?:'bus'|'scooter',depart?:number,slot:number,lane:number,d:number,heading:number,travel:number,speed:number,braking?:boolean,steer?:number}
 const key=(x:number,z:number)=>Math.floor(x/96)*1000+Math.floor(z/96)
 const distance=(a:XY,b:XY)=>Math.hypot(a.x-b.x,a.z-b.z)
 const pose=(l:Lane,d:number)=>({x:l.x+d*l.dx,z:l.z+d*l.dz,heading:l.heading})
@@ -60,13 +61,25 @@ export function cityTraffic(city:Imperia,capacity=5){
   }
   // Prefer the straightest continuation. Blend steering across short OSM edges.
   const next=lanes.map(l=>{
-    let best=-1,score=.16
+    // Westbound de Sonnaz ends at a one-way section. Turn towards
+    // the harbour instead of stopping in the middle of the junction.
+    let best=-1,score=l.to==='2403.7,1275.1'?-.25:.16
     for(const id of exits.get(l.to)??[]){
       const n=lanes[id],dot=l.dx*n.dx+l.dz*n.dz
       if(dot>score){best=id;score=dot}
     }
     return best
   })
+  // Via de Sonnaz changes from one-way to two-way at Belgrano.
+  // Align the last two short links with the outgoing right-hand lane
+  // before the crossing so oncoming traffic can clear the junction.
+  for(const l of lanes){
+    if(l.to!=='2400.9,1275.7'&&!(l.to==='2403.7,1275.1'&&l.dx>.9))continue
+    const t=clamp((l.x-2397)/6.7,0,1),shift=1.44*l.dx*l.length/6.7
+    l.x-=l.dz*1.44*t;l.z+=l.dx*1.44*t
+    const dx=l.dx*l.length-l.dz*shift,dz=l.dz*l.length+l.dx*shift
+    l.length=Math.hypot(dx,dz);l.dx=dx/l.length;l.dz=dz/l.length;l.heading=Math.atan2(dx,-dz)
+  }
   // Alternate crossing traffic at major junctions. Short connectors inherit
   // the stop line of their next lane so drivers brake before the turn.
   const signals=lanes.flatMap((l,id)=>{
@@ -86,9 +99,23 @@ export function cityTraffic(city:Imperia,capacity=5){
     return Math.hypot(q.x-2371,q.z-1148)>27&&
       !(q.x>2435&&q.x<2796&&q.z>1350&&q.z<1412)&&city.clearRoad(q.x,q.z,q.heading)
   }
+  const belgrano=lanes.findIndex(l=>Math.abs(l.x-2384.3)<.1&&Math.abs(l.z-1202)<.1&&l.dz>.9)
+  const halt=lanes.findIndex(l=>Math.abs(l.x-2392.2)<.1&&Math.abs(l.z-1231.7)<.1&&l.dz>.9)
   function advance(v:Visit,p:XY){
     const cars=v.motorists??=[]
     if(cars.length<capacity&&(!cars.length||v.tick%60===0)){
+      // Seed the two local services on the signed one-way link. After
+      // arrival they obey the same queue, priority and visibility rules.
+      if(belgrano>=0&&halt>=0){
+        for(const [transit,lane,d] of [['bus',belgrano,4],['scooter',halt,10]] as const){
+          if(cars.length>=capacity||cars.some(a=>a.transit===transit))continue
+          const q=pose(lanes[lane],d),range=distance(q,p)
+          if(range>110||range<24||cars.some(a=>distance(a,q)<14)||distance(q,v.car)<12||!clear(q))continue
+          let slot=0
+          while(cars.some(c=>c.slot===slot))slot++
+          cars.push({...q,lane,d,slot,transit,travel:0,speed:5})
+        }
+      }
       const candidates:{lane:number,d:number,range:number}[]=[]
       for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
         for(const lane of cells.get(key(p.x+i*96,p.z+j*96))??[]){
@@ -100,6 +127,7 @@ export function cityTraffic(city:Imperia,capacity=5){
         }
       }
       for(const {lane,d} of candidates.sort((a,b)=>a.range-b.range)){
+        if(cars.length>=capacity)break
         const q=pose(lanes[lane],d)
         if(cars.some(c=>distance(c,q)<(capacity>5?16:24))||distance(q,v.car)<9||!clear(q))continue
         let slot=0
@@ -125,7 +153,13 @@ export function cityTraffic(city:Imperia,capacity=5){
       const c=cars[i],l=lanes[c.lane]
       if(!l||distance(c,p)>123){cars.splice(i,1);continue}
       let room=Math.min(limits[i],next[c.lane]<0?l.length-c.d:25)
-      let cruise=7+c.slot*.42
+      let cruise=c.transit==='bus'?6.4:7+c.slot*.42
+      if(c.transit==='bus'&&c.lane===halt){
+        const ahead=(stop.x-c.x)*l.dx+(stop.z-c.z)*l.dz
+        if(ahead<.08&&c.depart===undefined)c.depart=v.tick+300
+        if(c.depart===undefined)room=Math.min(room,Math.max(0,ahead))
+        else if(v.tick<c.depart)room=0
+      }
       let remaining=l.length-c.d,k=c.lane
       for(let n=0;n<6&&remaining<36&&k>=0;n++){
         const light=controlled.get(k)
@@ -152,7 +186,7 @@ export function cityTraffic(city:Imperia,capacity=5){
         const f=v.foot,lead=Math.min(1.25,distance(f,c)/Math.max(c.speed,2))*f.speed
         yieldTo({x:f.x+lead*Math.sin(f.heading),z:f.z-lead*Math.cos(f.heading)},3.8)
       }
-      for(const other of cars)if(c!==other)yieldTo(other,6)
+      for(const other of cars)if(c!==other)yieldTo(other,c.transit==='bus'||other.transit==='bus'?7.3:6)
       const target=Math.min(cruise,Math.sqrt(Math.max(0,room)*6))
       c.braking=target<c.speed-.01||room<=.01
       c.speed=approach(c.speed,target,(target<c.speed?6:1.55)/60)
@@ -180,7 +214,7 @@ export function cityTraffic(city:Imperia,capacity=5){
       }
       // A stopped queue must be able to open a gap after a close pass.
       function closing(a:XY,clearance:number){
-        const gap=carGap(a,q)
+        const gap=carGap(a,{...q,transit:c.transit})
         return gap<clearance&&gap<=carGap(a,c)
       }
       if(closing(v.car,1.9)||!v.driving&&closing(v.foot,.7)||cars.some(a=>a!==c&&closing(a,1.18))){

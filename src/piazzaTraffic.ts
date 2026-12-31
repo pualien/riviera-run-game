@@ -11,9 +11,10 @@ export function trafficPose(travel:number){
   const a=travel/radius
   return {x:2371+radius*Math.cos(a),z:1148-radius*Math.sin(a),heading:-a}
 }
-export function carGap(p:XY,car:ReturnType<typeof trafficPose>){
+export function carGap(p:XY,car:ReturnType<typeof trafficPose>&{transit?:string}){
   const dx=p.x-car.x,dz=p.z-car.z,c=Math.cos(car.heading),s=Math.sin(car.heading)
-  return Math.hypot(Math.max(0,Math.abs(dx*c+dz*s)-.97),Math.max(0,Math.abs(dx*s-dz*c)-2.15))
+  const bus=car.transit==='bus',bike=car.transit==='scooter'
+  return Math.hypot(Math.max(0,Math.abs(dx*c+dz*s)-(bus?1.07:bike?.43:.97)),Math.max(0,Math.abs(dx*s-dz*c)-(bus?2.69:bike?1.01:2.15)))
 }
 
 export function advanceTraffic(v:Visit){
@@ -44,5 +45,5 @@ export function advanceTraffic(v:Visit){
     car.speed=approach(car.speed,target,(target<car.speed?5:1.7)/60)
     car.travel+=Math.min(car.speed/60,Math.max(0,room))
   }
-  if(cars[0].travel>lap)for(const car of cars)car.travel-=lap
+  if(cars.length&&cars[0].travel>lap)for(const car of cars)car.travel-=lap
 }

@@ -1,0 +1,201 @@
+{
+  "painted_wooden_chair_01": {
+    "authors": {
+      "Kuutti Siitonen": "All"
+    },
+    "files": {
+      "painted_wooden_chair_01.gltf": {
+        "size": 2785,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/painted_wooden_chair_01/painted_wooden_chair_01_1k.gltf",
+        "md5": "28e739db9799cdadf820ead2b486d463"
+      },
+      "textures/painted_wooden_chair_01_diff_1k.jpg": {
+        "size": 168040,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_chair_01/painted_wooden_chair_01_diff_1k.jpg",
+        "md5": "94c34f4a211eec5bd30017564e09be4c"
+      },
+      "textures/painted_wooden_chair_01_nor_gl_1k.jpg": {
+        "size": 140110,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_chair_01/painted_wooden_chair_01_nor_gl_1k.jpg",
+        "md5": "5150e3034d2f69b0d7f0576955e51e3e"
+      },
+      "painted_wooden_chair_01.bin": {
+        "size": 37112,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/painted_wooden_chair_01/painted_wooden_chair_01.bin",
+        "md5": "7fd011acaef4730770108a7932191768"
+      },
+      "textures/painted_wooden_chair_01_arm_1k.jpg": {
+        "size": 144503,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_chair_01/painted_wooden_chair_01_arm_1k.jpg",
+        "md5": "2ee02ed8f2dda4303428eaf6443f928a"
+      }
+    }
+  },
+  "round_wooden_table_01": {
+    "authors": {
+      "Ulan Cabanilla": "All"
+    },
+    "files": {
+      "round_wooden_table_01.gltf": {
+        "size": 4089,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/round_wooden_table_01/round_wooden_table_01_1k.gltf",
+        "md5": "9a2ad4a55a88ee7493a842026d944abc"
+      },
+      "textures/round_wooden_table_01_nor_gl_1k.jpg": {
+        "size": 50832,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/round_wooden_table_01/round_wooden_table_01_nor_gl_1k.jpg",
+        "md5": "3d0f124a495db5eeca16db53c188729d"
+      },
+      "textures/round_wooden_table_01_arm_1k.jpg": {
+        "size": 134854,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/round_wooden_table_01/round_wooden_table_01_arm_1k.jpg",
+        "md5": "2dc3f86e564b407141c6c216760d8bb6"
+      },
+      "textures/round_wooden_table_01_diff_1k.jpg": {
+        "size": 117911,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/round_wooden_table_01/round_wooden_table_01_diff_1k.jpg",
+        "md5": "4be9c5bc6b73f42541fb461c19169c56"
+      },
+      "round_wooden_table_01.bin": {
+        "size": 242688,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/round_wooden_table_01/round_wooden_table_01.bin",
+        "md5": "b907851fab9d7552cef8a12858acc869"
+      }
+    }
+  },
+  "wine_barrel_01": {
+    "authors": {
+      "James Ray Cock": "All"
+    },
+    "files": {
+      "wine_barrel_01.gltf": {
+        "size": 6673,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wine_barrel_01/wine_barrel_01_1k.gltf",
+        "md5": "5397e6d959dd3ef20d1fc14436d0eb70"
+      },
+      "wine_barrel_01.bin": {
+        "size": 385912,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wine_barrel_01/wine_barrel_01.bin",
+        "md5": "84f578460020912056a1e3fbe3ec1b97"
+      },
+      "textures/wine_barrel_01_diff_1k.jpg": {
+        "size": 195980,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wine_barrel_01/wine_barrel_01_diff_1k.jpg",
+        "md5": "fdea9538acf01a04a61626919a84b3fb"
+      },
+      "textures/wine_barrel_01_arm_1k.jpg": {
+        "size": 172531,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wine_barrel_01/wine_barrel_01_arm_1k.jpg",
+        "md5": "2f0cc81ac07fdbe8c22927feac722927"
+      },
+      "textures/wine_barrel_01_nor_gl_1k.jpg": {
+        "size": 163587,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wine_barrel_01/wine_barrel_01_nor_gl_1k.jpg",
+        "md5": "6b3ce558fa74d3760fa0192dfc4564a3"
+      }
+    }
+  },
+  "worn_plaster_wall": {
+    "files": {
+      "Diffuse.png": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/worn_plaster_wall/worn_plaster_wall_diff_1k.png",
+        "md5": "656d0b1ec012b5cf31b35dcdf801fc29",
+        "size": 5590961
+      },
+      "Displacement.png": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/worn_plaster_wall/worn_plaster_wall_disp_1k.png",
+        "md5": "04f82ebba6ce215f77952dad15397787",
+        "size": 1097002
+      },
+      "nor_gl.png": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/worn_plaster_wall/worn_plaster_wall_nor_gl_1k.png",
+        "md5": "574c99e30c639fa0eef1c544ef085d6a",
+        "size": 5335659
+      },
+      "Rough.png": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/worn_plaster_wall/worn_plaster_wall_rough_1k.png",
+        "md5": "48e9a3eab78225ed28681f5206212b0d",
+        "size": 1557575
+      }
+    }
+  },
+  "3DBread001": {
+    "authors": {
+      "ambientCG": "Photogrammetry"
+    },
+    "files": {
+      "Bread001.zip": {
+        "size": 6415218,
+        "md5": "6057bf848fef9906d613c6905c56b68d",
+        "url": "https://ambientcg.com/get?file=3DBread001_LQ-1K-JPG.zip"
+      }
+    }
+  },
+  "3DBread011": {
+    "authors": {
+      "ambientCG": "Photogrammetry"
+    },
+    "files": {
+      "Bread011.zip": {
+        "size": 6193382,
+        "md5": "6b3c903e1904e87980486c77cf1cd514",
+        "url": "https://ambientcg.com/get?file=3DBread011_LQ-1K-JPG.zip"
+      }
+    }
+  },
+  "3DLemon001": {
+    "authors": {
+      "ambientCG": "Photogrammetry"
+    },
+    "files": {
+      "Lemon001.zip": {
+        "size": 5157356,
+        "md5": "f2041a65a9cb6ee830b384d1279a4aa5",
+        "url": "https://ambientcg.com/get?file=3DLemon001_LQ-1K-JPG.zip"
+      }
+    }
+  },
+  "3DPastry001": {
+    "authors": {
+      "ambientCG": "Photogrammetry"
+    },
+    "files": {
+      "Pastry001.zip": {
+        "size": 5662825,
+        "md5": "50d63969e4c915f42b4b2485bede7cf0",
+        "url": "https://ambientcg.com/get?file=3DPastry001_LQ-1K-JPG.zip"
+      }
+    }
+  },
+  "3DApple001": {
+    "authors": {
+      "ambientCG": "Photogrammetry"
+    },
+    "files": {
+      "apple.zip": {
+        "size": 4569995,
+        "md5": "ebc951618613302a91343c2372ad1b1f",
+        "url": "https://ambientcg.com/get?file=3DApple001_LQ-1K-JPG.zip"
+      }
+    }
+  },
+  "wood_table_001": {
+    "files": {
+      "oak_Diffuse.png": {
+        "size": 5293264,
+        "md5": "a28439982226ee094079489878df3c05",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/wood_table_001/wood_table_001_diff_1k.png"
+      },
+      "oak_nor_gl.png": {
+        "size": 4961551,
+        "md5": "e34b6eb7939a0f99bd11740f8d85a56c",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/wood_table_001/wood_table_001_nor_gl_1k.png"
+      },
+      "oak_Rough.png": {
+        "size": 2479683,
+        "md5": "43cb113ed4d19959b121e96a0857b419",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/wood_table_001/wood_table_001_rough_1k.png"
+      }
+    }
+  }
+}

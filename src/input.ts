@@ -13,18 +13,20 @@ type Host = {
   recover():void
   radio():void
   horn():void
+  toggleCinema():void
   toggleCockpit():void
 }
 
 const codes = new Set([
-  'KeyQ','KeyZ','KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
-  'ShiftLeft','ShiftRight','Space','KeyE','KeyI','KeyJ','KeyK','KeyL','KeyC','KeyV','KeyR','KeyH','KeyM','KeyB','KeyG',
+  'KeyX','KeyT','KeyY','KeyQ','KeyZ','KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
+  'ShiftLeft','ShiftRight','Space','KeyE','KeyI','KeyJ','KeyK','KeyL','KeyC','KeyP','KeyV','KeyR','KeyH','KeyM','KeyB','KeyG',
 ])
 const clamp = (v:number) => Math.min(1, Math.max(-1, v))
 
 // Ownership is acquired on pointerdown only. Sliding off a brake never engages throttle.
 export class Controls {
   touch = navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches
+  command?:import('./encounters').Command
   recovery = 0
   private keys = new Set<string>()
   private pointers = new Map<number,Pointer>()
@@ -53,11 +55,15 @@ export class Controls {
       if (event.repeat || this.keys.has(event.code)) return
       this.mode(false)
       this.keys.add(event.code)
+      if(event.code==='KeyY')this.command='weapon'
+      if(event.code==='KeyX')this.command='take'
+      if(event.code==='KeyT')this.command='fire'
       if (event.code === 'KeyE') this.press = true
       if (event.code === 'KeyH') this.ui.guide()
       if (event.code === 'KeyM') this.ui.map()
       if (event.code === 'KeyB') this.ui.radio()
       if (event.code === 'KeyG') this.ui.horn()
+      if (event.code === 'KeyP') this.ui.toggleCinema()
       if (event.code === 'KeyV') this.ui.toggleCockpit()
       if (event.code === 'KeyC') this.center = true
       if (event.code === 'KeyR') this.heldSince = performance.now()
@@ -145,6 +151,7 @@ export class Controls {
     this.knob.style.transform = ''
   }
   clear() {
+    this.command=undefined
     this.pointers.clear()
     this.keys.clear()
     this.app.querySelectorAll('.engaged').forEach(el => el.classList.remove('engaged'))
@@ -161,7 +168,7 @@ export class Controls {
     const result = {
       x:(this.dx * .005 + keysX * 2.4 * dt) * sensitivity,
       y:(this.dy * .004 + keysY * 1.4 * dt) * sensitivity * (invert ? -1 : 1),
-      center:this.center,cockpit:this.ui.settings.cockpit,
+      center:this.center,cinema:this.ui.settings.cinema,cockpit:this.ui.settings.cockpit,
     }
     this.center = false
     this.dx = this.dy = 0
@@ -185,10 +192,12 @@ export class Controls {
     const forward = this.held('gas') || keys.has('KeyW') || keys.has('ArrowUp') ? 1 : Math.max(0, pedal)
     const brake = this.held('brake') || keys.has('KeyS') || keys.has('ArrowDown') ? 1 : Math.max(0,-pedal)
     const steer = clamp(axis + Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft')))
+    const command=this.command
+    this.command=undefined
     const interact = this.press
     this.press = false
     return {
-      yaw, steer, forward:brake ? 0 : forward, brake, hard:keys.has('Space')||this.held('jump'),
+      command,yaw, steer, forward:brake ? 0 : forward, brake, hard:keys.has('Space')||this.held('jump'),
       lift:Number(keys.has('KeyQ')||this.held('rise'))-Number(keys.has('KeyZ')||this.held('lower')),
       interact, skip:false, run:keys.has('ShiftLeft') || keys.has('ShiftRight') || radius > .76,
     }
